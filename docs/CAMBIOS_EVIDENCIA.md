@@ -3223,6 +3223,39 @@ Volver a guardar duplicaba series, porque el servidor solo insertaba.
   - En el iPhone real no se puede probar desde aquí.
 - El importador, probado en modo demo (no escribe nada en tu cuenta) con un .zip sintético.
 
+## CU. El motor en GitHub Actions mientras no hay VM (2026-12-07)
+
+**Lo pediste así:** la suscripción de Azure se quedó sin créditos hasta febrero. Buscabas una alternativa gratis, y sin pagar los MXN 600 de prepago que pedía Google Cloud.
+
+- **Sin VM se perdía:**
+  - la rutina puntual del domingo (la laptop la generó tarde: lunes 15:57 y lunes 10:12);
+  - el refresco cada 3 h: el "Aplicar" del check-in de Nutri y los datos del reloj se procesaban solo cuando corría la laptop;
+  - el recordatorio de las 18:00.
+- **GitHub Actions** (`.github/workflows/motor-nube.yml` + `nube.py`), gratis e ilimitado porque el repo es público:
+  - `semanal`: domingo 22:00 y lunes 6:00 (segundo intento). Usa `respaldo_semanal.py`, que genera la rutina solo si falta, así que nube y laptop nunca se pisan.
+  - `datos`: cada 3 h (`exportar_local.py`).
+  - `recordatorio`: 18:05 de México.
+  - Corre en hora de México (`TZ`). Si falta el secreto `MOTOR_ENV` (el contenido de `.env`), solo corre la prueba de conexión.
+- **El repo es público, y los registros de Actions también.** `nube.py` manda la salida del motor a un archivo del runner que se borra al terminar. Solo muestra "OK" o el tipo de error con archivo y línea, nunca su mensaje (podría traer un peso o una hora de sueño).
+- **La config vive también en MySQL** (`config_nube.py`, `get/guardar_config_motor.php`):
+  - Actions arranca cada vez en una máquina nueva, pero la config cambia sola: el ajuste de kcal al tocar "Aplicar" y tu último pesaje.
+  - Se baja antes de correr el motor y se sube si cambió.
+  - La laptop usa la misma regla: si editaste la config en el dashboard local desde la última sincronización, gana la tuya; si no, gana la del servidor. Si MySQL no responde, la intenta traer de la VM y, si tampoco, usa la local.
+- **El programador no se apaga solo:** GitHub desactiva los programados de un repo público tras 60 días sin cambios. La corrida del domingo lo vuelve a activar.
+- **Prueba de conexión:** InfinityFree tiene un antibot. `nube.py prueba` comprueba desde GitHub que la API contesta en JSON, que el token es válido y que la config está en MySQL, sin mostrar ningún dato.
+
+**Verificación.**
+
+- `test_motor` §62, nueva:
+  - máquina nueva: baja la config;
+  - el cambio de kcal se sube y sin cambios no se resube;
+  - sin cambios locales gana el servidor; editada en el dashboard gana la local;
+  - servidor caído: no se toca el disco;
+  - primera vez sube la local; sin config en ningún lado no corre;
+  - el error de `nube.py` no lleva el mensaje;
+  - cada horario del flujo tiene su tarea.
+- `test_motor` §60: la prueba de "RPE siempre igual" usaba fechas relativas a hoy contra una semana fija (2026-11-23). Con el tiempo esas fechas cayeron después de esa semana y fallaba. Ahora usa fechas fijas.
+
 ## Referencias principales
 
 - Refalo MC et al. (2023). *Influence of resistance training proximity-to-failure on skeletal muscle hypertrophy: systematic review with meta-analysis.* Sports Med.

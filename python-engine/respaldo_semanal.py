@@ -1,7 +1,9 @@
 """Genera la rutina de la semana SOLO si todavia no esta subida.
 
-Lo usan los tres caminos, en este orden:
-  - VM de Azure (principal): domingo 22:00 (gymtracker-motor.timer).
+Lo usan estos caminos, en este orden:
+  - VM de Azure (principal): domingo 22:00 (gymtracker-motor.timer). Sin
+    creditos de Azure (dic 2026 - feb 2027) la reemplaza GitHub Actions:
+    domingo 22:00 y lunes 6:00 (nube.py, .github/workflows/motor-nube.yml).
   - Este PC (respaldo): domingo 23:30, o al encenderse si estaba apagado.
   - A mano: generar_rutina_manual.bat, si ninguno de los dos estaba encendido.
 En domingo se genera la semana que empieza el lunes; cualquier otro dia, la
@@ -88,6 +90,40 @@ def traer_config_de_la_vm() -> None:
         registrar("la VM no responde: se usa la ultima config local")
 
 
+def sincronizar_config() -> None:
+    """La config mas reciente: primero la de MySQL (config_nube.py, la que
+    mantiene al dia la nube; si la editaste aqui en el dashboard, se sube la
+    tuya). Si el servidor no responde, la de la VM; si tampoco, la local."""
+    if os.getenv("GYM_INSTANCIA"):
+        registrar("instancia de otra persona: se usa su config local")
+        return
+    try:
+        import config_nube
+        import planificar as pl
+        base, token = pl.api_config()
+        estado = config_nube.sincronizar(pl.sesion_infinityfree(base), base, token)
+    except Exception:  # noqa: BLE001
+        estado = "sin_servidor"
+    if estado in ("servidor", "local", "igual"):
+        registrar(f"config sincronizada con MySQL ({estado})")
+        return
+    traer_config_de_la_vm()
+
+
+def subir_config() -> None:
+    """Si el motor cambio la config (peso, ajuste de kcal), queda tambien en MySQL."""
+    if os.getenv("GYM_INSTANCIA"):
+        return
+    try:
+        import config_nube
+        import planificar as pl
+        base, token = pl.api_config()
+        if config_nube.subir_si_cambio(pl.sesion_infinityfree(base), base, token):
+            registrar("config actualizada en MySQL")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def main() -> int:
     from dotenv import load_dotenv
     load_dotenv(AQUI / ".env", override=True)
@@ -106,7 +142,7 @@ def main() -> int:
 
     registrar(f"semana {lunes}: " + ("regenerando a peticion (--forzar)" if forzar
                                      else "la rutina NO esta subida -> la genero aqui"))
-    traer_config_de_la_vm()
+    sincronizar_config()
     import motor_semanal
     try:
         motor_semanal.main()
@@ -115,6 +151,7 @@ def main() -> int:
         return int(e.code or 0)
     ok = plan_de_la_semana_subido(lunes)
     registrar("OK: rutina subida" if ok else "FALLO: la rutina sigue sin estar")
+    subir_config()
     if ok:
         # aviso al telefono; si falla, la rutina ya esta subida igual
         import avisos

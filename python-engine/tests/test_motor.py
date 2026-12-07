@@ -1944,7 +1944,9 @@ check("a 60 min el relleno respeta el recorte: ninguna sesion pasa de 60",
 check("80 min tiene su tope de ejercicios", pl._CAP_MOVIMIENTOS.get(80) == 9)
 # con un RPE que no informa (siempre 8) el motor no sabe si recuperas el extra: no rellena
 # (14 series: con menos de 12 el motor aun no juzga si el RPE informa)
-_df8 = df_historial([(lunes_pasado - timedelta(days=2 * i), "Press de Banca con Barra", "Tradicional", 1,
+# fechas FIJAS antes de la semana del plan (2026-11-23): relativas a hoy, con el
+# tiempo caian despues de esa semana y el modelo no las veia
+_df8 = df_historial([(date(2026, 11, 20) - timedelta(days=2 * i), "Press de Banca con Barra", "Tradicional", 1,
                       40.0, 10, 8) for i in range(14)])
 check("RPE siempre igual -> sin relleno",
       not any("te sobra tiempo" in (f["notas"] or "")
@@ -2087,6 +2089,99 @@ with _tmp61.TemporaryDirectory() as _t61:
     check("copia local (dashboard): ida y vuelta sin perder datos",
           len(_rd) == len(_d61) and len(_re) == len(_e61s) and _re["tipo"].tolist() == _e61s["tipo"].tolist())
     check("sin copia local: tablas vacias", all(x.empty for x in rlj.leer_csv(pathlib.Path(_t61) / "no")))
+
+print("\n== 62. El motor sin VM: la config en MySQL y nube.py sin datos en los registros ==")
+import config_nube as _cn
+import config_usuario as _cu62
+import nube as _nube
+import tempfile as _tmp62
+import json as _json62
+
+
+class _Resp62:
+    def __init__(self, j):
+        self._j = j
+        self.status_code = 200
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self._j
+
+
+class _Ses62:
+    """Servidor falso: guarda la config que se sube; cae=True simula sin red."""
+    def __init__(self, srv=None, cae=False):
+        self.srv, self.cae, self.subidas = srv, cae, 0
+
+    def get(self, url, headers=None, timeout=None):
+        if self.cae:
+            raise ConnectionError("sin red")
+        return _Resp62({"ok": True, "config": self.srv})
+
+    def post(self, url, json=None, headers=None, timeout=None):
+        if self.cae:
+            raise ConnectionError("sin red")
+        self.srv = json["config"]
+        self.subidas += 1
+        return _Resp62({"ok": True})
+
+
+_ruta_orig, _marca_orig = _cu62.CONFIG_PATH, _cn.MARCA
+with _tmp62.TemporaryDirectory() as _t62:
+    _cu62.CONFIG_PATH = pathlib.Path(_t62) / "config_usuario.json"
+    _cn.MARCA = pathlib.Path(_t62) / ".config_sincronizada"
+    try:
+        _base = {"enfoque": "recomposicion", "split": "ppl", "kcal_ajuste": 0}
+        # nube: maquina nueva, sin archivo -> baja la del servidor
+        _s = _Ses62(srv=dict(_base))
+        check("maquina nueva: baja la config del servidor", _cn.sincronizar(_s, "b", "t") == "servidor"
+              and _cn.local() == _base)
+        # el motor aplica el ajuste de kcal ("Aplicar" del check-in) -> se sube
+        _cu62.guardar_config({"kcal_ajuste": -150})
+        check("si el motor cambio la config (kcal), se sube al terminar",
+              _cn.subir_si_cambio(_s, "b", "t") and _s.srv["kcal_ajuste"] == -150)
+        check("sin cambios no se vuelve a subir", not _cn.subir_si_cambio(_s, "b", "t") and _s.subidas == 1)
+        # la nube cambio el servidor y aqui no se toco nada -> gana el servidor
+        _s.srv = {**_s.srv, "peso_corporal": 76.5}
+        check("sin cambios locales gana el servidor (lo que actualizo la nube)",
+              _cn.sincronizar(_s, "b", "t") == "servidor" and _cn.local()["peso_corporal"] == 76.5)
+        # editaste en el dashboard local -> gana la tuya y se sube
+        _cu62.guardar_config({"duracion_min": 60})     # 90 es el default: no seria un cambio
+        _s.srv = {**_s.srv, "peso_corporal": 76.0}
+        check("editada en el dashboard despues de sincronizar: gana la local y se sube",
+              _cn.sincronizar(_s, "b", "t") == "local" and _s.srv.get("duracion_min") == 60)
+        # sin red: no se toca el disco
+        _antes = _cu62.CONFIG_PATH.read_text(encoding="utf-8")
+        check("servidor caido: se usa la del disco sin tocarla",
+              _cn.sincronizar(_Ses62(cae=True), "b", "t") == "sin_servidor"
+              and _cu62.CONFIG_PATH.read_text(encoding="utf-8") == _antes)
+        # primera vez: el servidor aun no tiene -> se sube la local
+        _vacio = _Ses62(srv=None)
+        check("servidor vacio + config local: se sube la local (primera vez)",
+              _cn.sincronizar(_vacio, "b", "t") == "local" and _vacio.srv == _cn.local())
+        _cu62.CONFIG_PATH.unlink()
+        check("sin config en ningun lado: lo dice (y nube.py no corre el motor con defaults)",
+              _cn.sincronizar(_Ses62(srv=None), "b", "t") == "sin_config")
+    finally:
+        _cu62.CONFIG_PATH, _cn.MARCA = _ruta_orig, _marca_orig
+try:
+    raise ValueError("peso 77.1 kg de rodrigo")
+except ValueError as _e62:
+    _r62 = _nube.resumen_error(_e62)
+check("nube.py: el error dice tipo y linea, nunca el mensaje (repo publico)",
+      _r62.startswith("ValueError en test_motor.py:") and "77.1" not in _r62, _r62)
+import contextlib as _ctx62, io as _io62
+with _ctx62.redirect_stdout(_io62.StringIO()):
+    _cod62 = _nube.main(["borrar-todo"])
+check("nube.py: una tarea desconocida no corre nada", _cod62 == 2)
+_wf = (pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows" / "motor-nube.yml").read_text(encoding="utf-8")
+check("el flujo programa la rutina el domingo 22:00 de Mexico (lunes 04:00 UTC) y corre en hora de Mexico",
+      '"0 4 * * 1"' in _wf and "TZ: America/Mexico_City" in _wf)
+check("cada horario del flujo tiene su tarea (si no, correria solo la prueba)",
+      all(f'"schedule:{c}"' in _wf or f"schedule:{c}\"" in _wf
+          for c in ("0 4 * * 1", "0 12 * * 1", "20 */3 * * *", "5 0 * * *")))
 
 print()
 if FALLOS:

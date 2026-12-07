@@ -1,0 +1,92 @@
+# El motor en la nube con GitHub Actions, mientras la VM de Azure no tiene
+# creditos (dic 2026 - feb 2027). Gratis e ilimitado: el repo es publico.
+#
+#   semanal       domingo 22:00 y lunes 06:00 (Mexico). Genera la rutina SOLO si
+#                 falta (respaldo_semanal.py): la laptop sigue de respaldo y no se pisan.
+#   datos         cada 3 h: "Aplicar" del check-in de Nutri, reloj y peso (exportar_local.py).
+#   recordatorio  18:05 (Mexico): si hoy toca gym y no has guardado nada (recordatorio.py).
+#
+# EL REPO ES PUBLICO y sus registros de Actions tambien: nube.py no imprime tus
+# datos, solo OK o el tipo de error. La config vive en MySQL (config_nube.py).
+#
+# Secreto (una sola vez): Settings -> Secrets and variables -> Actions ->
+#   MOTOR_ENV = el contenido completo de python-engine/.env
+# Sin el secreto solo corre la prueba de conexion con InfinityFree.
+name: Motor en la nube
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"      # domingo 22:00 Mexico (UTC-6): rutina de la semana
+    - cron: "0 12 * * 1"     # lunes 06:00: segundo intento por si el primero no salio
+    - cron: "20 */3 * * *"   # cada 3 h: datos
+    - cron: "5 0 * * *"      # 18:05 Mexico: recordatorio
+  workflow_dispatch:
+    inputs:
+      tarea:
+        description: "Que correr"
+        type: choice
+        options: [prueba, datos, semanal, recordatorio]
+        default: prueba
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/motor-nube.yml"
+      - "python-engine/nube.py"
+      - "python-engine/config_nube.py"
+
+concurrency:
+  group: motor-nube
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # solo para mantener vivo el programador (ultimo paso)
+
+jobs:
+  motor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: America/Mexico_City
+      HAY_ENV: ${{ secrets.MOTOR_ENV != '' }}
+    defaults:
+      run:
+        working-directory: python-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: python-engine/requirements.txt
+      - run: pip install -q -r requirements.txt
+      - name: Que tarea toca
+        id: tarea
+        run: |
+          case "${{ github.event_name }}:${{ github.event.schedule }}" in
+            "schedule:0 4 * * 1"|"schedule:0 12 * * 1") t=semanal ;;
+            "schedule:20 */3 * * *") t=datos ;;
+            "schedule:5 0 * * *") t=recordatorio ;;
+            workflow_dispatch:*) t="${{ inputs.tarea }}" ;;
+            *) t=prueba ;;
+          esac
+          if [ "$t" != prueba ] && [ "$HAY_ENV" != true ]; then
+            echo "::notice::Falta el secreto MOTOR_ENV: solo corre la prueba de conexion."
+            t=prueba
+          fi
+          echo "tarea=$t" >> "$GITHUB_OUTPUT"
+      - name: Secretos (.env)
+        if: env.HAY_ENV == 'true'
+        env:
+          MOTOR_ENV: ${{ secrets.MOTOR_ENV }}
+        run: |
+          printf '%s\n' "$MOTOR_ENV" | tr -d '\r' > .env
+          chmod 600 .env
+      - name: Motor (${{ steps.tarea.outputs.tarea }})
+        run: python nube.py "${{ steps.tarea.outputs.tarea }}"
+      # GitHub apaga los programados de un repo publico tras 60 dias sin cambios
+      - name: Mantener vivo el programador
+        if: always() && github.event.schedule == '0 4 * * 1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/motor-nube.yml/enable" > /dev/null && echo "programador activo"

@@ -420,6 +420,8 @@ Valores de `guardar_feedback.php`:
 | `guardar_peso.php` | POST | `{fecha, peso (30–250), cintura? (40–200)}` | `{ok}`. Un pesaje por día (upsert); sin `cintura` conserva la que ya hubiera ese día. Lo usan la app y el dashboard. |
 | `get_peso.php` | GET | `dias` (1–3650, defecto 60) | `{ok, pesos: [{fecha, peso, cintura \| null}]}`, del más viejo al más nuevo (la app y `exportar_local.py`) |
 | `guardar_reloj.php` | POST | `{dias: [{fecha, sueno_min, pulso_noche, pulso_reposo, hrv, pasos, peso}], entrenos: [{inicio, fin, tipo, minutos, pulso_prom}]}` (≤ 400 de cada uno) | `{ok, dias, entrenos}`. Upsert por fecha y por (inicio, tipo); un dato que falte conserva el anterior. Lo manda la app al importar la exportación de Salud. |
+| `get_config_motor.php` | GET | — | `{ok, config \| null, actualizado_en}`: la config del motor guardada en MySQL (`config_nube.py`) |
+| `guardar_config_motor.php` | POST | `{config: {...}}` (objeto, ≤ 60 KB) | `{ok}`. Reemplaza la config completa; la sube `config_nube.py` cuando cambió. |
 | `get_reloj.php` | GET | `dias` (1–400, defecto 90) | `{ok, dias: [...], entrenos: [...]}`, del más viejo al más nuevo (`reloj.py` y `exportar_local.py`) |
 
 Reglas de `porciones` en `guardar_proteina.php`:
@@ -459,7 +461,7 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
 
    | Suite | Qué comprueba |
    |---|---|
-   | `test_motor.py` | Reglas del motor, nutrición, menú, calorías por día, presupuesto, peso corporal, ciclo por semanas entrenadas, plan contra landmarks, reingreso, relleno de tiempo y el reloj (61 secciones). |
+   | `test_motor.py` | Reglas del motor, nutrición, menú, calorías por día, presupuesto, peso corporal, ciclo por semanas entrenadas, plan contra landmarks, reingreso, relleno de tiempo, el reloj y el motor sin VM (62 secciones). |
    | `test_menu.py` | Menú de 50 opciones: reglas DASH (con la sal de cocinar) y mediterránea, énfasis, estrategias (músculo, saciedad), variedad, lista corta, "no me gusta", barrido de 108 perfiles. |
    | `test_funcional.py` | Dashboard y helpers, aislamiento del modo demo y su API, menú en demo, **selectores CSS duplicados** en `app/src/styles.css`. |
    | `test_plan_qa.py` | 35 criterios de calidad del plan. |
