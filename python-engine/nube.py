@@ -48,24 +48,35 @@ def prueba() -> int:
     import planificar as pl
     base = (os.getenv("API_BASE_URL") or API_PUBLICA).rstrip("/")
     sesion = pl.sesion_infinityfree(base)
-    r = sesion.get(f"{base}/get_config_motor.php", timeout=30)
-    try:
-        es_json = isinstance(r.json(), dict)
-    except ValueError:
-        es_json = False
-    if not es_json:
-        aviso("error", f"InfinityFree NO deja pasar a GitHub (HTTP {r.status_code}, respondio HTML)")
+
+    def _json(r):
+        try:
+            j = r.json()
+            return j if isinstance(j, dict) else None
+        except ValueError:
+            return None
+
+    # el antibot, con un endpoint que existe desde siempre (sin token: 401 en JSON)
+    r = sesion.get(f"{base}/get_rutina_hoy.php", timeout=30)
+    if _json(r) is None:
+        reto = "aes.js" in r.text or "__test" in r.text
+        aviso("error", "InfinityFree NO deja pasar a GitHub: " + ("su antibot no se resolvio" if reto else f"HTTP {r.status_code} en HTML"))
         return 1
     aviso("notice", f"InfinityFree deja pasar a GitHub (sin token: HTTP {r.status_code} en JSON)")
     token = os.getenv("API_TOKEN")
-    if token:
-        r = sesion.get(f"{base}/get_config_motor.php", headers={"X-API-Token": token}, timeout=30)
-        ok = r.status_code == 200 and bool(r.json().get("ok"))
-        aviso("notice" if ok else "error", "token del secreto MOTOR_ENV: " + ("valido" if ok else f"rechazado (HTTP {r.status_code})"))
-        if not ok:
-            return 1
-        tiene = r.json().get("config") is not None
-        aviso("notice", "config en MySQL: " + ("si" if tiene else "todavia no (subela desde la laptop)"))
+    if not token:
+        return 0
+    r = sesion.get(f"{base}/get_rutina_hoy.php", headers={"X-API-Token": token}, timeout=30)
+    ok = r.status_code == 200 and bool((_json(r) or {}).get("ok"))
+    aviso("notice" if ok else "error", "token del secreto MOTOR_ENV: " + ("valido" if ok else f"rechazado (HTTP {r.status_code})"))
+    if not ok:
+        return 1
+    r = sesion.get(f"{base}/get_config_motor.php", headers={"X-API-Token": token}, timeout=30)
+    j = _json(r)
+    if j is None:
+        aviso("error", f"get_config_motor.php no responde (HTTP {r.status_code}): falta que termine el despliegue")
+        return 1
+    aviso("notice", "config en MySQL: " + ("si" if j.get("config") is not None else "todavia no (subela desde la laptop)"))
     return 0
 
 
