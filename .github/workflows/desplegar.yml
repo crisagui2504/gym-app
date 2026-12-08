@@ -58,7 +58,7 @@ jobs:
         run: python tests/test_funcional.py
       - name: Calidad del plan
         run: python tests/test_plan_qa.py
-      - name: Barrido de 13.440 semanas
+      - name: Barrido de 19.200 semanas
         run: python tests/test_barrido.py
       - name: Atleta virtual (el motor como entrenador)
         run: python tests/test_simulacion.py

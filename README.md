@@ -19,28 +19,28 @@ flowchart LR
     end
     subgraph InfinityFree["InfinityFree (hosting gratis)"]
         API["API PHP"]
-        DB[("MySQL<br/>plan · series · encuesta<br/>preferencias · avisos")]
+        DB[("MySQL<br/>plan · series · encuesta<br/>preferencias · avisos · reloj · config")]
         API --- DB
     end
-    subgraph VM["VM de Azure (principal)"]
-        MOTOR["Motor Python<br/>domingo 22:00"]
-        DASH["Dashboard Dash/Plotly<br/>+ API de la demo"]
-        PUSH["Recordatorios push"]
+    subgraph NUBE["GitHub Actions: motor-nube (sin VM desde dic 2026)"]
+        MOTOR["Motor Python<br/>domingo 22:00 · datos cada 3 h"]
+        PUSH["Recordatorio push 18:05"]
     end
-    PC["Tu PC (respaldo)<br/>domingo 23:30"]
+    PC["Tu PC (respaldo)<br/>domingo 23:30 · dashboard local"]
     GH["GitHub Actions<br/>pruebas + despliegue"]
+    RELOJ["Reloj Amazfit<br/>vía Apple Salud (.zip)"]
 
     APP <-->|rutina del día / guardar entreno| API
     MOTOR -->|lee historial, sube el plan| API
-    PC -.->|solo si la VM no generó| API
-    DASH -->|historial cada 3 h| API
+    PC -.->|solo si la nube no generó| API
+    RELOJ -.->|exportación manual| APP
     PUSH -->|"¿ya entrenaste hoy?"| APP
     GH -->|FTPS en cada push| InfinityFree
 ```
 
 **Una semana normal:**
 
-1. **Domingo 22:00**: la VM descarga tu historial, calcula la semana siguiente y la sube. Si la VM estaba apagada, tu PC lo hace a las 23:30 o al encenderse. Si ninguno pudo, existe `python-engine/generar_rutina_manual.bat`. Los tres revisan primero si ya se generó, así que no se pisan.
+1. **Domingo 22:00**: GitHub Actions (antes la VM de Azure) descarga tu historial, calcula la semana siguiente y la sube. Si no pudo, lo reintenta el lunes a las 6:00 y tu PC lo hace a las 23:30 o al encenderse. Si ninguno pudo, existe `python-engine/generar_rutina_manual.bat`. Los tres revisan primero si ya se generó, así que no se pisan.
 2. **Lunes a sábado**: abres la app, te muestra la rutina del día, registras peso, reps y RPE, y al terminar guardas. Si no hay internet, el entreno queda en el teléfono y se sube solo después.
 3. **Cuando quieras**: el dashboard muestra progresión, récords, fatiga, volumen por músculo y el mesociclo completo.
 
@@ -104,7 +104,7 @@ Angular 20 (standalone + signals) como PWA: se agrega a la pantalla de inicio y 
 
 ## El dashboard (`python-engine/dashboard.py`)
 
-Dash + Plotly, público en la VM y también se puede abrir local con `GymTracker.bat`. Funciona en computadora y en celular.
+Dash + Plotly. Era público en la VM; mientras no hay VM se abre local con `GymTracker.bat`. Funciona en computadora y en celular.
 
 | Pestaña | Qué ves |
 |---|---|
@@ -129,14 +129,17 @@ Sirve para enseñar el sistema sin tocar tus datos. Hay un acceso oculto tanto e
 
 | Dónde | Qué corre | Cuándo |
 |---|---|---|
-| **VM de Azure** (`servidor/`) | `gymtracker-motor`: genera la semana | Domingo 22:00 (hora de México) |
+| **GitHub Actions** (`.github/workflows/motor-nube.yml`, [guía](docs/MOTOR_EN_LA_NUBE.md)) | Motor: genera la semana si falta | Domingo 22:00 y lunes 6:00 (hora de México) |
+| | Datos: historial, check-in de Nutri, reloj y peso | Cada 3 h |
+| | Recordatorio push si no has entrenado | 18:05 |
+| **VM de Azure** (`servidor/`), **pausada** dic 2026 – feb 2027 | `gymtracker-motor`: genera la semana | Domingo 22:00 (hora de México) |
 | | `gymtracker-datos`: actualiza el historial del dashboard | Cada 3 h |
 | | `gymtracker-recordatorio`: aviso push | Cada hora (avisa a la hora de tu config) |
 | | `gymtracker-dashboard`: gunicorn detrás de Caddy (HTTPS) | Siempre |
 | **Tu PC** | Respaldo del motor (tarea programada) | Domingo 23:30 o al encender |
 | **GitHub Actions** (`.github/workflows/desplegar.yml`) | Corre las 6 suites de pruebas, compila la app y la sube a InfinityFree por FTPS | En cada push a `main` que toque `app/`, `infinityfree/` o `python-engine/` |
 
-**Actualizar la VM** después de un cambio en el motor o el dashboard:
+**Actualizar la VM** después de un cambio en el motor o el dashboard (cuando vuelva a estar prendida):
 
 ```bash
 ssh azureuser@20.150.209.104
@@ -153,7 +156,7 @@ Una app hermana solo de comida, con diseño propio (claro, tarjetas blancas, pas
 - **Agregar:** lo del menú de hoy, porciones de casa y "Comí fuera", con buscador.
 - **Menú:** el menú de la semana, la cocina y la lista del súper.
 - **Progreso:** gráficas de peso y proteína, y tu meta.
-- **Check-in semanal** (como MacroFactor): tu peso contra el objetivo de tu enfoque, tu adherencia de 7 días y la sugerencia de calorías con **Aplicar**; el motor lo pasa a tu config en la VM.
+- **Check-in semanal** (como MacroFactor): tu peso contra el objetivo de tu enfoque, tu adherencia de 7 días y la sugerencia de calorías con **Aplicar**; el motor lo pasa a tu config (en MySQL, para la nube).
 
 - Es el proyecto `nutri` del mismo workspace de Angular: reutiliza la lógica de `src/app/nutricion.ts` y `proteina.component.ts`, con su propia hoja `nutri/styles.css`. Compilar: `npx ng build nutri`; desarrollo: `npx ng serve nutri --port 4300` (con `?demo=1`, datos simulados).
 - Tiene su propia API y MySQL en esa cuenta (el antibot de InfinityFree no deja llamar a otro dominio). `servidor/armar_deploy_nutri.sh` copia solo los endpoints de nutrición y peso, y arma `config.php` con los secretos.
@@ -248,6 +251,7 @@ Las seis corren en el CI antes de cada despliegue. Si una falla, no se sube nada
 | `test_barrido.py` | 19 200 semanas: todas las combinaciones sin violar ningún tope |
 | `test_simulacion.py` | El motor como entrenador: 9 perfiles de atleta virtual progresan con cargas realistas |
 | `app/tests/semana-plan.test.ts` | Mover días en la app: lo demás se acomoda para que cada músculo descanse (corre en el CI después de compilar) |
+| `app/tests/salud.test.ts` | El lector de la exportación de Apple Salud, con un .zip sintético (corre en el CI después de compilar) |
 
 ```powershell
 cd python-engine
@@ -261,8 +265,10 @@ python tests/test_motor.py    # y así con las demás
 - [`docs/CAMBIOS_EVIDENCIA.md`](docs/CAMBIOS_EVIDENCIA.md): cada cambio del motor y de la app, con su fundamento y referencias.
 - [`docs/NUEVO_USUARIO.md`](docs/NUEVO_USUARIO.md): darle GymTracker a otra persona, paso a paso.
 - [`DOCUMENTACION.md`](DOCUMENTACION.md): documentación técnica (módulos y API).
+- [`docs/MOTOR_EN_LA_NUBE.md`](docs/MOTOR_EN_LA_NUBE.md): el motor en GitHub Actions mientras la VM no tiene créditos.
+- [`docs/RELOJ_AMAZFIT.md`](docs/RELOJ_AMAZFIT.md): el reloj en el motor (importar de Salud y cómo se usa).
 - [`docs/Informe_Cientifico_GymTracker.pdf`](docs/Informe_Cientifico_GymTracker.pdf) y [`docs/Tesis_GymTracker.pdf`](docs/Tesis_GymTracker.pdf).
 
 ## Stack
 
-Angular 20 · PHP 8 + MySQL (InfinityFree) · Python 3.11+ (pandas, Dash, Plotly, pywebpush) · VM de Azure (Ubuntu 24.04, systemd, gunicorn, Caddy) · GitHub Actions
+Angular 20 · PHP 8 + MySQL (InfinityFree) · Python 3.11+ (pandas, Dash, Plotly, pywebpush) · GitHub Actions (CI y motor en la nube) · VM de Azure (Ubuntu 24.04, systemd, gunicorn, Caddy; pausada hasta feb 2027)

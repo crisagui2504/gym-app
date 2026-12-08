@@ -167,3 +167,34 @@ CREATE TABLE IF NOT EXISTS nutricion_checkin (
   aplicar_pedido TIMESTAMP NULL,
   actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Datos del reloj (Amazfit -> Zepp -> Apple Salud), ya resumidos por dia en el
+-- telefono (app/src/app/salud.ts). (auto: api/reloj_tabla.php)
+CREATE TABLE IF NOT EXISTS reloj_dias (
+  fecha DATE NOT NULL PRIMARY KEY,
+  sueno_min SMALLINT UNSIGNED NULL,
+  pulso_noche TINYINT UNSIGNED NULL,
+  pulso_reposo TINYINT UNSIGNED NULL,
+  hrv DECIMAL(5,1) NULL,
+  pasos MEDIUMINT UNSIGNED NULL,
+  peso DECIMAL(5,1) NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS reloj_entrenos (
+  inicio DATETIME NOT NULL,
+  tipo VARCHAR(60) NOT NULL,
+  fin DATETIME NOT NULL,
+  minutos DECIMAL(5,1) NOT NULL,
+  pulso_prom TINYINT UNSIGNED NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (inicio, tipo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- La config del motor (config_usuario.json) para correrlo sin VM: GitHub
+-- Actions la baja y la sube (python-engine/config_nube.py). (auto: api/config_motor_tabla.php)
+CREATE TABLE IF NOT EXISTS config_motor (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  config MEDIUMTEXT NOT NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

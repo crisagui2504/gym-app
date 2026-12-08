@@ -32,6 +32,11 @@ Documentos relacionados:
 10. [Pruebas y despliegue](#10-pruebas-y-despliegue)
 11. [Glosario](#11-glosario)
 
+Guías aparte:
+
+- [`docs/MOTOR_EN_LA_NUBE.md`](docs/MOTOR_EN_LA_NUBE.md): el motor en GitHub Actions mientras la VM no tiene créditos (qué corre, cómo se resolvió cada obstáculo, cómo operarlo y qué hacer si falla).
+- [`docs/RELOJ_AMAZFIT.md`](docs/RELOJ_AMAZFIT.md): el reloj en el motor (cómo importar los datos de Salud, qué sube y cómo los usa el motor).
+
 ---
 
 ## 1. Visión general
@@ -41,9 +46,11 @@ Documentos relacionados:
 | **App** (Angular 20 PWA) | Muestra la rutina del día y registra cada serie (peso, reps, RPE). Funciona sin conexión. Además: encuesta por músculo, bienestar, proteína del día, menú semanal y avisos push. |
 | **API** (PHP 8 + MySQL, InfinityFree) | Guarda y sirve los datos. Es lo único que vive en el hosting gratuito. |
 | **Motor** (Python) | Lee el historial, estima el 1RM de cada ejercicio con el RPE y arma la semana siguiente dentro de un mesociclo de 5 semanas. También calcula las metas de nutrición y el menú barato. |
-| **Dashboard** (Dash/Plotly) | Progresión, récords, fatiga, volumen, peso, menú, configuración, plan y mesociclo. Es público en la VM y funciona en celular. |
-| **VM de Azure** | Corre el motor cada domingo, refresca los datos del dashboard, manda los avisos push y sirve el dashboard por HTTPS. |
-| **PC** | Respaldo del motor por si la VM no generó la semana. |
+| **Dashboard** (Dash/Plotly) | Progresión, récords, fatiga, volumen, peso, menú, configuración, plan y mesociclo. Funciona en celular. Era público en la VM; mientras no hay VM se abre en la laptop (`GymTracker.bat`). |
+| **GitHub Actions: motor** (`motor-nube.yml`) | Desde dic 2026 corre el motor cada domingo, refresca los datos cada 3 h y manda el recordatorio de las 18:00 ([guía](docs/MOTOR_EN_LA_NUBE.md)). |
+| **VM de Azure** | Hacía lo anterior y servía el dashboard por HTTPS. Pausada: sin créditos de dic 2026 a feb 2027. |
+| **PC** | Respaldo del motor por si la nube no generó la semana. |
+| **Reloj** (Amazfit vía Apple Salud) | La app lee la exportación de Salud en el teléfono y sube totales por día: sueño, pulso nocturno, pasos, peso y entrenos ([guía](docs/RELOJ_AMAZFIT.md)). |
 | **GitHub Actions** | Prueba todo y publica la app en InfinityFree en cada push a `main`. |
 
 ### Lo que hace el motor (resumen)
@@ -81,42 +88,46 @@ Documentos relacionados:
 ## 2. Arquitectura
 
 ```
-                         ┌────────────────────────────┐
-                         │  Celular: app (PWA)         │
-                         │  IndexedDB + cola offline   │
-                         └─────────────┬──────────────┘
-                     rutina, historial │ entreno, encuesta, proteína, preferencias,
-                     meta, menú        │ suscripción push            (X-API-Token)
-                                       ▼
-┌──────────────────────────────── InfinityFree ─────────────────────────────────┐
-│  htdocs/            app compilada + .htaccess (SPA, no-cache de index.html)   │
-│  htdocs/api/        endpoints PHP (sección 8) · config.php solo en el servidor │
-│  MySQL              plan, series, encuesta, preferencias, push, nutrición, menú│
-└───────────────▲───────────────────────────────────────────▲───────────────────┘
-                │ el motor resuelve el antibot __test (AES)  │ FTPS en cada push
-┌───────────────┴────────────── VM de Azure ──────┐   ┌──────┴────────────────────┐
-│ gymtracker-motor   domingo 22:00 (México)       │   │ GitHub Actions            │
-│ gymtracker-datos   cada 3 h (historial, etc.)   │   │ 6 suites de pruebas →     │
-│ gymtracker-recordatorio  cada hora (push 6 pm)  │   │ ng build → deploy/ → FTPS │
-│ gymtracker-dashboard  gunicorn + Caddy (HTTPS)  │   └───────────────────────────┘
-│   + API pública de la demo (/demo/api/…)        │
-└──────────────────────────────▲──────────────────┘
-                               │ si la VM no generó la semana
-                        ┌──────┴──────┐
-                        │ PC: respaldo │ domingo 23:30 o al encender
-                        └─────────────┘
+                      ┌────────────────────────────────────┐
+                      │ Celular: app (PWA)                 │
+                      │ IndexedDB + cola offline           │
+                      │ lee el .zip de Salud (reloj)       │
+                      └─────────────────┬──────────────────┘
+         rutina, historial, meta, menú  │ entreno, encuesta, proteína, preferencias,
+                                        │ suscripción push, reloj   (X-API-Token)
+                                        ▼
+┌── InfinityFree ────────────────────────────────────────────────────────────────┐
+│ htdocs/      app compilada + .htaccess (SPA, no-cache de index.html)           │
+│ htdocs/api/  endpoints PHP (sección 8) · config.php solo en el servidor        │
+│ MySQL        plan, series, encuesta, push, nutrición, menú, reloj,             │
+│              config del motor                                                  │
+└───────────────▲───────────────────────────────────────────▲────────────────────┘
+                │ el motor resuelve el antibot __test (AES) │ FTPS en cada push
+┌───────────────┴─── GitHub Actions: motor-nube ─┐    ┌─────┴── desplegar.yml ───────┐
+│ semanal       domingo 22:00 y lunes 6:00       │    │ GitHub Actions (cada push)   │
+│ datos         cada 3 h                         │    │ 6 suites + 2 pruebas TS      │
+│ recordatorio  18:05 (hora de México)           │    │ ng build → deploy/ → FTPS    │
+│ Reemplaza a la VM de Azure mientras no tiene   │    └──────────────────────────────┘
+│ créditos (dic 2026 – feb 2027)                 │
+└────────────────────────┬───────────────────────┘
+                         │ si la nube no generó la semana, la genera la laptop
+              ┌──────────┴───────────┐
+              │ PC: respaldo         │  domingo 23:30 o al encender
+              │ dashboard local      │
+              └──────────────────────┘
 ```
 
 ### Flujo de una semana
 
-1. **Domingo 22:00:** `respaldo_semanal.py` en la VM comprueba si la rutina de la semana ya está subida. Si no está:
+1. **Domingo 22:00:** `respaldo_semanal.py` en GitHub Actions (antes en la VM) comprueba si la rutina de la semana ya está subida. Si no está:
    1. `motor_semanal.py` exporta el historial;
    2. `planificar.main()` calcula la semana y la sube (`actualizar_plan.php`);
    3. sube la meta de nutrición y el menú;
-   4. manda los avisos push "rutina lista" y "tu semana de nutrición".
-2. **Si la VM no pudo:** el PC lo intenta a las 23:30 o al encender. También existe `generar_rutina_manual.bat`.
+   4. manda los avisos push "rutina lista", "tu semana de nutrición" y "lo que vio tu reloj".
+2. **Si la nube no pudo:** GitHub lo reintenta el lunes a las 6:00, y el PC a las 23:30 o al encender. También existe `generar_rutina_manual.bat`.
 3. **Durante la semana:** la app trae la rutina del día, registra series, la encuesta y la proteína. Sin red, todo queda en cola y se reenvía.
-4. **Cada 3 h:** `exportar_local.py` refresca en la VM el historial, la encuesta, las preferencias y la nutrición que lee el dashboard.
+4. **Cada 3 h:** `exportar_local.py` (en la nube) refresca el historial, la encuesta, las preferencias, la nutrición y el reloj; aplica el "Aplicar" del check-in de Nutri y pasa el peso del reloj a Nutri.
+5. **La config del motor** (`config_usuario.json`) vive también en MySQL: la nube la baja al empezar y la sube si cambió (`config_nube.py`).
 
 ### Autenticación y antibot
 
@@ -129,8 +140,8 @@ Documentos relacionados:
 |---|---|
 | App | Angular 20 (standalone + signals), TypeScript, RxJS, service worker propio, IndexedDB, Web Push |
 | API | PHP 8, PDO, MySQL/MariaDB, `.htaccess` (Apache) |
-| Motor y dashboard | Python 3.11+ (VM: 3.12), pandas, numpy, requests, pycryptodome, Dash, Plotly, pywebpush |
-| Servidor | Azure VM Ubuntu 24.04, systemd, gunicorn, Caddy (HTTPS con sslip.io), 1 GB de swap |
+| Motor y dashboard | Python 3.11+ (nube y VM: 3.12), pandas, numpy, requests, pycryptodome, Dash, Plotly, pywebpush |
+| Servidor | GitHub Actions (Ubuntu, `motor-nube.yml`) desde dic 2026. VM de Azure Ubuntu 24.04 con systemd, gunicorn, Caddy (HTTPS con sslip.io) y 1 GB de swap, pausada hasta feb 2027 |
 | CI | GitHub Actions + SamKirkland/FTP-Deploy-Action (FTPS) |
 
 ---
@@ -148,7 +159,9 @@ Documentos relacionados:
 
 - **Un solo token, sin cuentas.** El token va dentro de la app (`environment.ts`), así que cualquiera que abra la app puede verlo. Sirve para una app personal, no para datos de terceros.
 - **`config.php` (credenciales de MySQL y token) se dejó de versionar.** Vive solo en el servidor y nunca lo sube el CI. Sus valores anteriores quedaron en el historial de git, así que **hay que rotarlos**: nueva contraseña de MySQL en el panel y nuevo token en `config.php`, `environment.ts` y los `.env`.
-- **El dashboard público es de solo lectura para la demo,** pero tus datos reales se ven sin contraseña: decisión del usuario.
+- **El dashboard público es de solo lectura para la demo,** pero tus datos reales se ven sin contraseña: decisión del usuario. Sin VM, por ahora no está en línea.
+- **El repo es público, y los registros de GitHub Actions también.** Lo que corre en `motor-nube.yml` no puede imprimir datos del usuario: `nube.py` manda la salida del motor a un archivo del runner y solo publica "OK" o el tipo de error (nunca el mensaje). El `.env` va en el secreto `MOTOR_ENV`.
+- **Datos de salud:** la exportación de Salud se lee en el teléfono y solo suben totales por día. Nunca se copian al repo (las pruebas usan datos sintéticos y los CSV del reloj están en `.gitignore`).
 
 ### Decisiones a propósito
 
@@ -156,8 +169,9 @@ Documentos relacionados:
 - **Valores nutrimentales y precios aproximados:** USDA y tablas mexicanas para nutrimentos; Profeco 2026 donde hay dato y estimado (editable) donde no.
 - **Sin escáner de código de barras:** Safari en iOS no tiene `BarcodeDetector` en apps web.
 - **Sin precios automáticos de Profeco:** sus datos abiertos se quedaron en 2018.
-- **Sin Apple Health, Apple Watch ni Live Activities:** requieren app nativa.
-- **Mover el día de descanso desde la app** es local (por semana). El recordatorio push de la VM no lo ve.
+- **Apple Health sin app nativa:** no hay lectura automática (iOS no deja), así que la exportación es manual cada 1–2 semanas y la app lee el `.zip` en el teléfono ([guía](docs/RELOJ_AMAZFIT.md)). Apple Watch como app y las Live Activities siguen fuera: requieren app nativa.
+- **iPhone (iOS 26) y la barra de abajo:** tras cerrar el teclado, WebKit dejaba la barra fija anclada a media pantalla, moviéndose con el contenido. Con la app instalada, el que se desplaza es el `body` y no la página (`html.app-inicio`), así que la página nunca queda "corrida". Además, `repararViewport` actúa si la barra quedó despegada del borde, con una segunda pasada cuando termina de bajar el teclado. No se pudo probar en un iPhone real; si vuelve, la siguiente idea es dejar la barra en el flujo (flex) en vez de `position: fixed`.
+- **Mover el día de descanso desde la app** es local (por semana). El recordatorio push del motor no lo ve.
 - **Otra persona = otra copia completa** (`docs/NUEVO_USUARIO.md`), no multiusuario.
 
 ---
@@ -236,6 +250,8 @@ python exportar_local.py          # baja historial y demás CSV
 
 ### 4.4 VM
 
+**Pausada** desde dic 2026 (sin créditos hasta feb 2027); la reemplaza la nube (4.5). Para volver a ella, ver la sección 7 de [`docs/MOTOR_EN_LA_NUBE.md`](docs/MOTOR_EN_LA_NUBE.md).
+
 Instalación o actualización (idempotente; también actualiza las copias de otras personas):
 
 ```bash
@@ -244,6 +260,14 @@ cd ~/gym && git pull && bash servidor/instalar_vm.sh
 ```
 
 La primera vez, `servidor/desplegar.sh` (desde el PC) copia el `.env` y la config por SSH.
+
+### 4.5 Motor en la nube (GitHub Actions)
+
+1. Secreto del repo **`MOTOR_ENV`** (Settings → Secrets and variables → Actions) con el contenido completo de `python-engine/.env`. Lo pega el usuario.
+2. La config en MySQL: la primera vez la sube la laptop (`config_nube.sincronizar`); después la mantienen la nube y la laptop.
+3. Probar: Actions → Motor en la nube → Run workflow → `prueba` (o `python nube.py prueba` en la laptop).
+
+Detalles, operación y problemas comunes: [`docs/MOTOR_EN_LA_NUBE.md`](docs/MOTOR_EN_LA_NUBE.md).
 
 ---
 
@@ -283,7 +307,8 @@ No se versionan:
 
 | Archivo | Qué hace |
 |---|---|
-| `app.component.ts/.html` | Pantalla principal. Incluye: rutina del día por tarjetas, series, RPE objetivo, cronómetro, "¿Cómo te sientes hoy?" y encuesta, cambio de ejercicio ("Máquina ocupada" / "Usar siempre"), mover días de la semana ("Mover" / "⇄ Con mañana", lo demás se acomoda por recuperación), historial, resumen al guardar, racha, tema, avisos push, la banda del modo demo, "jalar para actualizar" (instalada en inicio) y el aviso de versión nueva. Guarda el entreno en curso y lo restaura si la app se cierra. |
+| `app.component.ts/.html` | Pantalla principal. Incluye: rutina del día por tarjetas, series, RPE objetivo, cronómetro, "¿Cómo te sientes hoy?" y encuesta, cambio de ejercicio ("Máquina ocupada" / "Usar siempre"), mover días de la semana ("Mover" / "⇄ Con mañana", lo demás se acomoda por recuperación), historial (con la sección **⌚ Tu reloj** para importar la exportación de Salud), resumen al guardar, racha, tema, avisos push, la banda del modo demo, "jalar para actualizar" (instalada en inicio) y el aviso de versión nueva. Guarda el entreno en curso y lo restaura si la app se cierra. Con la app instalada, el que se desplaza es el `body` (arreglo de la barra en iOS 26, sección 3). |
+| `salud.ts` | Lee en el teléfono el `.zip` de "Exportar todos los datos de salud" (streaming con `DecompressionStream`, línea por línea) y lo resume por día: sueño, pulso nocturno (percentil 10 dentro de los tramos dormido), pulso en reposo, HRV, pasos (la fuente con más) y peso, más los entrenos. Pruebas en `app/tests/salud.test.ts` con un `.zip` sintético. |
 | `rutina-api.service.ts` | Cliente HTTP de la API (sección 8). Interfaces de rutina, historial, encuesta, nutrición y menú. |
 | `almacen.ts` | Almacén durable en IndexedDB, con localStorage como respaldo y memoria en demo: entreno en curso, colas de envío, proteína del día. |
 | `entreno-data.ts` | Conocimiento del front: qué campos lleva cada ejercicio (`medidaDe`), músculos, alternativas, descansos y calentamiento. |
@@ -294,7 +319,7 @@ No se versionan:
 | `semana-plan.ts` | Funciones puras del acomodo de la semana: carga por músculo de cada sesión (series; el básquet = gemelos, cuádriceps y glúteos), choque de recuperación (72 h músculos grandes, 48 h los demás, doble si es al día siguiente), y `acomodar`, que prueba todos los órdenes de los días de gym libres y se queda con el que menos choca. Pruebas en `app/tests/semana-plan.test.ts`. |
 | `menu-semana.ts` | Funciones puras que rehacen en el teléfono la lista del súper (por hogar) y la cocina por adelantado según las comidas elegidas, y el texto para compartir la lista. |
 | `proteina.component.ts` | Panel **Comida** con dos vistas: Proteína (barra, porciones, creatina, comí fuera) y Menú (resumen, días, cambiar, lo comí, cocina, lista). |
-| `demo.ts` / `demo.generado.ts` | Modo demo (5 toques al logo o `?demo=1`). Usa una API falsa que pide escenarios al motor de la VM y tiene un respaldo empaquetado. Almacén en memoria: nada real se lee ni se escribe. |
+| `demo.ts` / `demo.generado.ts` | Modo demo (5 toques al logo o `?demo=1`). Usa una API falsa que pide escenarios al motor de la VM y tiene un respaldo empaquetado (el que se usa mientras no hay VM). Almacén en memoria: nada real se lee ni se escribe. |
 
 ---
 
@@ -329,8 +354,10 @@ No se versionan:
 | Módulo | Qué hace |
 |---|---|
 | `dashboard.py` | Dash/Plotly con 11 pestañas: Resumen, Progresión, Récords, Fatiga, Volumen, Peso corporal, Menú, Logbook, Configuración, Plan semana, Mesociclo. Modo demo por cookie y API pública de la demo (`/demo`, `/demo/salir`, `/demo/api/opciones`, `/demo/api/escenario`). |
-| `exportar_local.py` | Baja historial, encuesta, preferencias y nutrición a CSV, con respaldos fechados en `backups/`. |
-| `motor_semanal.py` / `respaldo_semanal.py` | Orquestan la semana (sección 2) sin pisar una rutina ya subida. |
+| `exportar_local.py` | Baja historial, encuesta, preferencias, nutrición y reloj a CSV, con respaldos fechados en `backups/`. Aplica el check-in de Nutri y pasa el peso del reloj a Nutri. |
+| `nube.py` | El motor en GitHub Actions: `semanal`, `datos`, `recordatorio` y `prueba` (antibot, token y config). No imprime datos del usuario: la salida va a un archivo del runner y solo publica "OK" o el tipo de error. |
+| `config_nube.py` | `config_usuario.json` también en MySQL: se baja antes de correr el motor y se sube si cambió. Si la editaste en la laptop después de la última sincronización, gana la tuya (huella en `.config_sincronizada`). |
+| `motor_semanal.py` / `respaldo_semanal.py` | Orquestan la semana (sección 2) sin pisar una rutina ya subida. La laptop sincroniza la config con MySQL (antes la traía de la VM). |
 | `avisos.py` / `recordatorio.py` | Web Push (VAPID): rutina lista, revisión semanal de nutrición, recordatorio de las 6 pm si no has entrenado. |
 | `demo_motor.py` / `exportar_demo.py` / `exportar_catalogo.py` | Escenarios de la demo (cualquier enfoque y split), respaldo de demo para la app y catálogo para la app. |
 
@@ -448,6 +475,10 @@ Reglas de `porciones` en `guardar_proteina.php`:
 | `menu_semana` *(auto)* | Un menú por semana (`semana_inicio`, `datos` en JSON). |
 | `menu_no_me_gusta` *(auto)* | Recetas o alimentos marcados "no me gusta": llave (`tipo`, `id`). |
 | `peso_corporal` *(auto)* | Un pesaje por día: `fecha` es la llave, con `peso` y `cintura` (opcional). Fuente de las calorías adaptativas; el motor lo baja a `peso_corporal.csv`. |
+| `nutricion_checkin` *(auto)* | Una sola fila (`id = 1`): la evaluación del check-in que sube el motor y el ajuste de kcal pedido desde la app. |
+| `reloj_dias` *(auto)* | Un día por fila (`fecha`): `sueno_min`, `pulso_noche`, `pulso_reposo`, `hrv`, `pasos` y `peso`, ya resumidos en el teléfono. |
+| `reloj_entrenos` *(auto)* | Entrenos del reloj: llave (`inicio`, `tipo`), con `fin`, `minutos` y `pulso_prom`. |
+| `config_motor` *(auto)* | Una sola fila (`id = 1`): `config_usuario.json` en JSON, para el motor en la nube. |
 
 Todas están también en `infinityfree/schema.sql`.
 
@@ -467,6 +498,7 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | `test_plan_qa.py` | 35 criterios de calidad del plan. |
    | `test_barrido.py` | 19 200 semanas sin violar topes. |
    | `test_simulacion.py` | 9 atletas virtuales progresan con cargas realistas. |
+   | `app/tests/salud.test.ts` | Lector de la exportación de Salud con un `.zip` sintético: etapas de sueño sin contar doble, reloj contra teléfono, percentil del pulso, pasos sin sumar fuentes, libras a kg, entrenos, `export_cda.xml` ignorado y errores claros. |
    | `app/tests/semana-plan.test.ts` | Acomodo de la semana con la semana real del 19 oct 2026: nunca torso ni pierna dos días seguidos, no toca días pasados ni el deporte, no mueve nada si el plan ya estaba bien. Corre con esbuild + Node después de compilar. |
 
 2. **Build y armado:** `ng build` y `servidor/armar_deploy.sh`, que arma `deploy/` sin `config.php`.
@@ -478,7 +510,9 @@ Secretos de GitHub:
 - `FTP_USUARIO` y `FTP_PASSWORD`, opcionalmente `FTP_SERVIDOR`;
 - por persona: `TOKEN_<CLAVE>`, `FTP_USUARIO_<CLAVE>` y `FTP_PASSWORD_<CLAVE>`.
 
-La VM no la actualiza el CI: `cd ~/gym && git pull && bash servidor/instalar_vm.sh`.
+La VM no la actualiza el CI: `cd ~/gym && git pull && bash servidor/instalar_vm.sh` (pausada hasta feb 2027).
+
+**El motor en la nube** es otro flujo, `motor-nube.yml`: no despliega nada, corre el motor con horario (domingo 22:00, cada 3 h y 18:05) y usa el secreto `MOTOR_ENV`. Al hacer push de `nube.py`, `config_nube.py` o el propio flujo, corre la `prueba`. Ver [`docs/MOTOR_EN_LA_NUBE.md`](docs/MOTOR_EN_LA_NUBE.md).
 
 **Revisión tras cada cambio:**
 
