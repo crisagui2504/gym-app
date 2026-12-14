@@ -40,7 +40,7 @@ flowchart LR
 
 **Una semana normal:**
 
-1. **Domingo 22:00**: GitHub Actions (antes la VM de Azure) descarga tu historial, calcula la semana siguiente y la sube. GitHub a veces se atrasa horas: entonces la genera la primera corrida que llegue, o tu PC a las 23:30 o al encenderse. Si ninguno pudo, existe `python-engine/generar_rutina_manual.bat`. Los tres revisan primero si ya se generó, así que no se pisan.
+1. **Domingo 22:00**: GitHub Actions (antes la VM de Azure) descarga tu historial, calcula la semana siguiente y la sube. Un script en tu cuenta de Google lo despierta cada hora, porque el programador de GitHub se atrasa horas. Si aun así falta, la genera tu PC a las 23:30 o al encenderse. Si ninguno pudo, existe `python-engine/generar_rutina_manual.bat`. Los tres revisan primero si ya se generó, así que no se pisan.
 2. **Lunes a sábado**: abres la app, te muestra la rutina del día, registras peso, reps y RPE, y al terminar guardas. Si no hay internet, el entreno queda en el teléfono y se sube solo después.
 3. **Cuando quieras**: el dashboard muestra progresión, récords, fatiga, volumen por músculo y el mesociclo completo.
 
@@ -129,7 +129,7 @@ Sirve para enseñar el sistema sin tocar tus datos. Hay un acceso oculto tanto e
 
 | Dónde | Qué corre | Cuándo |
 |---|---|---|
-| **GitHub Actions** (`.github/workflows/motor-nube.yml`, [guía](docs/MOTOR_EN_LA_NUBE.md)) | Cada corrida hace lo pendiente: rutina si falta, datos (check-in de Nutri, reloj, peso) y recordatorio | Programado cada 3 h y el domingo en la noche; GitHub lo atrasa |
+| **GitHub Actions** (`.github/workflows/motor-nube.yml`, [guía](docs/MOTOR_EN_LA_NUBE.md)) | Cada corrida hace lo pendiente: rutina si falta, datos (check-in de Nutri, reloj, peso) y recordatorio | Cada hora, pedido por un script de Google (`servidor/reloj_google.gs`); el programador de GitHub queda de respaldo porque se atrasa horas |
 | | Rutina de la semana | En la primera corrida desde el domingo 22:00 |
 | | Recordatorio push si no has entrenado | En la primera corrida entre 18:00 y 21:59 |
 | **VM de Azure** (`servidor/`), **pausada** dic 2026 – feb 2027 | `gymtracker-motor`: genera la semana | Domingo 22:00 (hora de México) |

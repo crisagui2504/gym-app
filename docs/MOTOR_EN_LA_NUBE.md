@@ -1,6 +1,6 @@
 # El motor en la nube (GitHub Actions)
 
-Desde el **7 de diciembre de 2026** el motor ya no corre en la VM de Azure: la suscripción se quedó sin créditos hasta febrero de 2027. Lo reemplaza **GitHub Actions**, gratis y sin límite de minutos porque el repo es público. **Tu laptop sigue de respaldo, y hace falta:** el programador de GitHub no es puntual (sección 3.9).
+Desde el **7 de diciembre de 2026** el motor ya no corre en la VM de Azure: la suscripción se quedó sin créditos hasta febrero de 2027. Lo reemplaza **GitHub Actions**, gratis y sin límite de minutos porque el repo es público. El programador de GitHub no es puntual (sección 3.9), así que un script en tu cuenta de Google pide una corrida cada hora (sección 4). Tu laptop sigue de respaldo.
 
 Este documento explica qué corre, cuándo, cómo se resolvió cada obstáculo, cómo operarlo y qué hacer si algo falla.
 
@@ -167,7 +167,7 @@ GitHub avisa que los programados pueden atrasarse o descartarse cuando hay mucha
 - el recordatorio tiene una ventana de 4 h (18:00–21:59) y guarda en la config que ya se mandó hoy, porque Actions no conserva el archivo `.recordatorio_enviado`;
 - si una tarea falla, las demás corren igual, y el error dice cuál falló.
 
-Con esto la rutina sale en la primera corrida que GitHub lance desde el domingo en la noche. Para que salga a la hora exacta, y para que el recordatorio sea confiable, hace falta un reloj externo (sección 4).
+Ese mismo día se agregó un **reloj externo** que pide una corrida cada hora (sección 4). Las corridas pedidas por la API arrancan al momento, así que la puntualidad ya no depende del programador de GitHub, que queda como segundo respaldo.
 
 ---
 
@@ -191,17 +191,16 @@ GitHub → pestaña **Actions** → **Motor en la nube** → abre una ejecución
 
 Para **rehacer** una rutina que ya está subida, hazlo en la laptop: `python respaldo_semanal.py --forzar` en `python-engine/`. La nube nunca reescribe una rutina existente.
 
-### Horas exactas: un reloj externo (opcional, sin configurar)
+### El reloj externo: Google Apps Script
 
-Las corridas que se piden a mano (`workflow_dispatch`) arrancan en segundos; las programadas son las que GitHub atrasa. Un servicio gratuito que llame a la API de GitHub cada hora resuelve la puntualidad. Con **una sola llamada por hora** con `tarea=auto` basta: la rutina sale el domingo a las 22:0x y el recordatorio a las 18:0x.
+El proyecto **"Reloj GymTracker"** de Apps Script ([script.google.com](https://script.google.com), en la cuenta de Google del usuario) llama a la API de GitHub **cada hora** y pide una corrida con `tarea=auto`. Es gratis y no pide tarjeta. Copia del código, sin el token: [`servidor/reloj_google.gs`](../servidor/reloj_google.gs).
 
-1. Crea un **token de GitHub** de acceso fino (Settings → Developer settings → Fine-grained tokens): solo el repo `gym-app`, permiso **Actions: Read and write**, con fecha de vencimiento. Con ese token solo se pueden lanzar o cancelar corridas de este repo; no puede leer los secretos ni cambiar el código.
-2. En un servicio de cron (por ejemplo [cron-job.org](https://cron-job.org) o un activador de Google Apps Script en tu cuenta de Google) crea un trabajo **cada hora al minuto 3**:
-   - URL: `https://api.github.com/repos/crisagui2504/gym-app/actions/workflows/motor-nube.yml/dispatches`
-   - método `POST`; encabezados `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `Content-Type: application/json`;
-   - cuerpo `{"ref":"main","inputs":{"tarea":"auto"}}`. Si todo va bien responde 204.
-
-El token lo crea y lo pega el usuario; nunca pasa por nadie más.
+- **Con qué resultado:** la rutina sale el domingo entre las 22:00 y las 22:59, y el recordatorio entre las 18:00 y las 18:59. Google elige el minuto dentro de cada hora.
+- **Activador:** función `pedirMotor`, basado en el tiempo, cada 1 hora, con aviso por correo una vez al día si falla.
+- **Token:** un token fino de GitHub, `reloj-gymtracker`, limitado al repo `gym-app` y al permiso **Actions: Read and write**. Solo puede lanzar o cancelar corridas: no lee los secretos ni cambia el código. Está en Configuración del proyecto → Propiedades de las secuencias de comandos, con el nombre `GITHUB_TOKEN`. Lo creó y lo pegó el usuario.
+- **Vence el 14 de diciembre de 2027.** Para renovarlo: GitHub → Settings → Developer settings → Fine-grained tokens → `reloj-gymtracker` → Regenerate token, y pegar el nuevo en `GITHUB_TOKEN`.
+- **Para ver si corrió:** en el proyecto, menú **Ejecuciones**. En GitHub, sus corridas salen como "Manually run".
+- **Para pausarlo:** en **Activadores**, borra el de `pedirMotor`.
 
 ### Si cambias un token o una clave
 
@@ -218,6 +217,8 @@ Basta con cambiar `recordatorio_hora` en tu config: el aviso sale en la primera 
 | Lo que ves en Annotations | Qué significa | Qué hacer |
 |---|---|---|
 | `Falta el secreto MOTOR_ENV` | El secreto no existe o está vacío | Créalo (sección 4) |
+| Correo de Google: "GitHub respondio 401" o "403" | El token del reloj venció o perdió el permiso | Renuévalo (sección 4, el reloj externo) |
+| Correo de Google: "Falta la propiedad GITHUB_TOKEN" | Se borró la propiedad del script | Pégalo de nuevo en las propiedades del proyecto |
 | `InfinityFree NO deja pasar a GitHub: su antibot no se resolvio` | InfinityFree cambió el reto o bloqueó a GitHub | Adaptar `sesion_infinityfree`. Mientras, la laptop sigue de respaldo |
 | `token del secreto MOTOR_ENV: rechazado` | El token del secreto no coincide con el del servidor | Actualiza el secreto con el `.env` correcto |
 | `get_config_motor.php no responde (HTTP 404)` | La API nueva aún no está desplegada | Espera a que termine "Probar y desplegar" |
@@ -240,7 +241,7 @@ Imprime `local` si la subió, `igual` si ya estaba o `servidor` si bajó la del 
 ## 6. Límites conocidos
 
 - **Sin dashboard en línea.** Se abre en la laptop con `GymTracker.bat`.
-- **GitHub no es puntual:** lanza las corridas horas tarde y se salta muchas (sección 3.9). La rutina puede salir el lunes en vez del domingo, y el recordatorio puede no llegar si ninguna corrida cae entre las 18:00 y las 21:59. Para horas exactas hace falta un reloj externo (sección 4). La laptop sigue de respaldo.
+- **GitHub no es puntual:** lanza sus programados horas tarde y se salta muchos (sección 3.9). Lo compensa el reloj externo, que pide una corrida cada hora. Si el reloj falla (por ejemplo, porque venció el token), la rutina puede salir hasta el lunes y el recordatorio puede no llegar; la laptop sigue de respaldo.
 - **El registro completo del motor no se ve en la nube** (privacidad). Para depurar, se corre en la laptop.
 - **Cambios de config en la laptop** llegan a la nube cuando corre el respaldo semanal de la laptop (domingo o al encender), no al instante.
 - **Mover el día de descanso desde la app** sigue siendo local del teléfono: el recordatorio sigue el plan original, igual que con la VM.
@@ -255,7 +256,7 @@ Hay dos caminos:
 2. **Volver a la VM:**
    1. prender la VM (`az vm start -g CRISLAPTOP_GROUP -n crislaptop`) y actualizarla: `cd ~/gym && git pull && bash servidor/instalar_vm.sh`;
    2. en la VM, sincronizar la config con MySQL antes de que corra el motor (el comando de la sección 5). Así recupera los ajustes que hizo la nube;
-   3. desactivar el flujo: **Actions → Motor en la nube → ··· → Disable workflow**. Si no, la nube y la VM corren a la vez. No se pisan (la rutina se genera una sola vez), pero los avisos y el refresco se duplicarían.
+   3. desactivar el flujo (**Actions → Motor en la nube → ··· → Disable workflow**) y borrar el activador del reloj en Apps Script. Si no, la nube y la VM corren a la vez. No se pisan (la rutina se genera una sola vez), pero los avisos y el refresco se duplicarían.
 
 ---
 

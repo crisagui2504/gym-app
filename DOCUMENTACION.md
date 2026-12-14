@@ -124,7 +124,7 @@ Guías aparte:
    2. `planificar.main()` calcula la semana y la sube (`actualizar_plan.php`);
    3. sube la meta de nutrición y el menú;
    4. manda los avisos push "rutina lista", "tu semana de nutrición" y "lo que vio tu reloj".
-2. **Si GitHub se atrasa** (pasa seguido), la genera la primera corrida que llegue después, o el PC a las 23:30 o al encender. También existe `generar_rutina_manual.bat`.
+2. **El reloj:** el programador de GitHub se atrasa horas, así que un script de Google Apps Script (`servidor/reloj_google.gs`) pide una corrida cada hora. Si aun así falta, la genera la primera corrida que llegue después, o el PC a las 23:30 o al encender. También existe `generar_rutina_manual.bat`.
 3. **Durante la semana:** la app trae la rutina del día, registra series, la encuesta y la proteína. Sin red, todo queda en cola y se reenvía.
 4. **Cada 3 h:** `exportar_local.py` (en la nube) refresca el historial, la encuesta, las preferencias, la nutrición y el reloj; aplica el "Aplicar" del check-in de Nutri y pasa el peso del reloj a Nutri.
 5. **La config del motor** (`config_usuario.json`) vive también en MySQL: la nube la baja al empezar y la sube si cambió (`config_nube.py`).

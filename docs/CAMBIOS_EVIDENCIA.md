@@ -3271,7 +3271,7 @@ Volver a guardar duplicaba series, porque el servidor solo insertaba.
   - el recordatorio, entre `recordatorio_hora` y 4 h después, una vez al día. La marca va también en la config, porque Actions no guarda archivos.
 - Si una tarea falla, las demás corren igual. El error dice cuál falló, sin datos.
 - Horarios en minutos raros (9, 41, 37, 13 y 43), porque GitHub se satura al inicio de cada hora.
-- Para horas exactas hace falta un reloj externo que lance `workflow_dispatch`: ver [`MOTOR_EN_LA_NUBE.md`](MOTOR_EN_LA_NUBE.md), sección 4.
+- **Reloj externo** (`servidor/reloj_google.gs`): un script en la cuenta de Google del usuario pide una corrida `auto` cada hora por la API, que arranca al momento. El token solo puede lanzar corridas de este repo y vive en las propiedades del script, nunca en el repo. La primera corrida, a mano a las 12:42, arrancó en GitHub ese mismo minuto. Ver [`MOTOR_EN_LA_NUBE.md`](MOTOR_EN_LA_NUBE.md), sección 4.
 
 **Verificación:** `test_motor` §62 (cuándo toca la rutina, ventana del recordatorio, sin repetir en el día, un fallo no detiene lo demás, el error no lleva datos).
 
