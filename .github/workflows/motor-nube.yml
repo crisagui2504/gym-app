@@ -1,10 +1,16 @@
 # El motor en la nube con GitHub Actions, mientras la VM de Azure no tiene
 # creditos (dic 2026 - feb 2027). Gratis e ilimitado: el repo es publico.
 #
-#   semanal       domingo 22:00 y lunes 06:00 (Mexico). Genera la rutina SOLO si
-#                 falta (respaldo_semanal.py): la laptop sigue de respaldo y no se pisan.
-#   datos         cada 3 h: "Aplicar" del check-in de Nutri, reloj y peso (exportar_local.py).
-#   recordatorio  18:05 (Mexico): si hoy toca gym y no has guardado nada (recordatorio.py).
+# Cada corrida programada hace TODO lo pendiente (nube.py auto), porque GitHub no
+# es puntual: en la primera semana corrio 18 de ~65 veces, con atrasos de hasta
+# 14 h. Asi una corrida atrasada igual se pone al corriente:
+#   rutina        desde el domingo 22:00 (Mexico), SOLO si falta (respaldo_semanal.py):
+#                 la laptop sigue de respaldo y no se pisan
+#   datos         "Aplicar" del check-in de Nutri, reloj y peso (exportar_local.py)
+#   recordatorio  de 18:00 a 21:59, si hoy toca gym, no has guardado nada y no se
+#                 mando ya hoy (recordatorio.py)
+# Para horas exactas, un reloj externo puede lanzar workflow_dispatch con
+# tarea=auto (docs/MOTOR_EN_LA_NUBE.md, seccion 4).
 #
 # EL REPO ES PUBLICO y sus registros de Actions tambien: nube.py no imprime tus
 # datos, solo OK o el tipo de error. La config vive en MySQL (config_nube.py).
@@ -15,18 +21,19 @@
 name: Motor en la nube
 
 on:
-  schedule:
-    - cron: "0 4 * * 1"      # domingo 22:00 Mexico (UTC-6): rutina de la semana
-    - cron: "0 12 * * 1"     # lunes 06:00: segundo intento por si el primero no salio
-    - cron: "20 */3 * * *"   # cada 3 h: datos
-    - cron: "5 0 * * *"      # 18:05 Mexico: recordatorio
+  schedule:                  # UTC (Mexico = UTC-6). Minutos raros: GitHub satura al inicio de la hora
+    - cron: "9 4 * * 1"      # domingo 22:09
+    - cron: "41 4 * * 1"     # domingo 22:41
+    - cron: "37 12 * * 1"    # lunes 06:37
+    - cron: "13 0 * * *"     # 18:13 todos los dias
+    - cron: "43 */3 * * *"   # cada 3 h
   workflow_dispatch:
     inputs:
       tarea:
         description: "Que correr"
         type: choice
-        options: [prueba, datos, semanal, recordatorio]
-        default: prueba
+        options: [auto, prueba, datos, semanal, recordatorio]
+        default: auto
   push:
     branches: [main]
     paths:
@@ -62,14 +69,16 @@ jobs:
       - run: pip install -q -r requirements.txt
       - name: Que tarea toca
         id: tarea
+        env:
+          EVENTO: ${{ github.event_name }}
+          PEDIDA: ${{ inputs.tarea }}
         run: |
-          case "${{ github.event_name }}:${{ github.event.schedule }}" in
-            "schedule:0 4 * * 1"|"schedule:0 12 * * 1") t=semanal ;;
-            "schedule:20 */3 * * *") t=datos ;;
-            "schedule:5 0 * * *") t=recordatorio ;;
-            workflow_dispatch:*) t="${{ inputs.tarea }}" ;;
+          case "$EVENTO" in
+            schedule) t=auto ;;
+            workflow_dispatch) t="$PEDIDA" ;;
             *) t=prueba ;;
           esac
+          case "$t" in auto|prueba|datos|semanal|recordatorio) ;; *) t=prueba ;; esac
           if [ "$t" != prueba ] && [ "$HAY_ENV" != true ]; then
             echo "::notice::Falta el secreto MOTOR_ENV: solo corre la prueba de conexion."
             t=prueba
@@ -86,7 +95,7 @@ jobs:
         run: python nube.py "${{ steps.tarea.outputs.tarea }}"
       # GitHub apaga los programados de un repo publico tras 60 dias sin cambios
       - name: Mantener vivo el programador
-        if: always() && github.event.schedule == '0 4 * * 1'
+        if: always() && github.event_name != 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/motor-nube.yml/enable" > /dev/null && echo "programador activo"

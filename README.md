@@ -23,8 +23,8 @@ flowchart LR
         API --- DB
     end
     subgraph NUBE["GitHub Actions: motor-nube (sin VM desde dic 2026)"]
-        MOTOR["Motor Python<br/>domingo 22:00 · datos cada 3 h"]
-        PUSH["Recordatorio push 18:05"]
+        MOTOR["Motor Python<br/>rutina desde el domingo 22:00 · datos"]
+        PUSH["Recordatorio push 18:00-21:59"]
     end
     PC["Tu PC (respaldo)<br/>domingo 23:30 · dashboard local"]
     GH["GitHub Actions<br/>pruebas + despliegue"]
@@ -40,7 +40,7 @@ flowchart LR
 
 **Una semana normal:**
 
-1. **Domingo 22:00**: GitHub Actions (antes la VM de Azure) descarga tu historial, calcula la semana siguiente y la sube. Si no pudo, lo reintenta el lunes a las 6:00 y tu PC lo hace a las 23:30 o al encenderse. Si ninguno pudo, existe `python-engine/generar_rutina_manual.bat`. Los tres revisan primero si ya se generó, así que no se pisan.
+1. **Domingo 22:00**: GitHub Actions (antes la VM de Azure) descarga tu historial, calcula la semana siguiente y la sube. GitHub a veces se atrasa horas: entonces la genera la primera corrida que llegue, o tu PC a las 23:30 o al encenderse. Si ninguno pudo, existe `python-engine/generar_rutina_manual.bat`. Los tres revisan primero si ya se generó, así que no se pisan.
 2. **Lunes a sábado**: abres la app, te muestra la rutina del día, registras peso, reps y RPE, y al terminar guardas. Si no hay internet, el entreno queda en el teléfono y se sube solo después.
 3. **Cuando quieras**: el dashboard muestra progresión, récords, fatiga, volumen por músculo y el mesociclo completo.
 
@@ -129,9 +129,9 @@ Sirve para enseñar el sistema sin tocar tus datos. Hay un acceso oculto tanto e
 
 | Dónde | Qué corre | Cuándo |
 |---|---|---|
-| **GitHub Actions** (`.github/workflows/motor-nube.yml`, [guía](docs/MOTOR_EN_LA_NUBE.md)) | Motor: genera la semana si falta | Domingo 22:00 y lunes 6:00 (hora de México) |
-| | Datos: historial, check-in de Nutri, reloj y peso | Cada 3 h |
-| | Recordatorio push si no has entrenado | 18:05 |
+| **GitHub Actions** (`.github/workflows/motor-nube.yml`, [guía](docs/MOTOR_EN_LA_NUBE.md)) | Cada corrida hace lo pendiente: rutina si falta, datos (check-in de Nutri, reloj, peso) y recordatorio | Programado cada 3 h y el domingo en la noche; GitHub lo atrasa |
+| | Rutina de la semana | En la primera corrida desde el domingo 22:00 |
+| | Recordatorio push si no has entrenado | En la primera corrida entre 18:00 y 21:59 |
 | **VM de Azure** (`servidor/`), **pausada** dic 2026 – feb 2027 | `gymtracker-motor`: genera la semana | Domingo 22:00 (hora de México) |
 | | `gymtracker-datos`: actualiza el historial del dashboard | Cada 3 h |
 | | `gymtracker-recordatorio`: aviso push | Cada hora (avisa a la hora de tu config) |

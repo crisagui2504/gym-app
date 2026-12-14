@@ -1,5 +1,6 @@
 """El motor en GitHub Actions (.github/workflows/motor-nube.yml), sin VM.
 
+    python nube.py auto          TODO lo que este pendiente (es lo que corre el programador)
     python nube.py semanal       rutina de la semana si falta (respaldo_semanal.py)
     python nube.py datos         refresco cada 3 h (exportar_local.py: check-in, reloj, peso)
     python nube.py recordatorio  aviso de las 18:00 si hoy toca gym (recordatorio.py)
@@ -12,6 +13,13 @@ con archivo y linea (nunca su mensaje, que podria traer un dato).
 
 La config (config_usuario.json) se baja de MySQL al empezar y se sube si cambio
 (config_nube.py): Actions no conserva archivos entre corridas.
+
+POR QUE "auto": el programador de GitHub no es puntual. La primera semana (7-14
+dic 2026) corrio 18 de ~65 veces, con atrasos de hasta 14 h, y la rutina del
+domingo no la hizo nunca (la salvo la laptop). Con una tarea por horario, cada
+corrida atrasada hacia lo que ya no tocaba. Ahora cada corrida, llegue cuando
+llegue, se pone al corriente: rutina si ya toca y falta, datos, y recordatorio
+si esta en su ventana y no se mando hoy.
 """
 from __future__ import annotations
 
@@ -22,6 +30,7 @@ import sys
 import tempfile
 import time
 import traceback
+from datetime import datetime
 
 AQUI = pathlib.Path(__file__).resolve().parent
 API_PUBLICA = "https://aguilarmunoz.infinityfree.me/api"   # la misma que trae la app (no es secreta)
@@ -38,6 +47,41 @@ def resumen_error(e: BaseException) -> str:
               for m in traceback.extract_tb(e.__traceback__)
               if "site-packages" not in m.filename][-4:]
     return f"{type(e).__name__} en " + " <- ".join(reversed(marcos)) if marcos else type(e).__name__
+
+
+class TareasFallidas(Exception):
+    """Su texto es publico: solo nombres de tareas y errores ya resumidos."""
+
+
+def toca_semanal(ahora: datetime) -> bool:
+    """La rutina se genera desde el domingo 22:00, con los entrenos del domingo ya
+    guardados. El resto de la semana respaldo_semanal la genera solo si falta."""
+    return not (ahora.weekday() == 6 and ahora.hour < 22)
+
+
+def _auto() -> int:
+    """Todo lo pendiente. Un fallo no detiene lo demas: la rutina va primero."""
+    import exportar_local
+    import recordatorio
+    import respaldo_semanal
+    tareas = [("datos", lambda: exportar_local.main()), ("recordatorio", recordatorio.main)]
+    if toca_semanal(datetime.now()):
+        tareas.insert(0, ("rutina", respaldo_semanal.main))
+    fallas: list[str] = []
+    for nombre, correr in tareas:
+        try:
+            codigo = int(correr() or 0)
+            if codigo:
+                fallas.append(f"{nombre} (codigo {codigo})")
+        except SystemExit as e:
+            if e.code:
+                fallas.append(f"{nombre} (codigo {e.code})")
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()                       # al archivo del runner, no al registro publico
+            fallas.append(f"{nombre}: {resumen_error(e)}")
+    if fallas:
+        raise TareasFallidas("; ".join(fallas))
+    return 0
 
 
 def prueba() -> int:
@@ -92,7 +136,9 @@ def _correr(tarea: str) -> int:
     if estado in ("sin_config", "sin_servidor"):
         # sin tu config el motor usaria los valores por defecto: mejor no hacer nada
         raise RuntimeError("config no disponible")
-    if tarea == "semanal":
+    if tarea == "auto":
+        codigo = _auto()
+    elif tarea == "semanal":
         import respaldo_semanal
         codigo = respaldo_semanal.main()
     elif tarea == "datos":
@@ -111,7 +157,7 @@ def _correr(tarea: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     tarea = argv[0] if argv else ""
-    if tarea not in ("semanal", "datos", "recordatorio", "prueba"):
+    if tarea not in ("auto", "semanal", "datos", "recordatorio", "prueba"):
         print(__doc__)
         return 2
     os.chdir(AQUI)
@@ -121,6 +167,9 @@ def main(argv: list[str] | None = None) -> int:
         # todo lo que imprime el motor va al archivo del runner, nunca al registro publico
         with registro.open("w", encoding="utf-8") as f, contextlib.redirect_stdout(f), contextlib.redirect_stderr(f):
             codigo = prueba() if tarea == "prueba" else _correr(tarea)
+    except TareasFallidas as e:
+        aviso("error", f"{tarea}: {e}")
+        return 1
     except Exception as e:  # noqa: BLE001
         aviso("error", f"{tarea}: {resumen_error(e)}")
         return 1

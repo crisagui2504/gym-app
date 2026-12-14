@@ -2177,11 +2177,48 @@ with _ctx62.redirect_stdout(_io62.StringIO()):
     _cod62 = _nube.main(["borrar-todo"])
 check("nube.py: una tarea desconocida no corre nada", _cod62 == 2)
 _wf = (pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows" / "motor-nube.yml").read_text(encoding="utf-8")
-check("el flujo programa la rutina el domingo 22:00 de Mexico (lunes 04:00 UTC) y corre en hora de Mexico",
-      '"0 4 * * 1"' in _wf and "TZ: America/Mexico_City" in _wf)
-check("cada horario del flujo tiene su tarea (si no, correria solo la prueba)",
-      all(f'"schedule:{c}"' in _wf or f"schedule:{c}\"" in _wf
-          for c in ("0 4 * * 1", "0 12 * * 1", "20 */3 * * *", "5 0 * * *")))
+check("el flujo: toda corrida programada hace lo pendiente (auto) y corre en hora de Mexico",
+      "schedule) t=auto ;;" in _wf and "TZ: America/Mexico_City" in _wf)
+# GitHub corrio 18 de ~65 veces la primera semana, con atrasos de hasta 14 h: cada
+# corrida debe decidir por la hora REAL que toca, no por el horario que la lanzo
+from datetime import datetime as _dt62
+check("la rutina se genera desde el domingo 22:00; el domingo en la tarde no (faltan tus entrenos del dia)",
+      _nube.toca_semanal(_dt62(2026, 12, 13, 22, 9)) and not _nube.toca_semanal(_dt62(2026, 12, 13, 15, 38)))
+check("una corrida atrasada del lunes o del martes genera la rutina si falta",
+      _nube.toca_semanal(_dt62(2026, 12, 14, 7, 30)) and _nube.toca_semanal(_dt62(2026, 12, 15, 12, 28)))
+check("recordatorio: de 18:00 a 21:59; a las 4-8 am (donde caia con los atrasos) no",
+      rec.toca_ahora(_dt62(2026, 12, 14, 18, 5), 18) and rec.toca_ahora(_dt62(2026, 12, 14, 21, 59), 18)
+      and not rec.toca_ahora(_dt62(2026, 12, 14, 22, 0), 18) and not rec.toca_ahora(_dt62(2026, 12, 14, 7, 30), 18))
+check("recordatorio: si la config dice que ya se mando hoy, no se repite (en la nube no hay archivo)",
+      rec.ya_enviado(date(2026, 12, 14), {"recordatorio_enviado": "2026-12-14"})
+      and not (rec.ya_enviado(date(2026, 12, 14), {"recordatorio_enviado": "2026-12-13"})
+               and not rec.ESTADO.exists()))
+# auto: la rutina va primero; si una tarea falla, las demas corren igual y el aviso no lleva datos
+import exportar_local as _exp62, respaldo_semanal as _res62
+_orig62 = (_exp62.main, _res62.main, rec.main, _nube.toca_semanal)
+_hechas62: list[str] = []
+def _falla62():
+    _hechas62.append("datos")
+    raise ValueError("peso 77.1 kg")
+try:
+    _res62.main = lambda: _hechas62.append("rutina") or 0
+    _exp62.main = _falla62
+    rec.main = lambda *a, **k: _hechas62.append("recordatorio") or 0
+    _nube.toca_semanal = lambda ahora: True
+    try:
+        _nube._auto()
+        _txt62 = "no fallo"
+    except _nube.TareasFallidas as _e:
+        _txt62 = str(_e)
+    _exp62.main = lambda: _hechas62.append("datos")
+    _ok62 = _nube._auto()
+finally:
+    _exp62.main, _res62.main, rec.main, _nube.toca_semanal = _orig62
+check("auto: rutina primero; si los datos fallan, el recordatorio corre igual",
+      _hechas62[:3] == ["rutina", "datos", "recordatorio"], str(_hechas62))
+check("auto: el error dice que tarea y donde, sin el mensaje",
+      _txt62.startswith("datos: ValueError en ") and "77.1" not in _txt62, _txt62)
+check("auto: todo bien -> 0", _ok62 == 0 and len(_hechas62) == 6, str(_hechas62))
 
 print()
 if FALLOS:

@@ -1,6 +1,6 @@
 # El motor en la nube (GitHub Actions)
 
-Desde el **7 de diciembre de 2026** el motor ya no corre en la VM de Azure: la suscripción se quedó sin créditos hasta febrero de 2027. Lo reemplaza **GitHub Actions**, gratis y sin límite de minutos porque el repo es público. Tu laptop sigue de respaldo.
+Desde el **7 de diciembre de 2026** el motor ya no corre en la VM de Azure: la suscripción se quedó sin créditos hasta febrero de 2027. Lo reemplaza **GitHub Actions**, gratis y sin límite de minutos porque el repo es público. **Tu laptop sigue de respaldo, y hace falta:** el programador de GitHub no es puntual (sección 3.9).
 
 Este documento explica qué corre, cuándo, cómo se resolvió cada obstáculo, cómo operarlo y qué hacer si algo falla.
 
@@ -20,13 +20,13 @@ Archivos clave:
 
 | Tarea | Antes (VM) | Ahora (GitHub Actions) | Qué hace |
 |---|---|---|---|
-| Rutina semanal | Domingo 22:00 | Domingo 22:00 y lunes 6:00 (segundo intento) | Genera la rutina de la semana si falta, sube la meta de nutrición y el menú, y manda los avisos "rutina lista", "tu semana de nutrición" y "lo que vio tu reloj" |
-| Datos | Cada 3 h | Cada 3 h (al minuto 20) | Baja historial, encuesta, preferencias, nutrición y reloj; aplica el "Aplicar" del check-in de Nutri; pasa el peso del reloj a Nutri; alinea tu peso en la config |
-| Recordatorio | Cada hora (actuaba a las 18:00) | 18:05 | Si hoy toca gym y no has guardado ninguna serie, te avisa |
+| Rutina semanal | Domingo 22:00 | En la primera corrida desde el domingo 22:00 | Genera la rutina de la semana si falta, sube la meta de nutrición y el menú, y manda los avisos "rutina lista", "tu semana de nutrición" y "lo que vio tu reloj" |
+| Datos | Cada 3 h | En cada corrida (programadas cada 3 h) | Baja historial, encuesta, preferencias, nutrición y reloj; aplica el "Aplicar" del check-in de Nutri; pasa el peso del reloj a Nutri; alinea tu peso en la config |
+| Recordatorio | Cada hora (actuaba a las 18:00) | En la primera corrida entre las 18:00 y las 21:59 | Si hoy toca gym y no has guardado ninguna serie, te avisa |
 | Dashboard | Siempre (gunicorn + Caddy) | **No se reemplaza** | Ábrelo en tu laptop con `GymTracker.bat` |
 | Respaldo | Laptop: domingo 23:30 o al encender | Igual | Si la nube no subió la rutina, la genera la laptop |
 
-Todos los horarios son de la Ciudad de México.
+Todos los horarios son de la Ciudad de México. Cada corrida programada hace **todo lo pendiente** (tarea `auto`), porque GitHub las lanza cuando puede: ver la sección 3.9.
 
 ---
 
@@ -34,15 +34,15 @@ Todos los horarios son de la Ciudad de México.
 
 1. GitHub prende una máquina Linux (Ubuntu) y descarga el repo.
 2. Instala Python 3.12 y `python-engine/requirements.txt`, con caché: tarda segundos.
-3. **Elige la tarea** según el horario que la disparó (paso "Que tarea toca"). Si la lanzaste a mano, usa la que escogiste.
+3. **Elige la tarea** (paso "Que tarea toca"): una corrida programada siempre es `auto`. Si la lanzaste a mano, usa la que escogiste.
 4. Escribe `python-engine/.env` a partir del secreto `MOTOR_ENV`.
 5. Corre `python nube.py <tarea>`, que:
    1. carga el `.env` y se conecta a la API pasando el antibot de InfinityFree;
    2. **baja tu config de MySQL** (`config_nube.sincronizar`). Si no está disponible, se detiene: no corre con los valores por defecto;
-   3. corre el mismo código que corría la VM:
-      - `semanal` → `respaldo_semanal.main()`;
-      - `datos` → `exportar_local.main()`;
-      - `recordatorio` → `recordatorio.main()`;
+   3. corre el mismo código que corría la VM. `auto` hace las tres cosas, y si una falla las demás corren igual:
+      - rutina, si ya toca (desde el domingo 22:00) → `respaldo_semanal.main()`, que la genera solo si falta;
+      - datos → `exportar_local.main()`;
+      - recordatorio, si está en su ventana y no se mandó hoy → `recordatorio.main()`;
    4. **sube la config si cambió** (`config_nube.subir_si_cambio`);
    5. escribe en el registro "OK (N s)" o el tipo de error.
 6. Los domingos, el último paso reactiva el programador (sección 3.7).
@@ -117,16 +117,19 @@ Resultado del 7 de diciembre, desde GitHub: las tres en verde.
 
 Las máquinas de GitHub están en UTC y los horarios (`cron`) se escriben en UTC. México está en **UTC−6 todo el año** (sin horario de verano desde 2022):
 
-| Horario en el flujo (UTC) | En México | Tarea |
-|---|---|---|
-| `0 4 * * 1` (lunes 4:00) | Domingo 22:00 | `semanal` |
-| `0 12 * * 1` (lunes 12:00) | Lunes 6:00 | `semanal` (segundo intento) |
-| `20 */3 * * *` | Cada 3 h, al minuto 20 | `datos` |
-| `5 0 * * *` (0:05) | 18:05 | `recordatorio` |
+| Horario en el flujo (UTC) | En México |
+|---|---|
+| `9 4 * * 1` y `41 4 * * 1` (lunes 4:09 y 4:41) | Domingo 22:09 y 22:41 |
+| `37 12 * * 1` (lunes 12:37) | Lunes 6:37 |
+| `13 0 * * *` | 18:13 todos los días |
+| `43 */3 * * *` | Cada 3 h |
 
-Además, la máquina corre con `TZ=America/Mexico_City`:
-- `date.today()` da el día de México, así que el domingo a las 22:00 se genera la semana del lunes (`planificar.lunes_objetivo`);
-- el recordatorio compara contra la hora de México: solo actúa si la hora es la de `recordatorio_hora` en tu config (18 por defecto).
+Los minutos son raros a propósito: GitHub avisa que el inicio de cada hora es cuando más se satura. Son solo la hora en que se **pide** la corrida; GitHub decide cuándo la lanza (sección 3.9).
+
+Además, la máquina corre con `TZ=America/Mexico_City`, así que el motor decide con la hora real de México:
+- `nube.toca_semanal`: la rutina se genera desde el domingo a las 22:00, con los entrenos del domingo ya guardados; el resto de la semana, solo si falta;
+- `recordatorio.toca_ahora`: desde `recordatorio_hora` (18 por defecto) hasta 4 h después;
+- `date.today()` da el día de México, así que el domingo en la noche se genera la semana del lunes (`planificar.lunes_objetivo`).
 
 ### 3.6 La nube y la laptop no se pisan
 
@@ -134,7 +137,7 @@ La tarea `semanal` usa `respaldo_semanal.py`, que **primero pregunta a InfinityF
 
 - si la nube la sube el domingo, la laptop al prenderse ve que ya está y no hace nada;
 - si la nube falla, la laptop la genera;
-- el segundo intento del lunes no hace nada si la del domingo salió bien.
+- si la corrida del domingo se atrasó, cualquiera posterior la genera; y si ya salió, no hace nada.
 
 La laptop también se actualizó: antes traía la config de la VM por SSH, y ahora la sincroniza con MySQL con las mismas reglas de la sección 3.1 (`sincronizar_config`). Si MySQL no responde, intenta la VM y luego la config local. Después de generar, sube la config si cambió (`subir_config`).
 
@@ -147,6 +150,24 @@ En un repo público, GitHub desactiva los flujos programados tras **60 días sin
 - **Una ejecución a la vez:** `concurrency: motor-nube`. Si una sigue en marcha, la siguiente espera.
 - **Tope de 20 minutos** por ejecución. Hoy tardan 20–40 s.
 - **Acciones en su versión nueva** (`checkout@v5`, `setup-python@v6`, con Node 24). Las anteriores mostraban un aviso de que van a dejar de funcionar.
+
+### 3.9 GitHub no es puntual
+
+La primera semana (7–14 de diciembre de 2026) cada horario tenía su propia tarea, y salió mal:
+
+| Tarea | Pedidas en la semana | Lanzadas | Qué pasó |
+|---|---|---|---|
+| Rutina (domingo 22:00 y lunes 6:00) | 2 | **0** | No se lanzó ninguna antes del lunes a las 11:39, cuando la laptop encontró que faltaba la rutina y la generó |
+| Recordatorio (18:05) | 7 | 7 | Llegaron entre **10 y 14.5 h tarde**, entre las 4:30 y las 8:30 de la mañana. Como solo actuaba a las 18:00, **no avisó nunca** |
+| Datos (cada 3 h) | ~56 | 11 | Unas 2 al día en vez de 8 |
+
+GitHub avisa que los programados pueden atrasarse o descartarse cuando hay mucha carga; en la práctica fueron atrasos de muchas horas y la mayoría descartados. Desde el 14 de diciembre, **cada corrida hace todo lo pendiente** según la hora real, no según el horario que la lanzó:
+
+- si la rutina ya toca y falta, la genera, aunque la corrida llegue el lunes o el martes;
+- el recordatorio tiene una ventana de 4 h (18:00–21:59) y guarda en la config que ya se mandó hoy, porque Actions no conserva el archivo `.recordatorio_enviado`;
+- si una tarea falla, las demás corren igual, y el error dice cuál falló.
+
+Con esto la rutina sale en la primera corrida que GitHub lance desde el domingo en la noche. Para que salga a la hora exacta, y para que el recordatorio sea confiable, hace falta un reloj externo (sección 4).
 
 ---
 
@@ -162,12 +183,25 @@ GitHub → pestaña **Actions** → **Motor en la nube** → abre una ejecución
 
 | Tarea | Para qué usarla |
 |---|---|
+| `auto` | Todo lo pendiente: lo mismo que hace una corrida programada |
 | `prueba` | Comprobar la conexión, el token y la config, sin tocar nada |
 | `datos` | Aplicar ya un "Aplicar" de Nutri o procesar el reloj recién importado, sin esperar 3 h |
 | `semanal` | Generar la rutina si falta. Si ya está, no hace nada |
-| `recordatorio` | Solo actúa si es la hora del recordatorio (sección 3.5) |
+| `recordatorio` | Solo actúa entre `recordatorio_hora` y 4 h después, si no se mandó ya hoy |
 
 Para **rehacer** una rutina que ya está subida, hazlo en la laptop: `python respaldo_semanal.py --forzar` en `python-engine/`. La nube nunca reescribe una rutina existente.
+
+### Horas exactas: un reloj externo (opcional, sin configurar)
+
+Las corridas que se piden a mano (`workflow_dispatch`) arrancan en segundos; las programadas son las que GitHub atrasa. Un servicio gratuito que llame a la API de GitHub cada hora resuelve la puntualidad. Con **una sola llamada por hora** con `tarea=auto` basta: la rutina sale el domingo a las 22:0x y el recordatorio a las 18:0x.
+
+1. Crea un **token de GitHub** de acceso fino (Settings → Developer settings → Fine-grained tokens): solo el repo `gym-app`, permiso **Actions: Read and write**, con fecha de vencimiento. Con ese token solo se pueden lanzar o cancelar corridas de este repo; no puede leer los secretos ni cambiar el código.
+2. En un servicio de cron (por ejemplo [cron-job.org](https://cron-job.org) o un activador de Google Apps Script en tu cuenta de Google) crea un trabajo **cada hora al minuto 3**:
+   - URL: `https://api.github.com/repos/crisagui2504/gym-app/actions/workflows/motor-nube.yml/dispatches`
+   - método `POST`; encabezados `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `Content-Type: application/json`;
+   - cuerpo `{"ref":"main","inputs":{"tarea":"auto"}}`. Si todo va bien responde 204.
+
+El token lo crea y lo pega el usuario; nunca pasa por nadie más.
 
 ### Si cambias un token o una clave
 
@@ -175,7 +209,7 @@ Edita `python-engine/.env` en la laptop y actualiza también el secreto en GitHu
 
 ### Si cambias la hora del recordatorio
 
-`recordatorio_hora` vive en tu config, pero el flujo corre a las 18:05 fijas. Si la cambias, hay que cambiar también el horario `5 0 * * *` en `motor-nube.yml`.
+Basta con cambiar `recordatorio_hora` en tu config: el aviso sale en la primera corrida dentro de las 4 h siguientes. Conviene mover también el horario `13 0 * * *` (18:13) en `motor-nube.yml`, para que haya una corrida cerca de esa hora.
 
 ---
 
@@ -206,7 +240,7 @@ Imprime `local` si la subió, `igual` si ya estaba o `servidor` si bajó la del 
 ## 6. Límites conocidos
 
 - **Sin dashboard en línea.** Se abre en la laptop con `GymTracker.bat`.
-- **Retrasos de GitHub:** los programados pueden salir 5–30 min tarde, y en horas de mucha carga GitHub puede saltarse alguno. La rutina tiene el segundo intento del lunes y la laptop; el recordatorio puede llegar a las 18:20 en vez de 18:05.
+- **GitHub no es puntual:** lanza las corridas horas tarde y se salta muchas (sección 3.9). La rutina puede salir el lunes en vez del domingo, y el recordatorio puede no llegar si ninguna corrida cae entre las 18:00 y las 21:59. Para horas exactas hace falta un reloj externo (sección 4). La laptop sigue de respaldo.
 - **El registro completo del motor no se ve en la nube** (privacidad). Para depurar, se corre en la laptop.
 - **Cambios de config en la laptop** llegan a la nube cuando corre el respaldo semanal de la laptop (domingo o al encender), no al instante.
 - **Mover el día de descanso desde la app** sigue siendo local del teléfono: el recordatorio sigue el plan original, igual que con la VM.
@@ -231,8 +265,10 @@ Hay dos caminos:
   - las reglas de sincronización de la sección 3.1, con un servidor falso;
   - que el error de `nube.py` no lleve el mensaje;
   - que una tarea desconocida no corra nada;
-  - que cada horario del flujo tenga su tarea;
-  - que el domingo 22:00 sea lunes 04:00 UTC con `TZ` de México.
+  - que toda corrida programada haga lo pendiente y corra en hora de México;
+  - cuándo toca la rutina (domingo 22:00 sí, domingo 15:38 no, lunes y martes atrasados sí);
+  - la ventana del recordatorio (18:00–21:59) y que no se repita en el día;
+  - que en `auto` la rutina vaya primero, que un fallo no detenga lo demás y que el error no lleve datos.
 - Las 6 suites completas en verde, incluido el barrido de 19 200 semanas.
 - Desde la laptop: `python nube.py prueba` en verde y la config subida a MySQL.
 - Desde GitHub, el 7 de diciembre de 2026:

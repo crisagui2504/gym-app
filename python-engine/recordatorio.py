@@ -1,9 +1,13 @@
 """Recordatorio diario: si hoy toca gym y todavia no registraste el entreno.
 
-Corre cada hora en la VM (gymtracker-recordatorio.timer) y solo actua a la hora
-de config_usuario.json -> "recordatorio_hora" (por defecto 18 = 6 pm, hora de
-Mexico). Asi la hora se cambia en la config sin volver a desplegar nada.
-No avisa en descanso ni en dias de deporte, ni dos veces el mismo dia.
+Corre cada hora en la VM (gymtracker-recordatorio.timer) o en cada corrida de
+GitHub Actions (nube.py auto). Actua desde la hora de config_usuario.json ->
+"recordatorio_hora" (por defecto 18 = 6 pm, hora de Mexico) hasta VENTANA_H
+horas despues: GitHub lanza las corridas tarde (hasta 14 h, dic 2026), y con la
+hora exacta el aviso no salia nunca. Asi la hora se cambia en la config sin
+volver a desplegar nada.
+No avisa en descanso ni en dias de deporte, ni dos veces el mismo dia: la marca
+va en un archivo y tambien en la config, porque Actions no guarda archivos.
 
 Limite conocido: si moviste el descanso desde la app (📅), ese cambio vive en
 el telefono y aqui no se ve: el aviso sigue el plan original.
@@ -16,19 +20,30 @@ from datetime import date, datetime
 
 AQUI = pathlib.Path(__file__).resolve().parent
 ESTADO = AQUI / ".recordatorio_enviado"
+VENTANA_H = 4        # de las 18:00 a las 21:59 (mas tarde ya no sirve)
+
+
+def toca_ahora(ahora: datetime, hora: int) -> bool:
+    return hora <= ahora.hour < min(24, hora + VENTANA_H)
+
+
+def ya_enviado(hoy: date, cfg: dict) -> bool:
+    if cfg.get("recordatorio_enviado") == hoy.isoformat():
+        return True
+    return ESTADO.exists() and ESTADO.read_text().strip() == hoy.isoformat()
 
 
 def main(ahora: datetime | None = None, forzar: bool = False) -> int:
     from dotenv import load_dotenv
     load_dotenv(AQUI / ".env", override=True)
-    from config_usuario import cargar_config
+    from config_usuario import cargar_config, guardar_config
 
     ahora = ahora or datetime.now()
     hoy = ahora.date()
-    hora = int(cargar_config().get("recordatorio_hora", 18) or 18)
-    if not forzar and ahora.hour != hora:
+    cfg = cargar_config()
+    if not forzar and not toca_ahora(ahora, int(cfg.get("recordatorio_hora", 18) or 18)):
         return 0
-    if not forzar and ESTADO.exists() and ESTADO.read_text().strip() == hoy.isoformat():
+    if not forzar and ya_enviado(hoy, cfg):
         return 0
 
     import avisos
@@ -45,6 +60,7 @@ def main(ahora: datetime | None = None, forzar: bool = False) -> int:
     avisos.enviar(f"💪 Hoy toca {nombre}", f"{n} ejercicios esperando. Si ya entrenaste, guarda el entreno en la app.",
                   etiqueta="recordatorio")
     ESTADO.write_text(hoy.isoformat())
+    guardar_config({"recordatorio_enviado": hoy.isoformat()})
     return 0
 
 

@@ -3256,6 +3256,25 @@ Volver a guardar duplicaba series, porque el servidor solo insertaba.
   - cada horario del flujo tiene su tarea.
 - `test_motor` §60: la prueba de "RPE siempre igual" usaba fechas relativas a hoy contra una semana fija (2026-11-23). Con el tiempo esas fechas cayeron después de esa semana y fallaba. Ahora usa fechas fijas.
 
+## CV. La nube se pone al corriente aunque GitHub llegue tarde (2026-12-14)
+
+**Lo notaste así:** prendiste la laptop el lunes y corrió el motor, cuando se suponía que GitHub ya lo hacía.
+
+- **Qué pasó:** el programador de GitHub no es puntual. En la primera semana lanzó 18 corridas de ~65:
+  - la rutina del domingo 22:00 y del lunes 6:00, ninguna vez; la generó la laptop el lunes a las 11:39;
+  - el recordatorio de las 18:05, entre 10 y 14.5 h tarde, de madrugada. Como solo actuaba a las 18:00, no avisó nunca;
+  - los datos, unas 2 veces al día en vez de 8.
+- **Antes** cada horario tenía su tarea, así que una corrida atrasada hacía lo que ya no tocaba. La guía decía que los atrasos eran de 5–30 min: era falso.
+- **Ahora** (`nube.py auto`) cada corrida hace todo lo pendiente, según la hora real de México:
+  - la rutina, desde el domingo 22:00, si falta. El domingo en la tarde no, porque faltarían los entrenos de ese día;
+  - los datos, siempre;
+  - el recordatorio, entre `recordatorio_hora` y 4 h después, una vez al día. La marca va también en la config, porque Actions no guarda archivos.
+- Si una tarea falla, las demás corren igual. El error dice cuál falló, sin datos.
+- Horarios en minutos raros (9, 41, 37, 13 y 43), porque GitHub se satura al inicio de cada hora.
+- Para horas exactas hace falta un reloj externo que lance `workflow_dispatch`: ver [`MOTOR_EN_LA_NUBE.md`](MOTOR_EN_LA_NUBE.md), sección 4.
+
+**Verificación:** `test_motor` §62 (cuándo toca la rutina, ventana del recordatorio, sin repetir en el día, un fallo no detiene lo demás, el error no lleva datos).
+
 ## Referencias principales
 
 - Refalo MC et al. (2023). *Influence of resistance training proximity-to-failure on skeletal muscle hypertrophy: systematic review with meta-analysis.* Sports Med.

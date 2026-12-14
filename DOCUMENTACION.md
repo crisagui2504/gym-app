@@ -104,9 +104,9 @@ Guías aparte:
 └───────────────▲───────────────────────────────────────────▲────────────────────┘
                 │ el motor resuelve el antibot __test (AES) │ FTPS en cada push
 ┌───────────────┴─── GitHub Actions: motor-nube ─┐    ┌─────┴── desplegar.yml ───────┐
-│ semanal       domingo 22:00 y lunes 6:00       │    │ GitHub Actions (cada push)   │
-│ datos         cada 3 h                         │    │ 6 suites + 2 pruebas TS      │
-│ recordatorio  18:05 (hora de México)           │    │ ng build → deploy/ → FTPS    │
+│ rutina        desde el domingo 22:00, si falta │    │ GitHub Actions (cada push)   │
+│ datos         en cada corrida                  │    │ 6 suites + 2 pruebas TS      │
+│ recordatorio  18:00-21:59, una vez al día      │    │ ng build → deploy/ → FTPS    │
 │ Reemplaza a la VM de Azure mientras no tiene   │    └──────────────────────────────┘
 │ créditos (dic 2026 – feb 2027)                 │
 └────────────────────────┬───────────────────────┘
@@ -124,7 +124,7 @@ Guías aparte:
    2. `planificar.main()` calcula la semana y la sube (`actualizar_plan.php`);
    3. sube la meta de nutrición y el menú;
    4. manda los avisos push "rutina lista", "tu semana de nutrición" y "lo que vio tu reloj".
-2. **Si la nube no pudo:** GitHub lo reintenta el lunes a las 6:00, y el PC a las 23:30 o al encender. También existe `generar_rutina_manual.bat`.
+2. **Si GitHub se atrasa** (pasa seguido), la genera la primera corrida que llegue después, o el PC a las 23:30 o al encender. También existe `generar_rutina_manual.bat`.
 3. **Durante la semana:** la app trae la rutina del día, registra series, la encuesta y la proteína. Sin red, todo queda en cola y se reenvía.
 4. **Cada 3 h:** `exportar_local.py` (en la nube) refresca el historial, la encuesta, las preferencias, la nutrición y el reloj; aplica el "Aplicar" del check-in de Nutri y pasa el peso del reloj a Nutri.
 5. **La config del motor** (`config_usuario.json`) vive también en MySQL: la nube la baja al empezar y la sube si cambió (`config_nube.py`).
@@ -355,7 +355,7 @@ No se versionan:
 |---|---|
 | `dashboard.py` | Dash/Plotly con 11 pestañas: Resumen, Progresión, Récords, Fatiga, Volumen, Peso corporal, Menú, Logbook, Configuración, Plan semana, Mesociclo. Modo demo por cookie y API pública de la demo (`/demo`, `/demo/salir`, `/demo/api/opciones`, `/demo/api/escenario`). |
 | `exportar_local.py` | Baja historial, encuesta, preferencias, nutrición y reloj a CSV, con respaldos fechados en `backups/`. Aplica el check-in de Nutri y pasa el peso del reloj a Nutri. |
-| `nube.py` | El motor en GitHub Actions: `semanal`, `datos`, `recordatorio` y `prueba` (antibot, token y config). No imprime datos del usuario: la salida va a un archivo del runner y solo publica "OK" o el tipo de error. |
+| `nube.py` | El motor en GitHub Actions: `auto` (todo lo pendiente; lo que corre el programador), `semanal`, `datos`, `recordatorio` y `prueba` (antibot, token y config). No imprime datos del usuario: la salida va a un archivo del runner y solo publica "OK" o el tipo de error. |
 | `config_nube.py` | `config_usuario.json` también en MySQL: se baja antes de correr el motor y se sube si cambió. Si la editaste en la laptop después de la última sincronización, gana la tuya (huella en `.config_sincronizada`). |
 | `motor_semanal.py` / `respaldo_semanal.py` | Orquestan la semana (sección 2) sin pisar una rutina ya subida. La laptop sincroniza la config con MySQL (antes la traía de la VM). |
 | `avisos.py` / `recordatorio.py` | Web Push (VAPID): rutina lista, revisión semanal de nutrición, recordatorio de las 6 pm si no has entrenado. |
@@ -512,7 +512,7 @@ Secretos de GitHub:
 
 La VM no la actualiza el CI: `cd ~/gym && git pull && bash servidor/instalar_vm.sh` (pausada hasta feb 2027).
 
-**El motor en la nube** es otro flujo, `motor-nube.yml`: no despliega nada, corre el motor con horario (domingo 22:00, cada 3 h y 18:05) y usa el secreto `MOTOR_ENV`. Al hacer push de `nube.py`, `config_nube.py` o el propio flujo, corre la `prueba`. Ver [`docs/MOTOR_EN_LA_NUBE.md`](docs/MOTOR_EN_LA_NUBE.md).
+**El motor en la nube** es otro flujo, `motor-nube.yml`: no despliega nada, corre el motor con horario (cada 3 h y unos extra el domingo en la noche y a las 18:13; GitHub los atrasa, así que cada corrida hace todo lo pendiente) y usa el secreto `MOTOR_ENV`. Al hacer push de `nube.py`, `config_nube.py` o el propio flujo, corre la `prueba`. Ver [`docs/MOTOR_EN_LA_NUBE.md`](docs/MOTOR_EN_LA_NUBE.md).
 
 **Revisión tras cada cambio:**
 
