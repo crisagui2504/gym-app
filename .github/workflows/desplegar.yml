@@ -28,6 +28,7 @@ on:
       - "instancias/instancias.json"
       - "servidor/armar_deploy.sh"
       - "servidor/armar_deploy_nutri.sh"
+      - "servidor/subir_ftp.sh"
       - ".github/workflows/desplegar.yml"
   workflow_dispatch:
 
@@ -99,51 +100,15 @@ jobs:
           node tests/.hoy.js
       - name: Armar deploy/ (igual que el .bat, sin config.php)
         run: bash servidor/armar_deploy.sh
-      # InfinityFree corta la conexion FTP a ratos (ECONNRESET / FIN): hasta 3 intentos.
-      # La subida es incremental, asi que repetirla es seguro.
       - name: Subir a InfinityFree (FTPS)
-        id: ftp1
         if: ${{ env.HAY_FTP == 'true' }}
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVIDOR || 'ftpupload.net' }}
-          username: ${{ secrets.FTP_USUARIO }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./deploy/
-          server-dir: ./htdocs/
-      - name: Esperar antes del 2.o intento
-        if: ${{ steps.ftp1.outcome == 'failure' }}
-        run: sleep 45
-      - name: Subir a InfinityFree (FTPS), 2.o intento
-        id: ftp2
-        if: ${{ steps.ftp1.outcome == 'failure' }}
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVIDOR || 'ftpupload.net' }}
-          username: ${{ secrets.FTP_USUARIO }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./deploy/
-          server-dir: ./htdocs/
-      - name: Esperar antes del 3.er intento
-        if: ${{ steps.ftp2.outcome == 'failure' }}
-        run: sleep 120
-      - name: Subir a InfinityFree (FTPS), 3.er intento
-        if: ${{ steps.ftp2.outcome == 'failure' }}
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVIDOR || 'ftpupload.net' }}
-          username: ${{ secrets.FTP_USUARIO }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./deploy/
-          server-dir: ./htdocs/
+        env:
+          FTP_SERVIDOR: ${{ secrets.FTP_SERVIDOR || 'ftpupload.net' }}
+          FTP_USUARIO: ${{ secrets.FTP_USUARIO }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null
+          bash servidor/subir_ftp.sh deploy
       - name: Sin credenciales FTP
         if: ${{ env.HAY_FTP != 'true' }}
         run: |
@@ -190,51 +155,14 @@ jobs:
           NUTRI_PASSWORD: ${{ secrets.NUTRI_PASSWORD }}
           NUTRI_TOKEN: ${{ secrets.NUTRI_TOKEN }}
         run: bash servidor/armar_deploy_nutri.sh
-      # InfinityFree corta la conexion FTP a ratos (ECONNRESET / FIN): hasta 3 intentos.
-      # La subida es incremental, asi que repetirla es seguro.
       - name: Subir a crisrodrigo.infinityfree.io (FTPS)
-        id: ftpn1
         if: ${{ env.HAY_NUTRI == 'true' }}
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ftpupload.net
-          username: ${{ env.NUTRI_FTP_USUARIO }}
-          password: ${{ secrets.NUTRI_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./deploy-nutri/
-          server-dir: ./htdocs/
-      - name: Esperar antes del 2.o intento
-        if: ${{ steps.ftpn1.outcome == 'failure' }}
-        run: sleep 45
-      - name: Subir a crisrodrigo.infinityfree.io (FTPS), 2.o intento
-        id: ftpn2
-        if: ${{ steps.ftpn1.outcome == 'failure' }}
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ftpupload.net
-          username: ${{ env.NUTRI_FTP_USUARIO }}
-          password: ${{ secrets.NUTRI_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./deploy-nutri/
-          server-dir: ./htdocs/
-      - name: Esperar antes del 3.er intento
-        if: ${{ steps.ftpn2.outcome == 'failure' }}
-        run: sleep 120
-      - name: Subir a crisrodrigo.infinityfree.io (FTPS), 3.er intento
-        if: ${{ steps.ftpn2.outcome == 'failure' }}
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ftpupload.net
-          username: ${{ env.NUTRI_FTP_USUARIO }}
-          password: ${{ secrets.NUTRI_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./deploy-nutri/
-          server-dir: ./htdocs/
+        env:
+          FTP_USUARIO: ${{ env.NUTRI_FTP_USUARIO }}
+          FTP_PASSWORD: ${{ secrets.NUTRI_PASSWORD }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null
+          bash servidor/subir_ftp.sh deploy-nutri
       - name: Sin secretos de nutricion
         if: ${{ env.HAY_NUTRI != 'true' }}
         run: |
@@ -289,15 +217,11 @@ jobs:
         run: bash servidor/armar_deploy.sh
       - name: Subir a SU InfinityFree (FTPS)
         if: ${{ env.FTP_USUARIO != '' && env.FTP_PASSWORD != '' }}
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ matrix.instancia.ftp || 'ftpupload.net' }}
-          username: ${{ env.FTP_USUARIO }}
-          password: ${{ env.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./deploy/
-          server-dir: ./htdocs/
+        env:
+          FTP_SERVIDOR: ${{ matrix.instancia.ftp || 'ftpupload.net' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null
+          bash servidor/subir_ftp.sh deploy
       - name: Sin credenciales FTP
         if: ${{ env.FTP_USUARIO == '' || env.FTP_PASSWORD == '' }}
         run: |

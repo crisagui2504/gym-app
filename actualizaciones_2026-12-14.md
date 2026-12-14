@@ -137,4 +137,6 @@ Corrí las suites sobre lo que ya estaba escrito y revisé el código línea por
 
 ### [2026-12-14 16:28] Subido a git (`69d510f`) y despliegue con reintentos
 - Las pruebas pasaron en GitHub y Nutri se publicó. La subida de GymTracker la cortó InfinityFree, como otras tres veces hoy.
-- **Arreglo** (`.github/workflows/desplegar.yml`): las dos subidas ahora lo intentan hasta 3 veces, con 45 s y 2 min de espera. Antes había que relanzarla a mano desde Actions.
+- Primer intento de arreglo: repetir la subida hasta 3 veces. No bastó: las tres se cortaron.
+- **Causa:** la acción que subía los archivos no aguanta los cortes del servidor. Dejaba el archivo más grande (`main-….js`, 395 KB) en 0 bytes. La app en vivo no se rompió, porque `index.html` no llegó a cambiar.
+- **Arreglo** (`servidor/subir_ftp.sh`, nuevo): sube con `lftp`, que reintenta archivo por archivo. Primero va todo lo demás, luego comprueba que llegó completo, y `index.html` va al final. Si algo se corta, la app sigue completa en la versión anterior. También valida el certificado del servidor, cosa que la acción no hacía.

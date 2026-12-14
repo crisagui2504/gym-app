@@ -47,6 +47,7 @@ Si la prendes:
 |---|---|---|
 | `despertador_google.gs` | El despertador de la nube | Sí |
 | `armar_deploy.sh`, `armar_deploy_nutri.sh` | Arman lo que el CI sube a InfinityFree | Sí |
+| `subir_ftp.sh` | Sube lo armado a InfinityFree, con reintentos y sin dejar la app a medias | Sí |
 | `no_subir.txt` | Lo que `Construir app para subir.bat` nunca copia (`config.php`) | Sí |
 | `instalar_vm.sh` | Instala o actualiza la VM: Python, servicios y HTTPS. Se puede repetir | Al volver la VM |
 | `desplegar.sh` | Primera instalación desde la laptop: copia el `.env` y la config por SSH | Al volver la VM |
