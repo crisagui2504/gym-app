@@ -507,7 +507,7 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | `app/tests/sesion-hoy.test.ts` | Lo que se ajusta en el teléfono: sesión de 30 o 45 min con una semana real del motor, día suave, back-off contra 7 casos de `entrenador.py`, tramos extra, días movidos y elecciones del menú rehecho. |
 
 2. **Build y armado:** `ng build` y `servidor/armar_deploy.sh`, que arma `deploy/` sin `config.php`.
-3. **Subida por FTPS** a `htdocs/` de InfinityFree.
+3. **Subida por FTPS** a `htdocs/` de InfinityFree, con hasta 3 intentos: el servidor a veces corta la conexión. Si falla las tres veces: Actions → la corrida → **Re-run failed jobs**.
 4. **Nutri:** lo mismo, a su propio sitio (`servidor/armar_deploy_nutri.sh`). Su `config.php` lo arma el CI con los secretos.
 5. **Copias de otras personas:** para cada entrada de `instancias/instancias.json`, la misma app con su API y su token. Hoy no hay ninguna.
 

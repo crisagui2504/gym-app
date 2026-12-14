@@ -134,3 +134,7 @@ Corrí las suites sobre lo que ya estaba escrito y revisé el código línea por
 - Probado en el navegador en modo demo, incluido cerrar la app a medio entreno con el día suave activado: recupera las series, los pesos y los tramos.
 - Documentación al día: README, documentación técnica, guías, PDF de los motores e historial con evidencia (tanda CX). Las tres citas nuevas se comprobaron.
 - **Sin probar con datos reales:** el reloj (aún no se importa nada) y el gasto real (aún no hay comidas anotadas en Nutri). Se probaron con datos sintéticos.
+
+### [2026-12-14 16:28] Subido a git (`69d510f`) y despliegue con reintentos
+- Las pruebas pasaron en GitHub y Nutri se publicó. La subida de GymTracker la cortó InfinityFree, como otras tres veces hoy.
+- **Arreglo** (`.github/workflows/desplegar.yml`): las dos subidas ahora lo intentan hasta 3 veces, con 45 s y 2 min de espera. Antes había que relanzarla a mano desde Actions.
