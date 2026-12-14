@@ -140,3 +140,30 @@ Corrí las suites sobre lo que ya estaba escrito y revisé el código línea por
 - Primer intento de arreglo: repetir la subida hasta 3 veces. No bastó: las tres se cortaron.
 - **Causa:** la acción que subía los archivos no aguanta los cortes del servidor. Dejaba el archivo más grande (`main-….js`, 395 KB) en 0 bytes. La app en vivo no se rompió, porque `index.html` no llegó a cambiar.
 - **Arreglo** (`servidor/subir_ftp.sh`, nuevo): sube archivo por archivo con `curl`, comprueba que cada uno llegó completo y lo reintenta si no; `index.html` va al final. Si algo se corta, la app sigue completa en la versión anterior. También valida el certificado del servidor, cosa que la acción no hacía por defecto. La primera versión usaba `lftp` y falló en GitHub al instante; con `curl` se pudo ensayar aquí contra un servidor FTP de mentira que corta la conexión igual que InfinityFree.
+
+### [2026-12-14 17:10] Publicado y verificado en vivo
+- El despliegue terminó bien en las dos apps. En el registro se ve al servidor cortar 4 archivos y a la subida recuperarse sola.
+- Comprobado en vivo a 375 px: GymTracker con "¿Cuánto tiempo tienes?" y la barra de abajo en su lugar; Nutri abre con la versión nueva.
+- Los puntos nuevos de la API responden en los dos sitios, y la nube ya corrió con el motor nuevo (16:48, "auto: OK").
+
+---
+
+## Estado final del plan
+
+| # | Punto | Estado |
+|---|---|---|
+| 1 | Reloj único del mesociclo | ✅ |
+| 2 | Lastre = cuerpo + disco | ✅ |
+| 3 | RPE que no informa | ✅ Resuelto en el motor, sin cambiar la tabla |
+| 4 | Rest-Pause, Drop Set y variantes | ✅ |
+| 5 | Prioridades reales y mínimos en Full Body | ✅ |
+| 6 | Menú al aceptar un ajuste | ✅ Además conserva tus recetas |
+| 7 | Gasto real y peso suavizado | ✅ Falta verlo con datos reales |
+| 8 | HRV, pulso en reposo y deporte | ✅ Falta verlo con datos reales |
+| 9 | Vaciar el refri y comidas libres | ✅ |
+| 10 | Días movidos en la nube | ✅ |
+| 11 | Sesión de 30 / 45 min | ✅ |
+| 12 | Día suave y back-off en vivo | ✅ |
+| 13 | Tramos extra y aproximación | ✅ |
+
+**Para que el motor lo aproveche:** anotar tus series y tus comidas completas, e importar el reloj cada 1–2 semanas.
