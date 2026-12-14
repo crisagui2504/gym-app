@@ -1,83 +1,73 @@
 #!/usr/bin/env bash
-# Sube una carpeta (deploy/ o deploy-nutri/) a htdocs/ de InfinityFree por FTPS.
+# Sube una carpeta (deploy/ o deploy-nutri/) a htdocs/ de InfinityFree por FTPS, con curl.
 #   FTP_USUARIO=... FTP_PASSWORD=... bash servidor/subir_ftp.sh deploy
 #
 # Reemplaza a SamKirkland/FTP-Deploy-Action: desde el 2026-12-14 el servidor le
-# cortaba la conexion a media subida (ECONNRESET) y dejaba el archivo mas grande
-# en 0 bytes. lftp reintenta cada archivo por su cuenta.
+# cortaba la conexion a media subida (ECONNRESET), dejaba el archivo mas grande en
+# 0 bytes y habia que empezar de nuevo. Aqui cada archivo se reintenta por su cuenta.
 #
 # El orden importa, para que la app en vivo nunca quede a medias:
-#   1. todo menos index.html y sw.js (los .js nuevos llevan otro nombre: no pisan nada);
-#   2. se comprueba que los .js y .css llegaron completos; si no, se reintenta;
-#   3. index.html y sw.js, que son los que activan la version nueva;
-#   4. se borran los .js y .css de versiones viejas. Nada mas se borra nunca
+#   1. todo menos index.html y sw.js (los .js nuevos llevan otro nombre: no pisan nada),
+#      comprobando que cada archivo llego completo;
+#   2. sw.js e index.html, que son los que activan la version nueva;
+#   3. se borran los .js y .css de versiones viejas. Nada mas se borra nunca
 #      (config.php vive solo en el servidor).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 origen="${1:?falta la carpeta a subir}"
 : "${FTP_USUARIO:?}" "${FTP_PASSWORD:?}"
-servidor="${FTP_SERVIDOR:-ftpupload.net}"
-export LFTP_PASSWORD="$FTP_PASSWORD"
+BASE="ftp://${FTP_SERVIDOR:-ftpupload.net}/htdocs"
 test -s "$origen/index.html"
 
-ftp() {
-    lftp --env-password -u "$FTP_USUARIO" -e "
-        set cmd:fail-exit true
-        set ftp:ssl-force true
-        set ftp:ssl-protect-data true
-        set ssl:verify-certificate true
-        set net:timeout 30
-        set net:max-retries 4
-        set net:reconnect-interval-base 8
-        set xfer:clobber true
-        $1
-        bye" "ftp://$servidor"
-}
+# usuario y contrasena en un archivo privado: en la linea de comandos los veria `ps`
+secreto="$(mktemp)"; errores="$(mktemp)"; chmod 600 "$secreto"
+trap 'rm -f "$secreto" "$errores"' EXIT
+escapar() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+printf 'user = "%s:%s"\n' "$(escapar "$FTP_USUARIO")" "$(escapar "$FTP_PASSWORD")" > "$secreto"
 
-# "tamano nombre" de los .js y .css que hay en el servidor
-listar() { ftp "cls -1 --size --block-size=1 htdocs/*.js htdocs/*.css" | awk '{n=$2; sub(/^.*\//, "", n); print $1, n}'; }
+# FTP_SIN_TLS=1 es solo para ensayarlo contra un servidor local
+tls=(--ssl-reqd); [ -z "${FTP_SIN_TLS:-}" ] || tls=()
+pedir() { curl -K "$secreto" ${tls[@]+"${tls[@]}"} --silent --show-error --connect-timeout 20 --max-time 180 "$@" 2>"$errores"; }
+# lo que fallo, sin el usuario, a la vista en GitHub (los registros piden sesion; los avisos no)
+avisar() { echo "::warning::$1 $(tail -n 1 "$errores" | sed "s/$(printf '%s' "$FTP_USUARIO" | sed 's/[^A-Za-z0-9_]/./g')/***/g" | cut -c1-200)"; }
 
-completos() {
-    local remoto f n mal=0
-    remoto="$(listar)" || return 1
-    for f in "$origen"/*.js "$origen"/*.css; do
-        n="$(basename "$f")"
-        [ "$n" = sw.js ] && continue
-        if ! grep -qx "$(stat -c %s "$f") $n" <<<"$remoto"; then
-            echo "  incompleto en el servidor: $n ($(awk -v n="$n" '$2==n{print $1}' <<<"$remoto") de $(stat -c %s "$f") bytes)"
-            mal=1
+# Bytes que hay en el servidor de un archivo (vacio si no esta)
+bytes_remotos() { pedir --head "$BASE/$1" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}'; }
+
+# Sube un archivo y comprueba que llego completo; reintenta con esperas cada vez mas largas
+subir() {
+    local ruta="$1" total n
+    total="$(stat -c %s "$origen/$ruta")"
+    for n in 1 2 3 4 5 6; do
+        if pedir --ftp-create-dirs -T "$origen/$ruta" "$BASE/$ruta" >/dev/null && [ "$(bytes_remotos "$ruta")" = "$total" ]; then
+            [ "$n" = 1 ] || echo "   $ruta: al intento $n"
+            return 0
         fi
+        [ "$n" != 3 ] || avisar "$ruta: van 3 intentos."
+        sleep $((n * ${FTP_ESPERA:-6}))
     done
-    return $mal
+    avisar "$ruta: no se pudo subir en 6 intentos."
+    return 1
 }
 
-ok=no
-for intento in 1 2 3 4; do
-    echo "== Intento $intento: $origen -> htdocs/"
-    if ftp "mirror --reverse --verbose=1 --no-perms --exclude-glob index.html --exclude-glob sw.js $origen htdocs" && completos; then
-        ok=si
-        break
-    fi
-    sleep $((intento * 30))
-done
-if [ "$ok" != si ]; then
-    echo "::error::La subida no se completo. La app en vivo sigue en la version anterior, completa."
-    exit 1
-fi
+echo "== $origen -> htdocs/"
+cuenta=0
+while IFS= read -r ruta; do
+    subir "$ruta" || { echo "::error::La subida no se completo. La app en vivo sigue en la version anterior, completa."; exit 1; }
+    cuenta=$((cuenta + 1))
+done < <(cd "$origen" && find . -type f ! -path ./index.html ! -path ./sw.js -printf '%P\n' | sort)
+echo "$cuenta archivos completos"
 
-for intento in 1 2 3; do
-    if ftp "put -O htdocs $origen/sw.js; put -O htdocs $origen/index.html"; then
-        echo "== Version nueva activa"
-        ok=activa
-        break
-    fi
-    sleep 20
+for ruta in sw.js index.html; do
+    [ -e "$origen/$ruta" ] || continue
+    subir "$ruta" || { echo "::error::No se pudo subir $ruta: vuelve a lanzar el trabajo."; exit 1; }
 done
-[ "$ok" = activa ] || { echo "::error::No se pudo subir index.html: vuelve a lanzar el trabajo."; exit 1; }
+echo "== Version nueva activa"
 
 # limpieza: no es grave si falla
-viejos="$(listar | awk '{print $2}' | grep -E '^(main|chunk|styles|polyfills)-[A-Z0-9]+\.(js|css)$' | while read -r n; do
-    [ -e "$origen/$n" ] || echo "htdocs/$n"; done || true)"
-if [ -n "$viejos" ]; then
-    ftp "rm -f $(tr '\n' ' ' <<<"$viejos") htdocs/.ftp-deploy-sync-state.json" && echo "Versiones viejas borradas: $(wc -l <<<"$viejos")" || true
-fi
+viejos="$(pedir --list-only "$BASE/" | tr -d '\r' | grep -E '^(main|chunk|styles|polyfills)-[A-Z0-9]+\.(js|css)$' | while read -r n; do
+    [ -e "$origen/$n" ] || echo "$n"; done || true)"
+for n in $viejos; do
+    pedir --list-only -Q "-DELE /htdocs/$n" "$BASE/" >/dev/null && echo "Version vieja borrada: $n" || true
+done
+exit 0

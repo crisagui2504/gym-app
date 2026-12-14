@@ -128,7 +128,7 @@ La config del motor (`config_usuario.json`) vive también en MySQL. La nube y la
 | API | PHP 8, PDO, MySQL/MariaDB, `.htaccess` (Apache) |
 | Motor y dashboard | Python 3.11+ (en la nube 3.12), pandas, numpy, requests, pycryptodome, Dash, Plotly, pywebpush |
 | Ejecución del motor | GitHub Actions (`motor-nube.yml`) + Google Apps Script como despertador |
-| Pruebas y despliegue | GitHub Actions (`desplegar.yml`) + `lftp` (FTPS, `servidor/subir_ftp.sh`) |
+| Pruebas y despliegue | GitHub Actions (`desplegar.yml`) + `curl` (FTPS, `servidor/subir_ftp.sh`) |
 
 ---
 
@@ -507,7 +507,7 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | `app/tests/sesion-hoy.test.ts` | Lo que se ajusta en el teléfono: sesión de 30 o 45 min con una semana real del motor, día suave, back-off contra 7 casos de `entrenador.py`, tramos extra, días movidos y elecciones del menú rehecho. |
 
 2. **Build y armado:** `ng build` y `servidor/armar_deploy.sh`, que arma `deploy/` sin `config.php`.
-3. **Subida por FTPS** a `htdocs/` de InfinityFree (`servidor/subir_ftp.sh`). El servidor a veces corta la conexión, así que va en orden: todo menos `index.html`; se comprueba que los `.js` y `.css` llegaron completos; `index.html` al final; y se borran los de versiones viejas. Si algo se corta, reintenta, y la app en vivo sigue completa en la versión anterior. Si agota los intentos: Actions → la corrida → **Re-run failed jobs**.
+3. **Subida por FTPS** a `htdocs/` de InfinityFree (`servidor/subir_ftp.sh`). El servidor a veces corta la conexión, así que va archivo por archivo, con hasta 6 intentos cada uno y comprobando su tamaño. `index.html` va al final y luego se borran los `.js` y `.css` de versiones viejas. Si no se puede, la app en vivo sigue completa en la versión anterior. Si agota los intentos: Actions → la corrida → **Re-run failed jobs**.
 4. **Nutri:** lo mismo, a su propio sitio (`servidor/armar_deploy_nutri.sh`). Su `config.php` lo arma el CI con los secretos.
 5. **Copias de otras personas:** para cada entrada de `instancias/instancias.json`, la misma app con su API y su token. Hoy no hay ninguna.
 
