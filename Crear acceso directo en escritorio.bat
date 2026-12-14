@@ -12,7 +12,7 @@ powershell -NoProfile -Command ^
    $lnk.Save()"
 
 echo.
-echo Listo. Ya tenes el icono "Gym Tracker" en tu escritorio.
-echo Hace doble clic ahi para abrir el dashboard cuando quieras.
+echo Listo. Ya tienes el icono "Gym Tracker" en tu escritorio.
+echo Haz doble clic ahi para abrir el dashboard cuando quieras.
 echo.
 pause

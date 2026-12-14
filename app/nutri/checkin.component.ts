@@ -4,14 +4,14 @@ import { NutricionService, PESAJES_TENDENCIA } from '../src/app/nutricion';
 
 /** Check-in semanal (como MacroFactor): tendencia del peso contra tu objetivo, tu
  *  adherencia de 7 dias y la sugerencia de kcal con "Aplicar". La evaluacion la
- *  hace el motor (python-engine/nutricion.py checkin) y la aplica en la VM. */
+ *  hace el motor (python-engine/nutricion.py checkin) y la aplica en la nube. */
 @Component({
   selector: 'app-checkin',
   standalone: true,
   imports: [CommonModule],
   template: `
     <p class="nu-vacio" *ngIf="!ev() && !nut.cargandoCheckin()">
-      El motor aún no hace tu primer check-in: se calcula en el servidor cada 3 horas. Mientras, anota tu peso y tu comida.
+      El motor aún no hace tu primer check-in: se calcula en el servidor cada hora. Mientras, anota tu peso y tu comida.
     </p>
     <p class="nu-vacio" *ngIf="!ev() && nut.cargandoCheckin()">Cargando tu check-in…</p>
 
@@ -64,7 +64,7 @@ import { NutricionService, PESAJES_TENDENCIA } from '../src/app/nutricion';
         <p class="nu-dato">≈ {{ abs(e.kcal_delta) / 4 | number: '1.0-0' }} g de carbohidratos {{ e.kcal_delta > 0 ? 'más' : 'menos' }} al día
           (100 kcal ≈ 1½ tortillas o ½ taza de arroz). Tu meta pasaría de {{ e.kcal | number: '1.0-0' }} a {{ e.kcal + e.kcal_delta | number: '1.0-0' }} kcal.</p>
         <ng-container *ngIf="pendiente() as p; else botonAplicar">
-          <p class="ci-pendiente">✓ Pedido. El motor lo aplica en las próximas horas (revisa cada 3 h) y tu menú y tus metas se ajustan solos.</p>
+          <p class="ci-pendiente">✓ Pedido. El motor lo aplica en la próxima hora y tu menú y tus metas se ajustan solos.</p>
           <button type="button" class="ci-cancelar" (click)="ajustar(null)" [disabled]="enviando()">Cancelar</button>
         </ng-container>
         <ng-template #botonAplicar>

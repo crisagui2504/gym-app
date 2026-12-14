@@ -1,5 +1,6 @@
-// Reloj de GymTracker (Google Apps Script): cada hora le pide a GitHub que corra
-// el motor con la tarea "auto" (.github/workflows/motor-nube.yml).
+// El despertador del motor: cada hora le pide a GitHub que corra la tarea "auto"
+// (.github/workflows/motor-nube.yml). Vive en Google Apps Script, en el proyecto
+// "Reloj GymTracker"; esta es la copia.
 //
 // Por que: los horarios de GitHub Actions llegan horas tarde o no llegan; una
 // corrida pedida por la API arranca al momento. Ver docs/MOTOR_EN_LA_NUBE.md.

@@ -1,25 +1,28 @@
-"""Tu config_usuario.json tambien en MySQL (InfinityFree), para correr el motor
-sin VM.
+"""Tu config_usuario.json tambien en MySQL: la nube y la laptop usan la misma.
 
-GitHub Actions (nube.py) arranca cada vez en una maquina nueva y no conserva
-archivos, pero la config cambia sola: el "Aplicar" del check-in de calorias
-(kcal_ajuste) y tu ultimo pesaje (peso_corporal). Por eso tambien vive en la API
-(get_config_motor.php / guardar_config_motor.php): se baja antes de correr el
-motor y, si cambio, se sube al terminar.
+El motor corre en GitHub Actions (nube.py), que arranca cada vez en una maquina
+nueva y no conserva archivos. Pero la config cambia sola: el "Aplicar" del
+check-in de calorias (kcal_ajuste), tu ultimo pesaje (peso_corporal) y la marca
+del recordatorio. Por eso vive en la API (get_config_motor.php /
+guardar_config_motor.php) y todos la sincronizan:
+  - la nube, antes y despues de cada corrida;
+  - el dashboard de la laptop, al abrirlo y despues de cada cambio;
+  - el respaldo de la laptop (respaldo_semanal.py), cada vez que corre.
 
-La laptop (respaldo_semanal.py) usa la misma regla. Si editaste la config en el
-dashboard local desde la ultima sincronizacion, gana la tuya y se sube; si no,
-gana la del servidor (la que actualiza la nube). La marca `.config_sincronizada`
-guarda el hash de lo ultimo que se sincronizo.
+Si los dos lados cambiaron algo, se MEZCLA campo por campo: lo que editaste aqui
+desde la ultima sincronizacion gana y lo demas queda como en el servidor. Asi,
+cambiar la duracion en el dashboard no borra el ajuste de calorias que aplico la
+nube. `.config_sincronizada` guarda la ultima config en la que coincidieron.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import pathlib
+import threading
 
 AQUI = pathlib.Path(__file__).resolve().parent
-MARCA = AQUI / ".config_sincronizada"
+BASE = AQUI / ".config_sincronizada"
+_CANDADO = threading.Lock()         # dos cambios seguidos en el dashboard no se cruzan
 
 
 def _ruta_config() -> pathlib.Path:
@@ -27,13 +30,7 @@ def _ruta_config() -> pathlib.Path:
     return config_usuario.CONFIG_PATH
 
 
-def huella(cfg: dict) -> str:
-    return hashlib.sha256(json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
-
-
-def local() -> dict | None:
-    """La config del disco TAL CUAL (sin mezclar con los defaults)."""
-    ruta = _ruta_config()
+def _leer(ruta: pathlib.Path) -> dict | None:
     try:
         cfg = json.loads(ruta.read_text(encoding="utf-8"))
         return cfg if isinstance(cfg, dict) and cfg else None
@@ -41,19 +38,13 @@ def local() -> dict | None:
         return None
 
 
-def _escribir_local(cfg: dict) -> None:
-    _ruta_config().write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+def _escribir(ruta: pathlib.Path, cfg: dict) -> None:
+    ruta.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def _marca() -> str | None:
-    try:
-        return MARCA.read_text(encoding="utf-8").strip() or None
-    except OSError:
-        return None
-
-
-def _marcar(cfg: dict) -> None:
-    MARCA.write_text(huella(cfg), encoding="utf-8")
+def local() -> dict | None:
+    """La config del disco TAL CUAL (sin mezclar con los defaults)."""
+    return _leer(_ruta_config())
 
 
 def bajar(sesion, base_url: str, token: str) -> tuple[bool, dict | None]:
@@ -80,42 +71,54 @@ def subir(sesion, base_url: str, token: str, cfg: dict) -> bool:
         return False
 
 
+def mezclar(loc: dict, srv: dict, base: dict | None) -> dict:
+    """La del servidor + lo que se edito aqui desde `base` (la ultima en comun).
+    Sin `base` no se sabe que se edito: manda el servidor."""
+    if base is None:
+        return dict(srv)
+    editado = {k: v for k, v in loc.items() if (k in base and v != base[k]) or k not in srv}
+    return {**srv, **editado}
+
+
 def sincronizar(sesion, base_url: str, token: str) -> str:
-    """Antes de correr el motor. Devuelve que paso:
-    'servidor' (se bajo), 'local' (se subio la tuya), 'igual', 'sin_servidor'
-    (no respondio: se usa la del disco) o 'sin_config' (no hay en ningun lado)."""
-    respondio, srv = bajar(sesion, base_url, token)
-    loc = local()
-    if not respondio:
-        return "sin_servidor"
-    if srv is None and loc is None:
-        return "sin_config"
-    if srv is None:                                     # primera vez: el servidor aun no tiene
-        if not subir(sesion, base_url, token, loc):
+    """Deja igual la del disco y la del servidor. Devuelve que paso:
+    'servidor' (se bajo), 'local' (se subio lo editado aqui), 'igual',
+    'sin_servidor' (no respondio: el disco no se toca) o 'sin_config'."""
+    with _CANDADO:
+        respondio, srv = bajar(sesion, base_url, token)
+        loc = local()
+        if not respondio:
             return "sin_servidor"
-        _marcar(loc)
-        return "local"
-    if loc is not None and huella(loc) == huella(srv):
-        _marcar(loc)
-        return "igual"
-    marca = _marca()
-    if loc is not None and marca is not None and marca != huella(loc):
-        # la editaste aqui (dashboard) despues de la ultima sincronizacion: gana la tuya
-        if not subir(sesion, base_url, token, loc):
+        if srv is None and loc is None:
+            return "sin_config"
+        if loc is None:                                 # maquina nueva (siempre en la nube)
+            _escribir(_ruta_config(), srv)
+            _escribir(BASE, srv)
+            return "servidor"
+        final = loc if srv is None else mezclar(loc, srv, _leer(BASE))
+        if final != srv and not subir(sesion, base_url, token, final):
             return "sin_servidor"
-        _marcar(loc)
-        return "local"
-    _escribir_local(srv)                                # sin cambios locales: manda el servidor
-    _marcar(srv)
-    return "servidor"
+        estado = "igual" if loc == srv else "local" if final != srv else "servidor"
+        if final != loc:
+            _escribir(_ruta_config(), final)
+        _escribir(BASE, final)
+        return estado
 
 
 def subir_si_cambio(sesion, base_url: str, token: str) -> bool:
-    """Despues de correr el motor: si la config del disco cambio (kcal, peso), se sube."""
+    """Despues de correr el motor: si cambio la config del disco (kcal, peso), se sube."""
     loc = local()
-    if loc is None or huella(loc) == _marca():
+    if loc is None or loc == _leer(BASE):
         return False
-    if subir(sesion, base_url, token, loc):
-        _marcar(loc)
-        return True
-    return False
+    return sincronizar(sesion, base_url, token) == "local"
+
+
+def alinear() -> str:
+    """sincronizar() abriendo la sesion. Nunca lanza: la usan el dashboard y el
+    respaldo de la laptop, que deben funcionar tambien sin internet."""
+    try:
+        import planificar as pl
+        base_url, token = pl.api_config()
+        return sincronizar(pl.sesion_infinityfree(base_url), base_url, token)
+    except Exception:  # noqa: BLE001
+        return "sin_servidor"

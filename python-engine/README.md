@@ -1,65 +1,84 @@
-# Motor, nutrición y dashboard (Python)
+# El motor (Python)
 
-Corre en la VM de Azure (principal) y en el PC (respaldo). No se sube a InfinityFree. Es el "cerebro":
+El cerebro del proyecto: arma la rutina semanal, calcula las metas de nutrición y el menú, manda los avisos y tiene el dashboard.
 
-- arma y ajusta la rutina semanal;
-- calcula las metas de nutrición y el menú barato;
-- sirve el dashboard.
+| Dónde corre | Qué hace | Guía |
+|---|---|---|
+| **GitHub Actions**, cada hora | El motor completo | [`docs/MOTOR_EN_LA_NUBE.md`](../docs/MOTOR_EN_LA_NUBE.md) |
+| **Tu laptop** | El dashboard, y el respaldo de la rutina | Esta página |
 
-Más información:
+- Qué hace cada regla y por qué: [`docs/Como_funcionan_los_motores.pdf`](../docs/Como_funcionan_los_motores.pdf) (sin código) y [`docs/CAMBIOS_EVIDENCIA.md`](../docs/CAMBIOS_EVIDENCIA.md) (con sus estudios).
+- Detalle de cada módulo: [`DOCUMENTACION.md`, sección 7](../DOCUMENTACION.md#7-módulos-del-motor-y-del-dashboard-python).
 
-- Fundamento de cada regla: [`../docs/CAMBIOS_EVIDENCIA.md`](../docs/CAMBIOS_EVIDENCIA.md).
-- Documentación técnica completa: [`../DOCUMENTACION.md`](../DOCUMENTACION.md#7-módulos-del-motor-y-del-dashboard-python).
-
-## Setup
+## Instalar
 
 ```powershell
 cd python-engine
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env      # API_BASE_URL, API_TOKEN, MES_INICIO, VAPID_PRIVADA, VAPID_PUBLICA
+copy .env.example .env      # y llena tus valores
+```
+
+`GymTracker.bat`, en la raíz, hace todo menos el `.env` la primera vez que lo abres.
+
+## Dashboard
+
+Doble clic en `GymTracker.bat` (o `python dashboard.py`) y se abre http://127.0.0.1:8050.
+
+| Pestaña | Qué ves |
+|---|---|
+| Resumen | Tonelaje y frecuencia semanal, volumen por bloque, RPE |
+| Progresión | Peso máximo, 1RM estimado y tonelaje de cada ejercicio |
+| Récords | Tu mejor 1RM estimado por ejercicio y la serie que lo logró |
+| Fatiga (RPE) | RPE semanal, zona de descarga y qué tan bien calibras tu RPE |
+| Volumen | Series por músculo contra los rangos productivos, y lo que cambió la encuesta |
+| Peso corporal | Peso y cintura, calorías adaptativas con **Aplicar**, proteína y "¿grasa o músculo?" |
+| 🍽️ Menú | Los 7 días, lista del súper, dieta, "No como" y tus precios |
+| Logbook | Todas las series, con filtros |
+| ⚙ Configuración | Enfoque, split, prioridades, duración, equipo y peso |
+| Plan semana · Mesociclo | La semana y el ciclo completo; se pueden recalcular y subir |
+
+- Los datos son una copia local. **🔄 Actualizar datos** los baja del servidor.
+- Al abrirlo y cada vez que guardas, tu configuración se sincroniza con la nube.
+
+## Comandos
+
+```powershell
+python planificar.py           # calcula y sube la semana   ($env:DRY_RUN=1 para no subir)
+python respaldo_semanal.py     # genera la semana solo si falta   (--forzar para rehacerla)
+python exportar_local.py       # baja tus datos a CSV y guarda un respaldo en backups/
+python menu.py                 # imprime el menú y la lista del súper
+python nube.py prueba          # ¿la conexión, el token y la config están bien?
+python exportar_catalogo.py    # regenera app/src/app/catalogo.generado.ts
+python exportar_demo.py        # regenera app/src/app/demo.generado.ts
 ```
 
 ## Módulos
 
 | Área | Módulos |
 |---|---|
-| Plan de entreno | `ejercicios_db.py` (98 ejercicios) · `enfoques.py` (5 enfoques, 4 splits) · `generador.py` · `planificar.py` (motor semanal) · `entrenador.py` (modelo de fuerza) · `feedback.py` (encuesta, dolor, bienestar, preferencias) · `reloj.py` (Amazfit vía Salud: noches malas, ritmo real, entrenos sin anotar, pasos) · `volumen.py` · `config_usuario.py` |
-| Nutrición | `nutricion.py` (metas, calorías adaptativas, kcal por tipo de día, revisión semanal) · `alimentos_mx.py` (69 alimentos, precios, sodio) · `recetas_mx.py` (180 recetas: ~50 por tiempo) · `menu.py` (menú semanal barato; dietas mexicana, DASH y mediterránea; énfasis en proteína o carbohidratos; estrategia para músculo o pérdida de grasa) |
-| Servidor y datos | `respaldo_semanal.py` / `motor_semanal.py` (la semana sin pisar lo ya subido) · `nube.py` (el motor en GitHub Actions, sin datos en los registros) · `config_nube.py` (la config también en MySQL) · `exportar_local.py` (CSV + respaldos) · `avisos.py` / `recordatorio.py` (push) · `dashboard.py` (11 pestañas + modo demo) |
-| Demo y app | `simulador.py` (atleta virtual) · `demo_motor.py` · `exportar_demo.py` · `exportar_catalogo.py` |
-
-## Comandos
-
-```powershell
-python dashboard.py            # http://127.0.0.1:8050 (o GymTracker.bat en la raíz)
-python planificar.py           # calcula y sube la semana   ($env:DRY_RUN=1 para no subir)
-python menu.py                 # imprime el menú de la semana y la lista del súper
-python exportar_local.py       # baja historial, encuesta, preferencias, nutrición, reloj y peso (MySQL -> CSV)
-python nube.py prueba          # el motor en la nube: ¿InfinityFree acepta, el token sirve, la config está en MySQL?
-python exportar_catalogo.py    # app/src/app/catalogo.generado.ts (si cambias ejercicios)
-python exportar_demo.py        # app/src/app/demo.generado.ts (si cambias la demo o el menú)
-```
+| Plan de entreno | `planificar.py` (la semana) · `generador.py` (qué ejercicios) · `entrenador.py` (cuánto peso) · `volumen.py` (cuántas series) · `feedback.py` (encuesta, dolor, preferencias) · `reloj.py` (sueño, pulso, duración real, pasos) · `ejercicios_db.py` (98 ejercicios) · `enfoques.py` (5 enfoques, 4 splits) |
+| Nutrición | `nutricion.py` (metas y calorías adaptativas) · `menu.py` (menú semanal) · `recetas_mx.py` y `pasos_mx.py` (339 recetas) · `alimentos_mx.py` (95 alimentos) · `productos_mx.py` (precios por tienda) |
+| Correr solo | `nube.py` (GitHub Actions) · `respaldo_semanal.py` y `motor_semanal.py` (la semana, solo si falta) · `exportar_local.py` (datos) · `config_nube.py` (la config en MySQL) · `avisos.py` y `recordatorio.py` (avisos push) |
+| Dashboard y demo | `dashboard.py` · `demo_motor.py` · `simulador.py` (atleta virtual) · `exportar_demo.py` · `exportar_catalogo.py` |
+| Configuración | `config_usuario.py` |
 
 ## Pruebas
 
 ```powershell
-python tests/test_motor.py        # reglas del motor, nutrición y menú
-python tests/test_menu.py         # menú: 50 opciones, DASH, mediterránea, énfasis
-python tests/test_funcional.py    # dashboard, modo demo, estilos de la app
-python tests/test_plan_qa.py      # calidad del plan (35 criterios)
-python tests/test_barrido.py      # 19 200 semanas sin violar topes
-python tests/test_simulacion.py   # el motor como entrenador (9 atletas virtuales)
+python tests/test_motor.py        # las reglas del motor, una por una
+python tests/test_menu.py         # el menú y sus 7 dietas
+python tests/test_funcional.py    # dashboard, demo y estilos
+python tests/test_plan_qa.py      # calidad del plan (35 casos)
+python tests/test_barrido.py      # 19 200 semanas sin violar topes (tarda unos minutos)
+python tests/test_simulacion.py   # 9 atletas virtuales (tarda unos minutos)
 ```
 
-Las seis corren en GitHub Actions antes de cada despliegue.
+Las seis corren en GitHub antes de publicar. Ninguna toca tu cuenta real.
 
-## Archivos locales (no se versionan)
+## Archivos que no se suben a git
 
-- **Configuración:** `.env` y `config_usuario.json`.
-- **Datos:** `historial.csv`, `feedback.csv`, `preferencias.csv`, `nutricion.csv`, `peso_corporal.csv`, `reloj_dias.csv` y `reloj_entrenos.csv`.
-- **Menú:** `menu_semana.json`, `precios_alimentos.json` (tus precios) y `no_me_gusta.json` (copia de lo que marcaste 👎).
-- **Otros:** `backups/`, `motor.log` y `.config_sincronizada` (huella de la última config sincronizada con MySQL).
-
-El motor también corre en GitHub Actions mientras no hay VM: ver [`docs/MOTOR_EN_LA_NUBE.md`](../docs/MOTOR_EN_LA_NUBE.md). El reloj: [`docs/RELOJ_AMAZFIT.md`](../docs/RELOJ_AMAZFIT.md).
+- **Secretos y configuración:** `.env`, `config_usuario.json` y `.config_sincronizada` (la última config en la que coincidieron la laptop y la nube).
+- **Tus datos:** los `.csv`, `menu_semana.json`, `precios_alimentos.json`, `no_me_gusta.json` y `backups/`.
+- **Registros:** `respaldo.log` y `motor.log`.

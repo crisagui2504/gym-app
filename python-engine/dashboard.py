@@ -1,12 +1,11 @@
-"""Panel de Inteligencia Deportiva — Sprint 5 (reemplaza Power BI).
+"""Dashboard de GymTracker (Dash + Plotly).
 
 Uso:
-    python dashboard.py
-    Abre http://127.0.0.1:8050
+    GymTracker.bat  (o: python dashboard.py)  ->  http://127.0.0.1:8050
 
-Fuente de datos: historial.csv generado por exportar_local.py o descargado
-manualmente desde la app Angular (/sync → "Descargar Historial").
-Si el CSV está vacío, carga datos de demostración automáticamente.
+Datos: los CSV locales que baja exportar_local.py (el boton de actualizar los
+refresca). Sin CSV muestra datos de demostracion. La config se sincroniza con
+MySQL al abrir y al guardar, para que la nube use la misma (config_nube.py).
 """
 from __future__ import annotations
 
@@ -1334,6 +1333,18 @@ def _en_segundo_plano(fn, *args) -> None:
     threading.Thread(target=fn, args=args, daemon=True).start()
 
 
+# Se prende solo al ABRIR el dashboard (python dashboard.py): importarlo, como
+# hacen las pruebas, nunca debe tocar tu config real en MySQL.
+_SINCRONIZAR_CONFIG = False
+
+
+def _subir_config() -> None:
+    """Lo que acabas de cambiar, tambien en MySQL: la nube lo usa en su siguiente corrida."""
+    if _SINCRONIZAR_CONFIG and not _es_demo():
+        import config_nube
+        _en_segundo_plano(config_nube.alinear)
+
+
 def _menu_actual(forzar: bool = False):
     """El menu de la semana objetivo: el guardado si sigue vigente (misma semana y
     misma meta); si no, uno nuevo. En demo nunca se guarda nada."""
@@ -2074,6 +2085,7 @@ def _refrescar_datos(n_clicks):
     try:
         import exportar_local
         exportar_local.main()
+        _subir_config()                # exportar_local pudo cambiar peso o kcal
         df, estado = _cargar_df()
         msg = html.Div(f"✓ Datos actualizados: {len(df)} filas descargadas del servidor. Recargando…",
                        style={"background": "rgba(0,224,181,0.12)", "color": ACCENT,
@@ -2111,6 +2123,7 @@ def _cambiar_tema(n_clicks):
         return no_update          # el tema vive en TU config: la demo no la toca
     actual = cargar_config().get("tema", "oscuro")
     guardar_config({"tema": "claro" if actual == "oscuro" else "oscuro"})
+    _subir_config()
     return time.time()
 
 
@@ -2154,6 +2167,7 @@ def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equi
         "equipo_excluido": equipo or [],
     }
     guardar_config(cfg)
+    _subir_config()
     nutricion.subir_meta_en_segundo_plano()      # la app ve la meta nueva de proteina
     # validar que el plan se genera sin errores con la nueva config
     try:
@@ -2292,6 +2306,7 @@ def _guardar_peso_cb(n_clicks, peso, cintura):
         nutricion.subir_peso_en_segundo_plano(date.today().isoformat(), float(peso), cin)
         # mantiene los macros (g/día) y el motor alineados con el peso real
         guardar_config({"peso_corporal": float(peso)})
+        _subir_config()
         nutricion.subir_meta_en_segundo_plano()  # la meta de proteina sigue a tu peso
     return _panel_peso()
 
@@ -2308,6 +2323,7 @@ def _aplicar_kcal(n_clicks, delta):
     if _es_demo() or not n_clicks or not delta:
         return no_update
     nutricion.aplicar_ajuste_kcal(int(delta))
+    _subir_config()
     nutricion.subir_meta_en_segundo_plano()
     return _panel_peso()
 
@@ -2352,6 +2368,7 @@ def _generar_menu_cb(n_clicks, excluir, supl, presupuesto=None, adultos=1, ninos
              "menu_tiendas": [] if not tiendas or len(set(tiendas)) >= len(_TIENDAS_OPC) else sorted(set(tiendas))}
     if not _es_demo():
         guardar_config(extra)
+        _subir_config()
         # lo que marcaste aqui manda; lo marcado en la app ya viene en la lista
         mnu.fijar_no_me_gusta(set(no_recetas or []), set(no_alimentos or []))
     try:
@@ -2399,6 +2416,10 @@ def _abrir_navegador(url: str = "http://127.0.0.1:8050", retraso: float = 1.5) -
 
 
 if __name__ == "__main__":
+    if not os.getenv("GYM_INSTANCIA"):
+        import config_nube
+        _SINCRONIZAR_CONFIG = True
+        print(f"  Config con MySQL: {config_nube.alinear()}")
     _df_init, _estado_init = _cargar_df()
     print(f"\n  Gym Tracker Dashboard")
     print(f"  Estado de datos: {_estado_init} ({len(_df_init)} filas)")

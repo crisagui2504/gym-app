@@ -2,7 +2,7 @@
 
     python nube.py auto          TODO lo que este pendiente (es lo que corre el programador)
     python nube.py semanal       rutina de la semana si falta (respaldo_semanal.py)
-    python nube.py datos         refresco cada 3 h (exportar_local.py: check-in, reloj, peso)
+    python nube.py datos         refresco de datos (exportar_local.py: check-in, reloj, peso)
     python nube.py recordatorio  aviso de las 18:00 si hoy toca gym (recordatorio.py)
     python nube.py prueba        InfinityFree acepta a GitHub? (sin datos tuyos)
 

@@ -1,5 +1,7 @@
 # Darle GymTracker a otra persona
 
+> ⏸️ **En pausa hasta febrero de 2027.** La copia de otra persona corre su motor y su dashboard en la VM de Azure, que está apagada ([por qué](VM_AZURE.md)). Sin ella tendría la app, pero no recibiría rutinas. Guarda esta guía para cuando vuelva.
+
 Esta guía crea una **copia completa y separada** de GymTracker para otra persona: su propia app, su propia base de datos, su propio motor y su propio dashboard. **Nada de lo tuyo se toca.** Sus entrenos nunca se mezclan con los tuyos y si algo de su copia falla, la tuya sigue igual.
 
 ⏱️ **Tiempo:** unos 40 minutos la primera vez.
@@ -12,12 +14,12 @@ Esta guía crea una **copia completa y separada** de GymTracker para otra person
 |---|---|---|
 | App en el celular | `aguilarmunoz.infinityfree.me` | `ana-gym.infinityfreeapp.com` (la que elijas) |
 | Base de datos | la tuya | una nueva, solo suya |
-| Dashboard | `20-150-209-104.sslip.io` | `ana.20-150-209-104.sslip.io` |
-| Rutina semanal | domingo 22:00 | domingo 22:15 |
+| Dashboard | en tu laptop | `ana.20-150-209-104.sslip.io` |
+| Rutina semanal | domingo en la noche, en GitHub Actions | domingo 22:15, en la VM |
 | Recordatorio push | sí | sí |
 | Configuración (enfoque, split, deporte…) | la tuya | la suya, en su dashboard |
 
-**Comparten** el código (cuando mejoras la app, mejora para los dos), la VM de Azure y las claves de los avisos push. **No comparten** datos.
+**Comparten** el código (cuando mejoras la app, mejora para los dos) y las claves de los avisos push. **No comparten** datos.
 
 ---
 
@@ -25,6 +27,7 @@ Esta guía crea una **copia completa y separada** de GymTracker para otra person
 
 Necesitas:
 
+- ✅ La VM de Azure prendida y actualizada ([cómo](VM_AZURE.md#cuando-vuelvan-los-créditos)).
 - ✅ Este PC, el mismo desde el que ya subes cambios a GitHub. Aquí está la llave de la VM (`.ssh\id_gymvm`).
 - ✅ Tu sesión de GitHub abierta en el navegador.
 - ✅ Un nombre corto para la persona: minúsculas, sin acentos ni espacios. Por ejemplo `ana`, `luis`, `carlos2`.
@@ -121,7 +124,7 @@ Su primera semana arranca como **S1 (base)**, con pesos de partida estimados. El
 No hay que hacer nada por cada persona:
 
 - **App:** cada vez que subes un cambio a GitHub, el despliegue automático publica tu app **y la de cada persona de la lista**. Lo ves en GitHub → *Actions*: hay un recuadro `desplegar (ana)` por persona.
-- **VM** (motor y dashboard): el mismo comando de siempre actualiza la tuya y las de los demás:
+- **VM** (motor y dashboard): este comando actualiza la copia de cada persona:
 
 ```bash
 ssh azureuser@20.150.209.104

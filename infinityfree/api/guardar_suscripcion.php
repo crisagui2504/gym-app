@@ -6,7 +6,7 @@ require_once __DIR__ . '/push_tabla.php';
 require_token();
 
 // POST la PushSubscription del navegador: {endpoint, keys: {p256dh, auth}}.
-// Con {"baja": true} se borra (el usuario apago los avisos o la VM vio que caduco).
+// Con {"baja": true} se borra (el usuario apago los avisos o el motor vio que caduco).
 $data = json_input();
 $endpoint = trim((string) ($data['endpoint'] ?? ''));
 if (!preg_match('#^https://[^\s]{10,490}$#', $endpoint)) {

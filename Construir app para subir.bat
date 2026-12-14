@@ -23,7 +23,7 @@ echo.
 echo ============================================
 echo   LISTO.
 echo ============================================
-echo  Subi por FTP a tu htdocs TODA la carpeta (su contenido):
+echo  Sube por FTP a tu htdocs TODO el contenido de esta carpeta:
 echo    %~dp0deploy
 echo.
 echo  - Trae la app, el .htaccess y la API (api\) sin config.php.

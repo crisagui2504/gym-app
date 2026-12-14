@@ -1,14 +1,23 @@
-# Ajustes del sistema de rutinas y cargas a la evidencia científica (Julio 2026)
+# Historial de cambios y su evidencia
 
-> Revisión del motor de planificación como lo haría un especialista en ciencias
-> del deporte: cada regla de programación se contrastó con la literatura de
-> hipertrofia y fuerza de 2016–2025. Este documento explica **qué se cambió,
-> por qué, y dónde en el código**.
+Cada cambio del proyecto, con el problema que resolvió, los estudios en que se apoya y cómo se verificó. Va en orden: **lo más nuevo está al final**, antes de las referencias.
 
-**Alcance revisado**: los 5 enfoques (Recomposición, Volumen/Bulk, Definición,
-Powerbuilding, Fuerza Pura), los 3 splits (Upper/Lower, PPL, Full Body), las
-reglas de progresión por bloque, el mesociclo de 5 semanas, los descansos, y
-las guías de macros.
+> Cada sección describe cómo quedó el sistema **en su fecha**; algunas cosas cambiaron después. Para saber cómo funciona hoy: [README](../README.md), [cómo funcionan los motores (PDF)](Como_funcionan_los_motores.pdf) y la [documentación técnica](../DOCUMENTACION.md).
+
+**Para encontrar algo por tema:**
+
+| Tema | Secciones |
+|---|---|
+| Ciclo, descargas y regreso tras una pausa | [B](#b-deload-reactivo-global-planificarpy--fatiga_global) · [AQ](#aq-periodización-ondulante-entre-mesociclos) · [AT](#at-deload-de-reingreso-tras-interrupción-el-más-útil) · [BG](#bg-descanso-real-en-el-calendario--reinicio-de-mesociclo-2026-09-23) · [BI](#bi-el-reingreso-era-un-acantilado-no-una-rampa-2026-09-23) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) |
+| Cuánto peso: RPE, 1RM estimado y progresión | [BJ](#bj-la-prescripción-contradecía-al-filtro-de-progresión-2026-09-23) · [BO](#bo-peso-de-partida-estimado-para-ejercicios-sin-historial-2026-10-08) · [BT](#bt-el-entrenador-modelo-de-fuerza-por-ejercicio-y-atleta-virtual-2026-10-09) · [CJ](#cj-auditoría-científica-del-plan-y-correcciones-del-motor-2026-10-19) |
+| Qué ejercicios y cuántas series | [AB](#ab-taxonomía-de-submúsculos-con-ponderación-ejercicios_dbpy) · [AC](#ac-selección-por-ganancia-marginal-anti-redundancia) · [AH](#ah-tope-de-ejercicios-compuestos-por-región-y-sesión) · [AY](#ay-top-3-por-submúsculo-y-el-criterio-de-selección-posición-elongada) · [BE](#be-el-bloque-c-no-tenía-ninguna-protección-de-sobrecarga) · [BL](#bl-split-de-5-dias-y-el-tope-semanal-de-repeticion-2026-10-08) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) |
+| Reloj Amazfit y bienestar | [BU](#bu-resumen-entreno-a-prueba-de-cierres-bienestar-usar-siempre-y-despliegue-automático-2026-10-09) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) |
+| Nutrición y menú | [BX](#bx-nutrición-fase-1-proteína-del-día-y-calorías-adaptativas-2026-10-10) · [BY](#by-nutrición-fase-2-menú-semanal-barato-con-comida-mexicana-2026-10-10) · [BZ](#bz-nutrición-fase-3-calorías-según-el-día-y-lo-comí-2026-10-10) · [CB](#cb-nutrición-fase-5-presupuesto-familia-y-nutrientes-clave-2026-10-10) · [CD](#cd-menú-de-50-opciones-por-tiempo-dietas-dash-y-mediterránea-más-proteína-o-carbohidratos-2026-10-10) · [CF](#cf-estrategias-para-ganar-músculo-recomposición-o-perder-grasa-2026-10-10) · [CP](#cp-nutri-lista-del-súper-con-productos-reales-comida-para-2-días-y-70-colaciones-2026-11-02) · [CR](#cr-paso-a-paso-65-recetas-nuevas-y-4-dietas-más-2026-11-02) |
+| Nutri | [CL](#cl-app-hermana-de-nutrición-crisrodrigoinfinityfreeio-2026-11-02) · [CM](#cm-nutri-fase-2-la-app-de-nutrición-es-la-fuente-única-2026-11-02) · [CN](#cn-nutri-fase-3-diseño-nuevo-y-calorías-y-macros-por-comida-2026-11-02) · [CO](#co-nutri-fase-4-check-in-semanal-con-aplicar-desde-la-app-2026-11-02) |
+| App en el iPhone | [Q](#q-pwa--app-instalable) · [BV](#bv-modo-demo-oculto-app-y-dashboard-y-barra-flotante-en-ios-26-2026-10-09) · [CG](#cg-mi-semana-mover-cualquier-día-y-acomodar-lo-demás-por-recuperación-2026-10-19) · [CH](#ch-actualizar-la-app-instalada-en-inicio-2026-10-19) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) |
+| Dónde corre: VM, nube y laptop | [BR](#br-servidor-dual-vm-de-azure-principal--pc-local-de-respaldo-2026-10-08) · [CU](#cu-el-motor-en-github-actions-mientras-no-hay-vm-2026-12-07) · [CV](#cv-la-nube-se-pone-al-corriente-aunque-github-llegue-tarde-2026-12-14) · [CW](#cw-la-laptop-y-la-nube-comparten-la-config-y-limpieza-de-la-documentación-2026-12-14) |
+
+Las secciones 1 a 9 son la primera revisión, de julio de 2026: contrastó los enfoques, los splits, la progresión, el ciclo y los descansos con la literatura de 2016 a 2025.
 
 ---
 
@@ -3180,8 +3189,8 @@ Volver a guardar duplicaba series, porque el servidor solo insertaba.
     - una noche completa de menos de 5 h;
     - o el pulso nocturno 5+ lpm por encima de tu base (mediana de las 4 semanas previas, con al menos 7 noches). El pulso en reposo que sube sobre tu propia base es la señal clásica de fatiga acumulada o de una enfermedad que empieza (Buchheit 2014; Radin et al. 2020).
   - Encuesta y reloj se suman, y un mismo día cuenta una vez. Con 3 en la semana se adelanta la descarga (la regla de siempre, Saw et al. 2016).
-  - Las noches de menos de 3 h no cuentan, ni su pulso: casi siempre es el reloj sin usar toda la noche (tus noches del 19 y 21 de noviembre).
-  - Tus noches completas rondan 5.5–6.5 h. Por eso el umbral de "noche mala" es 5 h y no 6: con 6 h casi todas tus semanas adelantarían la descarga, y lo que hace falta es dormir más, no descansar del gym cada semana.
+  - Las noches de menos de 3 h no cuentan, ni su pulso: casi siempre es el reloj sin usar toda la noche.
+  - El umbral de "noche mala" es 5 h y no 6: quien duerme habitualmente entre 5.5 y 6.5 h adelantaría la descarga casi todas las semanas, y lo que hace falta ahí es dormir más, no descansar del gym cada semana.
   - En vez de eso, un aviso de sueño si el promedio de la semana baja de 7 h (consenso AASM/SRS, Watson et al. 2015). En déficit, dormir 5.5 h en vez de 8.5 h hizo perder 55 % menos grasa y 60 % más masa magra con la misma dieta (Nedeltcheva et al. 2010).
 - **Duración real** (`ritmo_sesiones` → `_recortar_duracion` / `_rellenar_duracion`):
   - Si inicias un entreno de Fuerza en el reloj, el motor compara lo que duró contra lo que estima para las series que anotaste ese día. La cuenta es la misma del recorte: 45 s de trabajo + descanso por serie, 10 min de calentamiento y 1 min por cambio de ejercicio.
@@ -3275,6 +3284,18 @@ Volver a guardar duplicaba series, porque el servidor solo insertaba.
 
 **Verificación:** `test_motor` §62 (cuándo toca la rutina, ventana del recordatorio, sin repetir en el día, un fallo no detiene lo demás, el error no lleva datos).
 
+## CW. La laptop y la nube comparten la config, y limpieza de la documentación (2026-12-14)
+
+- **Lo que editas en el dashboard de la laptop llega a la nube** (`config_nube.py`, `dashboard.py`, `respaldo_semanal.py`):
+  - Antes, la laptop solo subía la config si le tocaba generar la rutina. Desde que la nube la genera, ese momento ya no llegaba: un cambio de enfoque o de duración se quedaba en la laptop.
+  - Ahora se sincroniza al abrir el dashboard, después de cada cambio y cada vez que corre el respaldo, haya o no que generar.
+- **Si los dos lados cambiaron algo, se mezcla campo por campo.** Antes ganaba una config completa: cambiar la duración podía borrar el ajuste de calorías que acababa de aplicar la nube.
+- **La laptop ya no trae la config de la VM.** Al volver a prenderla tendría una config de noviembre, que habría pisado la actual.
+- **Documentación:** reescrita para describir cómo funciona hoy. La VM, en su propia guía ([`VM_AZURE.md`](VM_AZURE.md)). El programa que genera el PDF de los motores ya está en el repo (`docs/fuente/`).
+- **Se quitó lo que ya no se usaba:** la guía de Power BI (la reemplazó el dashboard), el plan de sprints de julio y `migrar_a_nutri.py` (la copia de datos a Nutri se hizo una vez, en noviembre). Siguen en el historial de git.
+
+**Verificación:** `test_motor` §62: la mezcla con cambios en los dos lados, que las dos configs queden iguales, que importar el dashboard no toque la config real y que la laptop sincronice aunque la rutina ya esté.
+
 ## Referencias principales
 
 - Refalo MC et al. (2023). *Influence of resistance training proximity-to-failure on skeletal muscle hypertrophy: systematic review with meta-analysis.* Sports Med.
@@ -3303,12 +3324,3 @@ Volver a guardar duplicaba series, porque el servidor solo insertaba.
 - Tyler TF, Thomas GC, Nicholas SJ, McHugh MP (2010). *Addition of isolated wrist extensor eccentric exercise to standard treatment for chronic lateral epicondylosis: a prospective randomized trial.* J Shoulder Elbow Surg (excéntrico de extensores de muñeca).
 - Cullinane FL, Boocock MG, Trevelyan FC (2014). *Is eccentric exercise an effective treatment for lateral epicondylitis? A systematic review.* Clin Rehabil.
 - Coombes BK, Bisset L, Vicenzino B (2015). *Management of lateral elbow tendinopathy: one size does not fit all.* J Orthop Sports Phys Ther.
-
-## Verificación
-
-Suite de pruebas con historial sintético (31 comprobaciones, todas en verde):
-estructura de los 3 splits × 5 enfoques × 5 semanas, frecuencia 2× en Full
-Body, pecho en C, fallo solo en S3–S4, superserie íntegra en Definición y en
-todos los recortes de duración, RPE de trabajo, continuidad del historial por
-familia, gating del PR de S4, doble progresión estricta y deload S5 sin fallo.
-La app Angular compila sin errores tras el cambio de descansos.

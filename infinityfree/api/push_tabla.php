@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Suscripciones a notificaciones push (Web Push). Las ENVIA la VM / el PC con
+// Suscripciones a notificaciones push (Web Push). Las ENVIA el motor (la nube o la laptop) con
 // pywebpush (InfinityFree no puede: no tiene tareas programadas). Aqui solo se
 // guardan. La tabla se crea sola la primera vez.
 function asegurar_tabla_push(PDO $pdo): void

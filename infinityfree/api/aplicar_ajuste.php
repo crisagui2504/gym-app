@@ -8,7 +8,7 @@ require_token();
 // POST {kcal_delta: 150}   (el boton "Aplicar" del check-in en la app)
 // Solo se acepta el ajuste que sugirio el motor en su ultima evaluacion: la app no
 // puede inventar otro. Con {cancelar: true} se retira el pedido. El motor lo pasa
-// a tu config en su siguiente corrida (cada 3 horas en la VM).
+// a tu config en su siguiente corrida (cada hora, python-engine/nube.py).
 $data = json_input();
 
 try {

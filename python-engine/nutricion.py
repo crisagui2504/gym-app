@@ -307,7 +307,7 @@ def pasos_reloj(carpeta=AQUI, hoy: date | None = None) -> dict | None:
 
 
 def sincronizar_checkin(sesion, base_url: str, token: str, carpeta=AQUI, hoy: date | None = None) -> dict | None:
-    """Lo corre exportar_local (cada 3 h): si en la app tocaste "Aplicar" y la
+    """Lo corre exportar_local (cada hora en la nube): si en la app tocaste "Aplicar" y la
     sugerencia sigue siendo esa, pasa el ajuste a tu config y resube la meta; luego
     sube la evaluacion de hoy. Un pedido viejo (la sugerencia ya cambio) se descarta.
     None si el servidor no respondio."""
@@ -405,7 +405,7 @@ def leer_nutricion_csv(carpeta=AQUI) -> pd.DataFrame:
 # ── peso corporal ────────────────────────────────────────────────────────────
 # La FUENTE es MySQL (tabla peso_corporal: lo registran la app y el dashboard).
 # peso_corporal.csv es la copia local que leen el dashboard y la revision del
-# domingo; la reescribe exportar_local.py cada 3 horas (con backup fechado).
+# domingo; la reescribe exportar_local.py (con backup fechado).
 CSV_PESO = "peso_corporal.csv"
 COLUMNAS_PESO = ["fecha", "peso", "cintura"]
 

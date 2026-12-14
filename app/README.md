@@ -1,71 +1,63 @@
-# `app/` — App Angular de producción (capa Cliente)
+# Las apps (Angular 20)
 
-La aplicación con la que entrenás en el gimnasio. Es una **SPA en Angular 20**
-(standalone components + signals) que se compila y se sube a InfinityFree (`htdocs/`).
-Es la app de producción.
+Aquí viven las dos apps, en un mismo proyecto de Angular: la de **entreno** (`src/`) y **Nutri** (`nutri/`). Las dos son PWA: se instalan en la pantalla de inicio y funcionan sin conexión.
 
-> Documentación técnica completa del proyecto: [`../DOCUMENTACION.md`](../DOCUMENTACION.md)
+Qué hace cada archivo: [`../DOCUMENTACION.md`, sección 6](../DOCUMENTACION.md#6-módulos-de-la-app-angular).
 
-## Qué hace
+## App de entreno
 
-- Carga la sesión del día desde la API (`get_rutina_hoy.php`).
-- Muestra **una tarjeta por ejercicio** con sus series (Top Set + Back-off juntos).
-- **Diseño adaptado a cada ejercicio** (`medidaDe`): fuerza → peso+reps+RPE,
-  cardio → minutos, plancha → segundos, carry → metros, etc.
-- Cronómetro de descanso basado en timestamp (sobrevive el segundo plano).
-- Cambio de ejercicio por **alternativas por función de movimiento** (un press se sustituye por otro press, no por cualquier ejercicio del mismo músculo).
-- **Reprogramar la semana** (mover el día de descanso, client-side).
-- Mapa muscular en SVG inline, racha, tema claro/oscuro.
-- Al terminar: "Guardar" → `guardar_entreno.php`.
+- **Rutina del día** en tarjetas por ejercicio, con tu marca anterior y el RPE que toca.
+- **Cada ejercicio pide lo suyo:** peso, reps y RPE; minutos en el cardio; segundos en la plancha; metros en las caminatas con carga.
+- **A prueba de cierres:** lo que llevas se guarda en el teléfono. Lo que no se pudo subir queda en cola y se reenvía.
+- **Cronómetro de descanso** que sigue contando con la pantalla bloqueada.
+- **Máquina ocupada:** alternativas del mismo movimiento. Con "Usar siempre", el cambio se queda.
+- **Mover días:** lo demás se acomoda para que cada músculo descanse.
+- **¿Cómo te sientes hoy?** y encuesta por músculo: alimentan al motor.
+- **Historial**, con la sección **⌚ Tu reloj** para importar los datos de Salud ([guía](../docs/RELOJ_AMAZFIT.md)).
+- **Avisos push:** rutina lista y recordatorio de entreno. En iPhone la app tiene que estar instalada (iOS 16.4 o más nuevo).
 
-### Funciones avanzadas
+## Nutri
 
-- **PWA instalable** (manifest + service worker + ícono) con caché offline del shell y del plan del día.
-- **Rediseño mobile-first (iPhone)**: barra de acciones fija abajo (Guardar 52 px + toggles), barra de progreso de la sesión, `safe-area` respetado.
-- **Guardado blindado**: cola offline con reenvío automático, anti doble-envío, caché del plan.
-- **Readiness** pre-sesión (😃/😐/😫) que modula el RPE objetivo del día.
-- **Objetivo de RPE por serie**, **Historial** (📓, mejor serie por e1RM) y **confeti de PR** 🎉 al romper un récord de 1RM estimado.
+La app hermana de comida, con su propio sitio y su propia base de datos. Es la fuente única de los datos de comida: el motor y el dashboard leen y escriben ahí.
 
-## Estructura
+- **Hoy:** calorías y macros por comida contra tu meta, creatina y peso.
+- **＋ Agregar:** el menú de hoy, porciones de casa y "Comí fuera".
+- **Menú:** los 7 días, qué cocinar por adelantado y la lista del súper por tienda.
+- **Progreso:** peso y proteína.
+- **Check-in:** tu peso contra tu objetivo y la sugerencia de calorías con **Aplicar**. El motor la aplica en la hora siguiente.
 
-```
-public/                      → assets PWA (manifest.webmanifest, sw.js, icon.svg)
-src/
-├── main.ts                  → bootstrap de Angular
-├── index.html               → registra el service worker + manifest
-├── styles.css               → estilos globales (tema claro/oscuro, barra inferior, progreso)
-├── environments/
-│   └── environment.ts       → apiBaseUrl + apiToken (¡el MISMO de config.php!)
-└── app/
-    ├── app.component.ts      → AppComponent (sesión, cola offline, readiness, historial, PRs)
-    ├── app.component.html    → template de la vista
-    ├── entreno-data.ts       → tipos, clasificadores (medidaDe, alternativas por función, RPE objetivo)
-    ├── rutina-api.service.ts → RutinaApiService (getRutinaHoy, getHistorial, guardarEntreno)
-    └── muscle-map.component.ts → MuscleMapComponent (mapa muscular SVG)
-```
+Reutiliza la lógica de la app de entreno (`src/app/nutricion.ts`, `menu-semana.ts` y `proteina.component.ts`), con sus propias pantallas y estilos.
 
 ## Desarrollo
 
-```bash
-npm install
-npm start            # ng serve (dev, http://localhost:4200)
-npx ng build         # producción → dist/gym-rutinas/browser/
+```powershell
+npm ci
+npm start                       # entreno: http://localhost:4200
+npx ng serve nutri --port 4300  # Nutri:   http://localhost:4300
+npx ng build                    # dist/gym-rutinas/browser/
+npx ng build nutri              # dist/nutri/browser/
 ```
 
-## Despliegue
+Agrega **`?demo=1`** a la dirección para usar datos simulados: nada se lee ni se guarda en tu cuenta.
 
-Subir el contenido de `dist/gym-rutinas/browser/` a `htdocs/`, sobrescribiendo y
-borrando los `main-*`/`styles-*` viejos. Incluye los assets PWA (`manifest.webmanifest`,
-`icon.svg`, `sw.js`). **No tocar `api/`** (salvo subir `get_historial.php` una vez).
+Pruebas en TypeScript (también corren en el CI):
 
-> Atajo: `Construir app para subir.bat` (en la raíz) compila y deja `deploy/` listo.
+```powershell
+npx esbuild tests/salud.test.ts --bundle --platform=node --outfile=tests/.salud.js; node tests/.salud.js
+npx esbuild tests/semana-plan.test.ts --bundle --platform=node --outfile=tests/.semana.js; node tests/.semana.js
+```
+
+Estos archivos los genera el motor; no se editan a mano:
+
+| Archivo | Se genera con |
+|---|---|
+| `src/app/catalogo.generado.ts` | `python exportar_catalogo.py` |
+| `src/app/demo.generado.ts` | `python exportar_demo.py` |
 
 ## Configuración
 
-Editar `src/environments/environment.ts`:
-```ts
-export const environment = {
-  apiBaseUrl: 'https://TU-DOMINIO/api',
-  apiToken: 'EL_MISMO_TOKEN_QUE_config.php'
-};
-```
+`src/environments/environment.ts` (entreno) y `nutri/environment.ts` (Nutri): la dirección de la API, su token, la clave pública de los avisos y la API de la demo. El token de Nutri lo pone el CI al compilar.
+
+## Publicar
+
+GitHub Actions publica las dos apps en cada push a `main`, si pasan las pruebas. A mano: `Construir app para subir.bat`, en la raíz.

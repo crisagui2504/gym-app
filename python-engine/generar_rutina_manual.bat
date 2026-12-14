@@ -1,10 +1,10 @@
 @echo off
-REM Generar la rutina A MANO, para cuando ni la VM (domingo 22:00) ni el
-REM respaldo del PC (domingo 23:30) estaban encendidos. Doble clic y listo.
+REM Generar la rutina A MANO, por si ni la nube (GitHub, domingo 22:00) ni el
+REM respaldo de la laptop (domingo 23:30) la subieron. Doble clic y listo.
 REM   - En domingo genera la semana que empieza manana (lunes).
 REM   - Cualquier otro dia genera la semana en curso.
-REM Usa la misma logica que los servidores (respaldo_semanal.py): trae la config
-REM de la VM si responde y sube el plan a InfinityFree.
+REM Usa la misma logica que la nube (respaldo_semanal.py): sincroniza la config
+REM con MySQL y sube el plan a InfinityFree.
 chcp 65001 >nul
 set PYTHONIOENCODING=utf-8
 cd /d "%~dp0"

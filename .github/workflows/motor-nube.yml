@@ -1,5 +1,5 @@
-# El motor en la nube con GitHub Actions, mientras la VM de Azure no tiene
-# creditos (dic 2026 - feb 2027). Gratis e ilimitado: el repo es publico.
+# El motor en la nube: corre cada hora en GitHub Actions. Gratis e ilimitado,
+# porque el repo es publico. Guia completa: docs/MOTOR_EN_LA_NUBE.md
 #
 # Cada corrida programada hace TODO lo pendiente (nube.py auto), porque GitHub no
 # es puntual: en la primera semana corrio 18 de ~65 veces, con atrasos de hasta
@@ -9,8 +9,8 @@
 #   datos         "Aplicar" del check-in de Nutri, reloj y peso (exportar_local.py)
 #   recordatorio  de 18:00 a 21:59, si hoy toca gym, no has guardado nada y no se
 #                 mando ya hoy (recordatorio.py)
-# Para horas exactas, un reloj externo puede lanzar workflow_dispatch con
-# tarea=auto (docs/MOTOR_EN_LA_NUBE.md, seccion 4).
+# El que lo lanza cada hora es el despertador (servidor/despertador_google.gs, en
+# Google Apps Script) con workflow_dispatch. Los horarios de abajo son el respaldo.
 #
 # EL REPO ES PUBLICO y sus registros de Actions tambien: nube.py no imprime tus
 # datos, solo OK o el tipo de error. La config vive en MySQL (config_nube.py).

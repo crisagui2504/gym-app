@@ -1,7 +1,7 @@
 """Notificaciones push a la app (Web Push con VAPID).
 
 InfinityFree solo GUARDA las suscripciones (guardar_suscripcion.php); quien
-envia es la VM o el PC, que si tienen tareas programadas. Los avisos van por los
+envia es el motor (la nube o la laptop), que si tiene tareas programadas. Los avisos van por los
 servidores de push de Google / Apple / Mozilla, no por InfinityFree.
 
 Claves en .env:  VAPID_PRIVADA (secreta)  y  VAPID_PUBLICA (va en la app).

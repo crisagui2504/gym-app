@@ -1,9 +1,9 @@
 """Menu semanal BARATO que cumple tus calorias y tu proteina.
 
 Para cada dia prueba todas las combinaciones de desayuno x comida x cena x
-tamano de porcion x colacion (~70 mil, con numpy tarda milisegundos) y elige
+tamano de porcion x colacion (hasta ~1.1 millones, con numpy) y elige
 la MAS BARATA que:
-  - queda a +/-6 % de tus kcal objetivo (nutricion.metas: enfoque + ajustes), y
+  - queda a +/-5 % de tus kcal objetivo (nutricion.metas: enfoque + ajustes), y
   - llega a tu proteina minima (rango g/kg del enfoque x tu peso).
 La variedad se cuida con penalizaciones: repetir una receta en la semana
 "cuesta" de mas y cada receta tiene un tope de veces; la comida y la cena del
@@ -39,13 +39,13 @@ NO_ME_GUSTA_LOCAL = AQUI / "no_me_gusta.json"  # copia de lo que marcaste en la 
 ESCALAS = (0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5)  # tamano de las 3 comidas del dia
 TOLERANCIA_KCAL = 0.05
 MAX_HUEVO_DIA = 200          # g: 4 huevos al dia como mucho (variedad, no salud)
-TOPE_USOS = {"desayuno": 2, "comida": 1, "cena": 1, "colacion": 2}   # con ~50 opciones por tiempo
+TOPE_USOS = {"desayuno": 2, "comida": 1, "cena": 1, "colacion": 2}   # con 77-111 opciones por tiempo
 PENALIZA_REPETIR = 9.0       # $ "virtuales" por cada vez que la receta ya salio
 NOMBRES_DIA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 RUIDO = 4.0                  # $ virtuales de azar por receta (variedad entre semanas)
 NUEVO_INGREDIENTE = 5.0      # $ virtuales por cada ingrediente que no esta ya en tu lista de la semana
 SAL_G_MG = 393               # mg de sodio en 1 g de sal (cloruro de sodio)
-POR_TIEMPO_DIA = 18          # recetas de cada tiempo que se combinan cada dia (de ~50; cambia el dia a dia)
+POR_TIEMPO_DIA = 18          # recetas de cada tiempo que se combinan cada dia (de 77-111; cambia el dia a dia)
 POR_COLACION_DIA = 24        # colaciones que entran cada dia (de ~70): la memoria de la VM no da para todas
 # La comida se cocina para 2 dias: dia (0 = lunes) en que se comen las sobras -> dia en que se cocino
 SOBRAS_DE = {1: 0, 3: 2, 5: 4}
@@ -430,7 +430,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
         de_ayer = hechos[SOBRAS_DE[i]] if sobras and i in SOBRAS_DE else None
 
         def escoger(lista: list[Receta], tiempo: str, cuantas: int = POR_TIEMPO_DIA) -> list[Receta]:
-            """~18 de ~50: las 5 mas baratas por kcal, las mas llenadoras, las 4 que mejor cumplen la dieta
+            """18 de 77-111: las 5 mas baratas por kcal, las mas llenadoras, las 4 que mejor cumplen la dieta
             (y las 4 con mas proteina o carbos si pediste enfasis) + el resto al azar."""
             libres = [r for r in lista if usos.get(r.id, 0) < TOPE_USOS[tiempo] + topes_extra] or list(lista)
             if len(libres) <= cuantas:

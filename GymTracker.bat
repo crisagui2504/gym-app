@@ -36,7 +36,7 @@ echo.
 echo  El navegador se abrira solo en unos segundos.
 echo  Si no, entra a:  http://127.0.0.1:8050
 echo.
-echo  Para detener: cerra esta ventana.
+echo  Para detener: cierra esta ventana.
 echo ============================================
 echo.
 ".venv\Scripts\python.exe" dashboard.py

@@ -1670,77 +1670,8 @@ check("curl nordico: 3-6 reps excentricas, sin rest-pause ni drop, 120 s",
                           for f in _nord), str([(f.tecnica, f.reps_min, f.reps_max) for f in _nord]))
 
 print()
-print("== 57. App de nutricion: fuente unica y migracion desde GymTracker ==")
+print("== 57. App de nutricion: la fuente unica de los datos de comida ==")
 import os as _os
-import migrar_a_nutri as _mig
-
-
-class _ApiNutri:
-    """Los endpoints de nutricion en memoria (mismas reglas que los PHP: upsert, sin duplicar)."""
-    def __init__(self, dias=None, meta=None, pesos=None, recetas=(), alimentos=(), menu=None):
-        self.dias = {d["fecha"]: dict(d) for d in (dias or [])}
-        self.meta, self.menu = meta, menu
-        self.pesos = {p["fecha"]: dict(p) for p in (pesos or [])}
-        self.nmg = {("receta", x) for x in recetas} | {("alimento", x) for x in alimentos}
-        self.posts = []
-
-    def _r(self, datos):
-        return type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: datos})()
-
-    def get(self, url, params=None, headers=None, timeout=None):
-        assert headers["X-API-Token"] == "tk"
-        f = url.rsplit("/", 1)[1]
-        if f == "get_nutricion.php":
-            return self._r({"ok": True, "meta": self.meta, "dias": [self.dias[k] for k in sorted(self.dias)]})
-        if f == "get_peso.php":
-            return self._r({"ok": True, "pesos": [self.pesos[k] for k in sorted(self.pesos)]})
-        if f == "get_no_me_gusta.php":
-            return self._r({"ok": True, "recetas": sorted(x for t, x in self.nmg if t == "receta"),
-                            "alimentos": sorted(x for t, x in self.nmg if t == "alimento")})
-        if f == "get_menu.php":
-            return self._r({"ok": True, "menu": self.menu})
-        raise AssertionError(f)
-
-    def post(self, url, json=None, headers=None, timeout=None):
-        f = url.rsplit("/", 1)[1]
-        self.posts.append(f)
-        if f == "guardar_proteina.php":
-            self.dias[json["fecha"]] = {"fecha": json["fecha"], "proteina_g": json["proteina_g"], "porciones": json["porciones"]}
-        elif f == "guardar_peso.php":
-            self.pesos[json["fecha"]] = {"fecha": json["fecha"], "peso": json["peso"], "cintura": json.get("cintura")}
-        elif f == "guardar_no_me_gusta.php":
-            self.nmg.add((json["tipo"], json["id"]))
-        elif f == "guardar_meta_nutricion.php":
-            self.meta = dict(json)
-        elif f == "guardar_menu.php":
-            self.menu = json["menu"]
-        return self._r({"ok": True})
-
-
-_gym = _ApiNutri(dias=[{"fecha": "2026-10-30", "proteina_g": 120.0, "porciones": {"huevo": 3, "creatina": 1}},
-                       {"fecha": "2026-10-31", "proteina_g": 90.0, "porciones": {"frijol": 2}}],
-                 meta={"proteina_min": 131, "proteina_max": 161, "kcal": 2400, "peso": 73, "enfoque": "recomposicion"},
-                 pesos=[{"fecha": "2026-10-30", "peso": 73.2, "cintura": 84.0}, {"fecha": "2026-10-31", "peso": 73.0, "cintura": None}],
-                 recetas=["tacos_lentejas"], alimentos=["sardina"], menu={"semana_inicio": "2026-10-26", "dias": []})
-_nut = _ApiNutri(dias=[{"fecha": "2026-10-31", "proteina_g": 140.0, "porciones": {"pollo": 5}}],
-                 pesos=[{"fecha": "2026-10-31", "peso": 72.8, "cintura": None}], alimentos=["sardina"])
-_o, _d = (_gym, "https://gym", "tk"), (_nut, "https://nutri", "tk")
-check("migrar --probar no escribe nada en la app de nutricion",
-      _mig.migrar(_o, _d, probar=True, hoy=date(2026, 11, 2)) == {"proteina": 1, "peso": 1, "no_me_gusta": 1, "meta": 1, "menu": 1}
-      and _nut.posts == [])
-_c = _mig.migrar(_o, _d, hoy=date(2026, 11, 2))
-check("migrar copia solo lo que le falta a nutricion (proteina, peso, meta, menu, no me gusta)",
-      _c == {"proteina": 1, "peso": 1, "no_me_gusta": 1, "meta": 1, "menu": 1}
-      and sorted(_nut.dias) == ["2026-10-30", "2026-10-31"] and sorted(_nut.pesos) == ["2026-10-30", "2026-10-31"], str(_c))
-check("nunca pisa lo que ya anotaste en la app de nutricion",
-      _nut.dias["2026-10-31"]["proteina_g"] == 140.0 and _nut.pesos["2026-10-31"]["peso"] == 72.8)
-check("las porciones (creatina incluida) y la cintura viajan completas",
-      _nut.dias["2026-10-30"]["porciones"] == {"huevo": 3, "creatina": 1} and _nut.pesos["2026-10-30"]["cintura"] == 84.0
-      and ("receta", "tacos_lentejas") in _nut.nmg and _nut.meta["kcal"] == 2400 and _nut.menu["semana_inicio"] == "2026-10-26")
-_n = len(_nut.posts)
-check("correrlo otra vez no copia nada",
-      _mig.migrar(_o, _d, hoy=date(2026, 11, 2)) == {"proteina": 0, "peso": 0, "no_me_gusta": 0, "meta": 0, "menu": 0}
-      and len(_nut.posts) == _n)
 _env_antes = {k: _os.environ.get(k) for k in ("API_BASE_URL", "API_TOKEN", "NUTRI_API_BASE_URL", "NUTRI_API_TOKEN")}
 _carga_real = pl.load_dotenv
 pl.load_dotenv = lambda *a, **k: None          # sin leer tu .env real
@@ -2128,10 +2059,10 @@ class _Ses62:
         return _Resp62({"ok": True})
 
 
-_ruta_orig, _marca_orig = _cu62.CONFIG_PATH, _cn.MARCA
+_ruta_orig, _marca_orig = _cu62.CONFIG_PATH, _cn.BASE
 with _tmp62.TemporaryDirectory() as _t62:
     _cu62.CONFIG_PATH = pathlib.Path(_t62) / "config_usuario.json"
-    _cn.MARCA = pathlib.Path(_t62) / ".config_sincronizada"
+    _cn.BASE = pathlib.Path(_t62) / ".config_sincronizada"
     try:
         _base = {"enfoque": "recomposicion", "split": "ppl", "kcal_ajuste": 0}
         # nube: maquina nueva, sin archivo -> baja la del servidor
@@ -2147,11 +2078,18 @@ with _tmp62.TemporaryDirectory() as _t62:
         _s.srv = {**_s.srv, "peso_corporal": 76.5}
         check("sin cambios locales gana el servidor (lo que actualizo la nube)",
               _cn.sincronizar(_s, "b", "t") == "servidor" and _cn.local()["peso_corporal"] == 76.5)
-        # editaste en el dashboard local -> gana la tuya y se sube
+        # editaste en el dashboard Y la nube cambio otra cosa -> se conservan los dos cambios
         _cu62.guardar_config({"duracion_min": 60})     # 90 es el default: no seria un cambio
-        _s.srv = {**_s.srv, "peso_corporal": 76.0}
-        check("editada en el dashboard despues de sincronizar: gana la local y se sube",
-              _cn.sincronizar(_s, "b", "t") == "local" and _s.srv.get("duracion_min") == 60)
+        _s.srv = {**_s.srv, "kcal_ajuste": -300, "peso_corporal": 76.0}
+        check("cambios en los dos lados: se mezclan (tu duracion + el ajuste de kcal de la nube)",
+              _cn.sincronizar(_s, "b", "t") == "local"
+              and (_s.srv["duracion_min"], _s.srv["kcal_ajuste"], _s.srv["peso_corporal"]) == (60, -300, 76.0)
+              and _cn.local() == _s.srv)
+        check("despues de mezclar, las dos quedan iguales", _cn.sincronizar(_s, "b", "t") == "igual")
+        check("el mismo campo cambiado en los dos lados: gana lo que editaste tu",
+              _cn.mezclar({"a": 1}, {"a": 2}, {"a": 0}) == {"a": 1})
+        check("sin base en comun no se sabe que editaste: manda el servidor",
+              _cn.mezclar({"a": 1, "b": 5}, {"a": 2}, None) == {"a": 2})
         # sin red: no se toca el disco
         _antes = _cu62.CONFIG_PATH.read_text(encoding="utf-8")
         check("servidor caido: se usa la del disco sin tocarla",
@@ -2165,13 +2103,13 @@ with _tmp62.TemporaryDirectory() as _t62:
         check("sin config en ningun lado: lo dice (y nube.py no corre el motor con defaults)",
               _cn.sincronizar(_Ses62(srv=None), "b", "t") == "sin_config")
     finally:
-        _cu62.CONFIG_PATH, _cn.MARCA = _ruta_orig, _marca_orig
+        _cu62.CONFIG_PATH, _cn.BASE = _ruta_orig, _marca_orig
 try:
-    raise ValueError("peso 77.1 kg de rodrigo")
+    raise ValueError("peso 70.5 kg")
 except ValueError as _e62:
     _r62 = _nube.resumen_error(_e62)
 check("nube.py: el error dice tipo y linea, nunca el mensaje (repo publico)",
-      _r62.startswith("ValueError en test_motor.py:") and "77.1" not in _r62, _r62)
+      _r62.startswith("ValueError en test_motor.py:") and "70.5" not in _r62, _r62)
 import contextlib as _ctx62, io as _io62
 with _ctx62.redirect_stdout(_io62.StringIO()):
     _cod62 = _nube.main(["borrar-todo"])
@@ -2199,7 +2137,7 @@ _orig62 = (_exp62.main, _res62.main, rec.main, _nube.toca_semanal)
 _hechas62: list[str] = []
 def _falla62():
     _hechas62.append("datos")
-    raise ValueError("peso 77.1 kg")
+    raise ValueError("peso 70.5 kg")
 try:
     _res62.main = lambda: _hechas62.append("rutina") or 0
     _exp62.main = _falla62
@@ -2217,8 +2155,23 @@ finally:
 check("auto: rutina primero; si los datos fallan, el recordatorio corre igual",
       _hechas62[:3] == ["rutina", "datos", "recordatorio"], str(_hechas62))
 check("auto: el error dice que tarea y donde, sin el mensaje",
-      _txt62.startswith("datos: ValueError en ") and "77.1" not in _txt62, _txt62)
+      _txt62.startswith("datos: ValueError en ") and "70.5" not in _txt62, _txt62)
 check("auto: todo bien -> 0", _ok62 == 0 and len(_hechas62) == 6, str(_hechas62))
+
+check("importar el dashboard no sincroniza la config (solo al abrirlo de verdad)", _dsh._SINCRONIZAR_CONFIG is False)
+_orig_al = (_cn.alinear, _res62.plan_de_la_semana_subido, _res62.registrar)
+_reg62: list[str] = []
+try:
+    _cn.alinear = lambda: "local"
+    _res62.plan_de_la_semana_subido = lambda lunes: True
+    _res62.registrar = _reg62.append
+    _argv62, sys.argv = sys.argv, ["respaldo_semanal.py"]
+    _cod62b = _res62.main()
+finally:
+    sys.argv = _argv62
+    _cn.alinear, _res62.plan_de_la_semana_subido, _res62.registrar = _orig_al
+check("laptop: aunque la nube ya subio la rutina, la config se sincroniza",
+      _cod62b == 0 and any("ya esta subida" in x for x in _reg62) and "config: local" in _reg62, str(_reg62))
 
 print()
 if FALLOS:

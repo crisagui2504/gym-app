@@ -75,11 +75,11 @@ Antes solo contaban como "día malo" las respuestas de la encuesta de la app ("s
 |---|---|---|
 | Noche corta | Noche **completa** (3 h o más registradas) de **menos de 5 h** | Una sola noche así ya afecta el rendimiento |
 | Pulso nocturno alto | **5+ lpm por encima de tu base**. La base es la mediana de tus noches completas de las 4 semanas previas a la semana evaluada; hacen falta al menos 7 | El pulso en reposo que sube sobre tu propia base es la señal clásica de fatiga acumulada o de una enfermedad que empieza (Buchheit 2014; Radin et al. 2020) |
-| Noche incompleta | Menos de 3 h registradas → **no cuenta**, ni su sueño ni su pulso | Casi siempre es el reloj sin usar toda la noche, como tus noches del 19 y 21 de noviembre |
+| Noche incompleta | Menos de 3 h registradas → **no cuenta**, ni su sueño ni su pulso | Casi siempre es el reloj sin usar toda la noche |
 
 - La encuesta y el reloj **se suman**, y un mismo día cuenta **una vez** aunque lo marquen los dos.
 - Con **3 días malos** en la semana se adelanta la descarga (solo en S2–S4 y fuera del reingreso). Con 2, solo hay aviso. Es la misma regla de antes (Saw et al. 2016).
-- **¿Por qué 5 h y no 6?** Tus noches completas rondan 5.5–6.5 h. Con un umbral de 6 h, casi todas tus semanas adelantarían la descarga, y lo que hace falta es dormir más, no descansar del gym cada semana.
+- **¿Por qué 5 h y no 6?** Mucha gente duerme entre 5.5 y 6.5 h de forma habitual. Con un umbral de 6 h casi todas sus semanas adelantarían la descarga, y lo que hace falta ahí es dormir más, no descansar del gym cada semana.
 - En vez de eso hay un **aviso de sueño**: si tu promedio de la semana (3+ noches completas) baja de **7 h** (consenso AASM/SRS, Watson et al. 2015), el motor te lo dice. En déficit, dormir 5.5 h en vez de 8.5 h hizo perder 55 % menos grasa y 60 % más masa magra con la misma dieta (Nedeltcheva et al. 2010).
 
 ### 3.2 Duración real de la sesión
