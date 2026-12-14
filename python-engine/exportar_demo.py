@@ -38,7 +38,9 @@ def menu_demo() -> dict:
     import alimentos_mx as alx
     import menu
     from datetime import date
-    return menu.generar_menu({"enfoque": "recomposicion", "peso_corporal": 75}, date(2026, 1, 5), semilla=1,
+    return menu.generar_menu({"enfoque": "recomposicion", "peso_corporal": 75,
+                              # para que la demo ensene tambien el refri y la comida libre
+                              "menu_refrigerador": ["espinaca", "requeson"], "menu_comidas_libres": ["6:cena"]}, date(2026, 1, 5), semilla=1,
                              precios=alx.precio_referencia())
 
 

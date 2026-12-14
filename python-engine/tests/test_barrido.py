@@ -28,14 +28,14 @@ def _uyr_cache(df, hoy=None):
     return _cache[k]
 pl.ultimas_y_records = _uyr_cache
 # el modelo de fuerza se reconstruye en cada generar_filas: con el mismo historial
-# sintetico en las 13.440 semanas, se cachea (solo para que la prueba sea rapida)
+# sintetico en las 19.200 semanas, se cachea (solo para que la prueba sea rapida)
 import entrenador as _ent
 _ModeloOrig = _ent.ModeloFuerza
 _cache_mod = {}
-def _modelo_cache(df, hoy):
-    k = (len(df), hoy)
+def _modelo_cache(df, hoy, peso_corporal=None):
+    k = (len(df), hoy, peso_corporal)
     if k not in _cache_mod:
-        _cache_mod[k] = _ModeloOrig(df, hoy)
+        _cache_mod[k] = _ModeloOrig(df, hoy, peso_corporal=peso_corporal)
     return _cache_mod[k]
 _ent.ModeloFuerza = _modelo_cache
 FALLO = ("amrap", "rest", "drop")

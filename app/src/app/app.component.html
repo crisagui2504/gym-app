@@ -113,9 +113,17 @@
         </div>
       </div>
       <p class="readiness-hint" *ngIf="diaSuave()">
-        Día suave activado: mismo entreno, pero <b>sin series al fallo</b> y dejando 3-4 reps en reserva.
+        Día suave activado: los pesos bajan ~5 %, <b>sin series al fallo</b> y dejando 3-4 reps en reserva.
         Entrenar suave &gt; no entrenar. Si se repite varios días, el motor adelanta la descarga.
       </p>
+      <div class="enc-fila sueno-fila">
+        <span class="enc-musc">¿Cuánto tiempo tienes?</span>
+        <div class="enc-opts">
+          <button type="button" *ngFor="let o of opcionesTiempo" [class.active]="tiempoHoy() === o.v"
+                  (click)="elegirTiempo(o.v)">{{ o.t }}</button>
+        </div>
+      </div>
+      <p class="readiness-hint" *ngIf="textoTiempo()">⏱ {{ textoTiempo() | acentos }}</p>
       <!-- Dolor muscular del entreno anterior: con esto el motor decide si sube o baja series -->
       <div class="enc-bloque" *ngIf="musculosHoy().length">
         <p class="readiness-q enc-q">¿Te quedó dolor muscular del último entreno?</p>
@@ -175,7 +183,7 @@
         <span class="warmup-badge">WU</span>
         <span class="warmup-title">
           <strong>Calentamiento previo</strong>
-          <small>5-8 min · no te lo saltes</small>
+          <small>5-8 min · no te lo saltes<ng-container *ngIf="aproximacion() as ap"> · aproximación {{ aproxListas(ap.series.length) }}/{{ ap.series.length }}</ng-container></small>
         </span>
         <span class="chevron" [class.open]="mostrarCalentamiento()">▾</span>
       </button>
@@ -197,12 +205,13 @@
         <div class="ramp" *ngIf="aproximacion() as ap">
           <p class="section-label warm">Series de aproximación · {{ ap.ejercicio | acentos }}</p>
           <div class="ramp-grid">
-            <div class="ramp-set" *ngFor="let s of ap.series; let i = index">
-              <p class="rs-label">Serie {{ i + 1 }} · {{ s.label }}</p>
+            <button type="button" class="ramp-set ramp-btn" *ngFor="let s of ap.series; let i = index"
+                    [class.ramp-ok]="aproxHechas().includes(i)" [attr.aria-pressed]="aproxHechas().includes(i)" (click)="alternarAprox(i)">
+              <p class="rs-label">{{ aproxHechas().includes(i) ? '✓ ' : '' }}Serie {{ i + 1 }} · {{ s.label }}</p>
               <p class="rs-peso">{{ s.peso }} kg</p>
               <p class="rs-reps">x {{ s.reps }}</p>
               <p class="rs-discos" *ngIf="ap.barra && discosRampa(s.peso, ap.barra) as c">{{ textoCarga(c) }} /lado</p>
-            </div>
+            </button>
           </div>
         </div>
       </div>
@@ -290,6 +299,7 @@
               </button>
             </p>
             <h2>{{ ej.ejercicio | acentos }}</h2>
+            <p class="pareja" *ngIf="ej.pareja as p">🔗 Superserie con {{ p.nombre | acentos }}{{ p.primero ? ': sin descanso, pasa directo' : ': descansa al terminar las dos' }}</p>
           </div>
           <div class="bodymap-wrap" *ngIf="!ej.medida.cardio">
             <app-muscle-map [muscles]="ej.musculos"></app-muscle-map>
@@ -402,6 +412,18 @@
             </div>
 
             <p class="cardio-hint" *ngIf="ej.medida.nota">{{ ej.medida.nota | acentos }}</p>
+
+            <!-- Rest-Pause / Drop Set: los tramos despues del primero van aparte (no inflan tu 1RM) -->
+            <div class="tramos" *ngIf="llevaTramos(ej, s)">
+              <span class="tramos-lbl">Tramos extra</span>
+              <span class="tramo" *ngFor="let r of s.tramos; let k = index">
+                <button type="button" (click)="ajustarTramo(s, k, -1)" [attr.aria-label]="'Menos reps en el tramo ' + (k + 2)">−</button>
+                <b>{{ r }}</b>
+                <button type="button" (click)="ajustarTramo(s, k, 1)" [attr.aria-label]="'Más reps en el tramo ' + (k + 2)">+</button>
+              </span>
+              <button type="button" class="tramo-mas" *ngIf="s.tramos.length < 4" (click)="agregarTramo(s)">+ Tramo</button>
+              <small>{{ esDrop(s) ? 'En Reps, solo el primer peso. Cada bajada de peso es un tramo.' : 'En Reps, solo las del primer tramo. Cada vuelta tras la pausa es un tramo.' }}</small>
+            </div>
 
             <div class="rpe" *ngIf="ej.medida.rpe">
               <button class="rpe-label" type="button" (click)="abrirRpe()">RPE <span class="info">?</span></button>

@@ -11,6 +11,8 @@ import { NutricionService } from './nutricion';
 import { UltimaImportacion, leerExportSalud, resumenCorto } from './salud';
 import { ProteinaComponent } from './proteina.component';
 import { Carga as CargaMuscular, acomodar, cargaDeSesion, nombresMusculos, sinRecuperar } from './semana-plan';
+import { horarioValido } from './horario';
+import { DESCANSO_PAR_SEG, admiteTramos, esPesoCorporal, pesoSuave, sesionCorta, tecnicaSuave, textoTramos } from './sesion-hoy';
 import { environment } from '../environments/environment';
 import {
   ajusteIntraSesion,
@@ -24,6 +26,7 @@ import {
   Tecnica,
   alternativasDe,
   calentamientoDe,
+  cargaBackoffRts,
   descansoPorTecnica,
   explicacionTecnica,
   fatigaMuscular,
@@ -58,6 +61,9 @@ interface SerieVM {
   repsMin: number | null;
   repsMax: number | null;
   manual: boolean;       // el usuario toco el peso: la autorregulacion ya no lo cambia
+  tramos: number[];      // Rest-Pause / Drop Set: reps de los tramos DESPUES del primero
+  /** Como venia en el plan (para deshacer el dia suave); null si no se ha suavizado. */
+  antesDeSuave: { peso: number; tecnica: string | null; etiqueta: string; alFallo: boolean; repsObjetivo: string } | null;
 }
 
 type EntrenoPendiente = { fecha: string; items: SeriePayload[] };
@@ -71,7 +77,8 @@ interface EnCurso {
     plan: number;            // planId de la primera serie: identifica la tarjeta
     ejercicio: string;       // puede ser una alternativa elegida en el gym
     miNota: string;
-    series: Array<{ planId: number; numeroSerie: number; peso: number; reps: number; rpe: number; hecho: boolean; manual: boolean }>;
+    series: Array<{ planId: number; numeroSerie: number; peso: number; reps: number; rpe: number; hecho: boolean; manual: boolean;
+      tramos?: number[]; antes?: SerieVM['antesDeSuave'] }>;
   }>;
 }
 
@@ -102,6 +109,8 @@ interface EjercicioVM {
   verNotas: boolean;     // notas del motor desplegadas
   miNota: string;        // nota propia ("asiento en 4"): se guarda y reaparece la proxima vez
   aviso: { texto: string; sube: boolean } | null; // ajuste automatico de las series siguientes
+  /** Modo 30/45 min: con quien va en superserie, y si va primero (pasa al otro sin descansar). */
+  pareja: { nombre: string; primero: boolean } | null;
 }
 
 @Component({
@@ -133,6 +142,7 @@ export class AppComponent implements OnInit, OnDestroy {
     void this.nutricion.reenviarPendiente();
     this.reenviarPendientes();
     this.reenviarFeedback();
+    this.sincronizarHorario();
   };
   readonly fecha = fechaLocal();
   readonly nombreDia = signal('Rutina de hoy');
@@ -252,9 +262,11 @@ export class AppComponent implements OnInit, OnDestroy {
   });
   readonly calentamiento = computed<Calentamiento>(() => calentamientoDe(this.nombreDia()));
   readonly aproximacion = computed<{ ejercicio: string; barra: number | null; series: ReturnType<typeof seriesAproximacion> } | null>(() => {
+    // la rampa es para el Top Set del dia (el peso mas alto puede ser el de una polea)
+    const conTop = this.ejercicios().filter((e) => e.tecnicas.some((x) => /top set/i.test(x)) && !this.esAsistida(e));
     let mejor: EjercicioVM | null = null;
     let maxPeso = 0;
-    for (const e of this.ejercicios()) {
+    for (const e of conTop.length ? conTop : this.ejercicios()) {
       const p = e.series[0]?.peso ?? 0;
       if (p > maxPeso) {
         maxPeso = p;
@@ -503,6 +515,9 @@ export class AppComponent implements OnInit, OnDestroy {
     setTimeout(() => void this.revisarVersion(), 5000);
 
     // readiness del dia (persiste si recargas la app en el gym)
+    const tm = Number(localStorage.getItem('tiempo-' + this.fecha));
+    if (tm === 30 || tm === 45) this.tiempoHoy.set(tm);
+    this.aproxHechas.set(this.leerAprox());
     const r = localStorage.getItem('readiness-' + this.fecha);
     if (r === 'bien' || r === 'normal' || r === 'baja') this.readiness.set(r);
     const sn = Number(localStorage.getItem('sueno-' + this.fecha));
@@ -533,6 +548,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.cargarNotas();
     this.cargarPreferencias();
     this.cargarSesion(this.sesionDe(this.weekdayHoy()));
+    this.sincronizarHorario();
     this.estadoAvisos();
     if (localStorage.getItem('inicio-' + this.fecha)) this.arrancarReloj();
   }
@@ -661,7 +677,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.api.getNotas().subscribe({
       next: (res) => {
         const m: Record<string, string> = {};
-        for (const n of res.notas ?? []) if (n.notas) m[norm(n.ejercicio)] = n.notas;
+        for (const n of res.notas ?? []) {
+          const propia = (n.notas ?? '').replace(/(^| · )Tramos: [\d+]+$/, '').trim();   // sin los tramos del Rest-Pause
+          if (propia) m[norm(n.ejercicio)] = propia;
+        }
         this.notasUsuario = m;
         try {
           localStorage.setItem('notasEjercicio', JSON.stringify(m));
@@ -688,8 +707,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.nombreDia.set(res.rutina.length ? res.rutina[0].nombre_dia : 'Descanso');
         this.ejercicios.set(this.agrupar(res.rutina));
         this.sesionMostrada = sessionWeekday;
-        this.restaurarEnCurso();
-        this.recalcularProgreso();
+        void this.prepararSesion();
         this.cargando.set(false);
         this.cargarRecuperacion();
         try {
@@ -706,8 +724,7 @@ export class AppComponent implements OnInit, OnDestroy {
             this.nombreDia.set(rutina.length ? rutina[0].nombre_dia : 'Descanso');
             this.ejercicios.set(this.agrupar(rutina));
             this.sesionMostrada = sessionWeekday;
-            this.restaurarEnCurso();
-            this.recalcularProgreso();
+            void this.prepararSesion();
             this.modoOffline.set(true);
             this.mensaje.set('📡 Sin conexion: mostrando la rutina guardada en el telefono. Puedes entrenar normal; el entreno se sincronizara despues.');
             this.cargando.set(false);
@@ -720,6 +737,110 @@ export class AppComponent implements OnInit, OnDestroy {
         this.cargando.set(false);
       }
     });
+  }
+
+  /** Lo que se ajusta HOY encima del plan: lo que ya llevabas, el dia suave y el tiempo que tienes. */
+  private async prepararSesion(): Promise<void> {
+    this.rutinaCompleta = this.ejercicios();
+    this.recalcularProgreso();
+    await this.restaurarEnCurso();
+    this.ajustarDiaSuave();
+    this.aplicarTiempo();
+  }
+
+  // ----- Hoy tengo 30 / 45 min -----
+  /** Minutos que tienes hoy (0 = la sesion completa). */
+  readonly tiempoHoy = signal<0 | 30 | 45>(0);
+  readonly opcionesTiempo: Array<{ v: 0 | 30 | 45; t: string }> = [{ v: 0, t: 'Completo' }, { v: 45, t: '45 min' }, { v: 30, t: '30 min' }];
+  readonly textoTiempo = signal('');
+  /** Todas las tarjetas del plan, en su orden (las que no caben hoy se guardan aqui). */
+  private rutinaCompleta: EjercicioVM[] = [];
+  /** Series que hoy no caben, para devolverlas si cambias de idea. */
+  private readonly seriesFuera = new Map<EjercicioVM, SerieVM[]>();
+
+  elegirTiempo(v: 0 | 30 | 45): void {
+    this.tiempoHoy.set(v);
+    try {
+      if (v) localStorage.setItem('tiempo-' + this.fecha, String(v));
+      else localStorage.removeItem('tiempo-' + this.fecha);
+    } catch {
+      /* sin espacio: solo esta vez */
+    }
+    this.aplicarTiempo();
+    this.guardarEnCurso();
+  }
+
+  private aplicarTiempo(): void {
+    // siempre se parte de la sesion completa: cambiar de 30 a 45 devuelve lo que ya cabe
+    for (const [ej, fuera] of this.seriesFuera) ej.series = [...ej.series, ...fuera];
+    this.seriesFuera.clear();
+    const todas = this.rutinaCompleta;
+    for (const ej of todas) ej.pareja = null;
+    const min = this.tiempoHoy();
+    if (!min || !todas.length) {
+      this.textoTiempo.set('');
+      this.ejercicios.set([...todas]);
+      this.recalcularProgreso();
+      return;
+    }
+    const r = sesionCorta(todas.map((e) => ({
+      bloque: e.bloque, musculos: e.musculos, cardio: e.medida.cardio,
+      superserie: e.tecnicas.some((t) => /super/i.test(t)), series: e.series
+    })), min);
+    for (const [a, b] of r.pares) {
+      todas[a].pareja = { nombre: todas[b].ejercicio, primero: true };
+      todas[b].pareja = { nombre: todas[a].ejercicio, primero: false };
+    }
+    todas.forEach((e, i) => {
+      if (r.series[i] > 0 && r.series[i] < e.series.length) {
+        this.seriesFuera.set(e, e.series.slice(r.series[i]));
+        e.series = e.series.slice(0, r.series[i]);
+      }
+    });
+    const quitados = todas.filter((_, i) => r.series[i] === 0).map((e) => e.ejercicio);
+    const menos = [...this.seriesFuera.keys()].map((e) => e.ejercicio);
+    const partes = [`Quedan ~${r.minutos} min con el calentamiento corto.`];
+    if (r.pares.length) partes.push('En superserie: ' + r.pares.map(([a, b]) => `${todas[a].ejercicio} + ${todas[b].ejercicio}`).join(', ') + '.');
+    if (quitados.length) partes.push('Hoy no: ' + quitados.join(', ') + '.');
+    if (menos.length) partes.push('Con menos series: ' + menos.join(', ') + '.');
+    if (r.minutos > min) partes.push('Es lo mínimo: lo pesado no se recorta.');
+    this.textoTiempo.set(partes.join(' '));
+    this.ejercicios.set(r.orden.map((i) => todas[i]));
+    this.recalcularProgreso();
+  }
+
+  // ----- Dia suave: menos peso y nada al fallo -----
+  /** Pone (o quita) el dia suave en las series que faltan; las hechas y las que
+   *  editaste a mano se quedan como estan. */
+  private ajustarDiaSuave(): void {
+    const suave = this.diaSuave();
+    for (const ej of this.rutinaCompleta) {
+      if (ej.medida.cardio || !ej.medida.rpe) continue;
+      const todas = [...ej.series, ...(this.seriesFuera.get(ej) ?? [])];
+      todas.forEach((s, i) => {
+        if (s.hecho) return;
+        if (suave && !s.antesDeSuave) {
+          s.antesDeSuave = { peso: s.peso, tecnica: s.tecnica, etiqueta: s.etiqueta, alFallo: s.alFallo, repsObjetivo: s.repsObjetivo };
+          if (!s.manual) {
+            s.peso = pesoSuave({ peso: s.peso, paso: pasoCarga(ej.ejercicio, s.peso), barra: ej.barra, asistida: this.esAsistida(ej) });
+          }
+          const tec = tecnicaSuave(s.tecnica);
+          if (tec !== s.tecnica) {
+            s.tecnica = tec;
+            s.etiqueta = `Serie ${i + 1}`;
+            s.alFallo = false;
+            if (s.repsMin) s.repsObjetivo = `${s.repsMin}${s.repsMax ? '-' + s.repsMax : ''} reps`;
+            s.tramos = [];
+          }
+        } else if (!suave && s.antesDeSuave) {
+          const a = s.antesDeSuave;
+          if (!s.manual) s.peso = a.peso;
+          Object.assign(s, { tecnica: a.tecnica, etiqueta: a.etiqueta, alFallo: a.alFallo, repsObjetivo: a.repsObjetivo, antesDeSuave: null });
+        }
+      });
+      ej.tecnicas = [...new Set(todas.map((s) => s.tecnica).filter((t): t is string => !!t))];
+      if (suave) ej.aviso = null;
+    }
   }
 
   // ----- Helpers de fechas / semana -----
@@ -836,6 +957,7 @@ export class AppComponent implements OnInit, OnDestroy {
     } catch {
       /* sin espacio: solo esta vez */
     }
+    this.subirHorario(r.orden);
     this.reconstruirSemana();
     this.cargarSesion(this.sesionDe(hoy)); // recarga hoy si cambio
 
@@ -859,9 +981,71 @@ export class AppComponent implements OnInit, OnDestroy {
     this.moviendo.set(null);
     localStorage.removeItem(this.fijosKey());
     localStorage.removeItem(this.overrideKey());
+    this.subirHorario(null);
     this.reconstruirSemana();
     this.cargarSesion(this.sesionDe(this.weekdayHoy()));
     this.mensaje.set('Semana restaurada al horario original.');
+  }
+
+  // ----- La semana que moviste, tambien en el servidor -----
+  // Nutri la usa para darte las calorias del dia que de verdad entrenas y el
+  // recordatorio de las 6 pm para no avisarte en un descanso. Sin red queda pendiente.
+  private subirHorario(orden: number[] | null): void {
+    const semana = fechaLocal(this.mondayActual());
+    try {
+      localStorage.setItem('horario-pend', JSON.stringify({ semana, orden: horarioValido(orden) }));
+    } catch {
+      /* sin espacio: se intenta solo esta vez */
+    }
+    this.enviarHorario(semana, horarioValido(orden));
+  }
+
+  private enviarHorario(semana: string, orden: number[] | null): void {
+    this.api.guardarHorario(semana, orden).subscribe({
+      next: () => {
+        // solo se borra si no lo volviste a mover mientras viajaba
+        if (localStorage.getItem('horario-pend') === JSON.stringify({ semana, orden })) localStorage.removeItem('horario-pend');
+        try {
+          localStorage.setItem('horario-sync', semana);
+        } catch {
+          /* noop */
+        }
+      },
+      error: () => undefined        // se reintenta al volver internet o al abrir la app
+    });
+  }
+
+  /** Al abrir: manda lo pendiente; si no hay, adopta lo del servidor (otro telefono o navegador). */
+  private sincronizarHorario(): void {
+    const semana = fechaLocal(this.mondayActual());
+    try {
+      const p = JSON.parse(localStorage.getItem('horario-pend') ?? 'null');
+      if (p?.semana === semana) return this.enviarHorario(semana, horarioValido(p.orden));
+      localStorage.removeItem('horario-pend');            // de una semana que ya paso
+    } catch {
+      localStorage.removeItem('horario-pend');
+    }
+    this.api.getHorario(semana).subscribe({
+      next: (r) => {
+        const servidor = horarioValido(r.orden);
+        const aqui = horarioValido([1, 2, 3, 4, 5, 6, 7].map((cal) => this.sesionDe(cal)));
+        if (servidor?.join() === aqui?.join()) return;
+        if (!servidor && localStorage.getItem('horario-sync') !== semana) {
+          return this.subirHorario(aqui);                   // lo moviste antes de que esto existiera
+        }
+        if (this.progreso().hechas > 0) return;             // a mitad del entreno no se cambia nada
+        if (servidor) {
+          localStorage.setItem(this.overrideKey(), JSON.stringify(Object.fromEntries(servidor.map((s, i) => [i + 1, s]))));
+        } else {
+          localStorage.removeItem(this.overrideKey());
+          localStorage.removeItem(this.fijosKey());
+        }
+        localStorage.setItem('horario-sync', semana);
+        if (this.semana().length) this.reconstruirSemana();
+        if (this.sesionDe(this.weekdayHoy()) !== this.sesionMostrada) this.cargarSesion(this.sesionDe(this.weekdayHoy()));
+      },
+      error: () => undefined          // sin red: vale lo del telefono
+    });
   }
 
   ngOnDestroy(): void {
@@ -904,7 +1088,8 @@ export class AppComponent implements OnInit, OnDestroy {
           notasMotor: [],
           verNotas: false,
           miNota: this.notasUsuario[norm(ej.ejercicio)] ?? '',
-          aviso: null
+          aviso: null,
+          pareja: null
         });
       }
       this.agregarSegmento(cards[cards.length - 1], ej);
@@ -952,7 +1137,9 @@ export class AppComponent implements OnInit, OnDestroy {
         abierta: false,
         repsMin: ej.reps_min,
         repsMax: ej.reps_max,
-        manual: false
+        manual: false,
+        tramos: [],
+        antesDeSuave: null
       });
     }
   }
@@ -1011,6 +1198,57 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
+  // ----- Series de aproximacion: un toque para marcarlas -----
+  readonly aproxHechas = signal<number[]>([]);
+
+  private leerAprox(): number[] {
+    try {
+      const v = JSON.parse(localStorage.getItem('aprox-' + this.fecha) ?? '[]');
+      return Array.isArray(v) ? v.map(Number) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  aproxListas(total: number): number {
+    return this.aproxHechas().filter((i) => i < total).length;
+  }
+
+  alternarAprox(i: number): void {
+    const v = this.aproxHechas().includes(i) ? this.aproxHechas().filter((x) => x !== i) : [...this.aproxHechas(), i];
+    this.aproxHechas.set(v);
+    try {
+      localStorage.setItem('aprox-' + this.fecha, JSON.stringify(v));
+    } catch {
+      /* noop */
+    }
+  }
+
+  // ----- Tramos extra de Rest-Pause / Drop Set -----
+  /** La serie donde van: la ultima de ese ejercicio con esa tecnica. */
+  llevaTramos(ej: EjercicioVM, s: SerieVM): boolean {
+    if (!admiteTramos(s.tecnica)) return false;
+    const suyas = ej.series.filter((x) => x.tecnica === s.tecnica);
+    return suyas[suyas.length - 1] === s;
+  }
+
+  esDrop(s: SerieVM): boolean {
+    return /drop/i.test(s.tecnica ?? '');
+  }
+
+  /** Cada tramo suele salir en menos de la mitad de las reps del anterior. */
+  agregarTramo(s: SerieVM): void {
+    if (s.tramos.length >= 4) return;
+    const antes = s.tramos[s.tramos.length - 1] ?? s.reps;
+    s.tramos = [...s.tramos, Math.max(1, Math.round(antes * 0.4))];
+    this.guardarEnCurso();
+  }
+
+  ajustarTramo(s: SerieVM, i: number, delta: number): void {
+    s.tramos = s.tramos.map((r, k) => (k === i ? r + delta : r)).filter((r) => r > 0);
+    this.guardarEnCurso();
+  }
+
   // ----- Calentamiento / tecnicas -----
   toggleCalentamiento(): void {
     this.mostrarCalentamiento.update((v) => !v);
@@ -1045,6 +1283,8 @@ export class AppComponent implements OnInit, OnDestroy {
     } catch {
       /* noop */
     }
+    this.ajustarDiaSuave();
+    this.guardarEnCurso();
     // al motor: varios dias "sin energia" en una semana adelantan la descarga
     this.enviarFeedback([{ tipo: 'dia', clave: 'energia', carga: v === 'bien' ? 1 : v === 'normal' ? 2 : 3 }]);
   }
@@ -1056,6 +1296,8 @@ export class AppComponent implements OnInit, OnDestroy {
     } catch {
       /* noop */
     }
+    this.ajustarDiaSuave();
+    this.guardarEnCurso();
     this.enviarFeedback([{ tipo: 'dia', clave: 'sueno', carga: v }]);
   }
 
@@ -1477,6 +1719,8 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   elegirAlternativa(ej: EjercicioVM, alt: Alternativa): void {
+    const otra = this.ejercicios().find((x) => x.pareja?.nombre === ej.ejercicio);
+    if (otra?.pareja) otra.pareja = { ...otra.pareja, nombre: alt.nombre };
     ej.ejercicio = alt.nombre;            // cambia TODA la tarjeta (todas sus series)
     ej.musculos = alt.musculos;
     ej.barra = barraDe(alt.nombre);
@@ -1503,14 +1747,17 @@ export class AppComponent implements OnInit, OnDestroy {
     const i = ej.series.indexOf(s);
     const libres = (x: SerieVM) => !x.hecho && !x.manual && x.peso > 0;
     const paso = pasoCarga(ej.ejercicio, s.peso);
-    const r2 = (v: number) => Math.round(v * 100) / 100;
 
-    if (/top set/i.test(s.tecnica ?? '') && s.peso > 0 && !this.esAsistida(ej)) {
+    // en dominadas o fondos con lastre el peso es solo el disco: el back-off del plan ya cuenta tu cuerpo
+    if (/top set/i.test(s.tecnica ?? '') && s.peso > 0 && !this.esAsistida(ej) && !esPesoCorporal(ej.ejercicio)) {
       const backs = ej.series.filter((x) => /back/i.test(x.tecnica ?? '') && libres(x));
-      const nuevo = r2(Math.max(ej.barra ?? paso, Math.round((s.peso * 0.8) / paso) * paso));
+      const reps = backs[0]?.repsMax ?? backs[0]?.repsMin ?? 10;
+      const nuevo = cargaBackoffRts({ pesoTop: s.peso, repsTop: s.reps, rpeTop: s.rpe, repsBackoff: reps, paso,
+        barra: ej.barra, rpeBackoff: this.diaSuave() ? 7 : 8 });
       if (backs.length && backs.some((b) => b.peso !== nuevo)) {
+        const sube = nuevo >= backs[0].peso;
         backs.forEach((b) => (b.peso = nuevo));
-        ej.aviso = { texto: `Back-off = 80% de tu Top Set real (${s.peso} kg) → ${nuevo} kg`, sube: nuevo >= s.peso * 0.8 };
+        ej.aviso = { texto: `${sube ? '↑' : '↓'} Back-off a ${nuevo} kg, según tu Top Set (${s.peso} kg × ${s.reps}, RPE ${s.rpe})`, sube };
       }
     }
 
@@ -1643,7 +1890,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (serie.hecho) serie.abierta = false; // al completarla se pliega y pasa la siguiente
     this.recalcularProgreso();
     if (serie.hecho) {
-      this.iniciarDescanso(serie, ej.ejercicio);
+      this.descansar(ej, serie);
       this.fijarPantalla();
       this.marcarInicioSesion();
       this.autorregular(ej, serie);
@@ -1697,6 +1944,18 @@ export class AppComponent implements OnInit, OnDestroy {
   iniciarDescanso(serie: SerieVM, nombre: string): void {
     const seg = serie.descanso > 0 ? serie.descanso : 90;
     this.arrancarTimer(seg, nombre);
+  }
+
+  /** En superserie (modo 30/45 min) la primera pasa directo a la segunda y se descansa al cerrar la ronda. */
+  private descansar(ej: EjercicioVM, serie: SerieVM): void {
+    if (!ej.pareja) return this.iniciarDescanso(serie, ej.ejercicio);
+    const otra = this.ejercicios().find((x) => x.ejercicio === ej.pareja?.nombre);
+    if (ej.pareja.primero && otra && this.serieActiva(otra)) {
+      this.cancelarTimer();
+      this.mensaje.set(`Superserie: pasa directo a ${otra.ejercicio}.`);
+      return;
+    }
+    this.arrancarTimer(DESCANSO_PAR_SEG, ej.ejercicio);
   }
 
   private arrancarTimer(seg: number, nombre: string): void {
@@ -1827,7 +2086,8 @@ export class AppComponent implements OnInit, OnDestroy {
           peso_kg: s.peso,
           repeticiones: s.reps,
           rpe: s.rpe,
-          notas: i === 0 ? nota : null   // la nota va una vez por ejercicio
+          // la nota va una vez por ejercicio; los tramos extra, en la de su serie
+          notas: [i === 0 ? nota : null, textoTramos(s.reps, s.tramos)].filter(Boolean).join(' · ') || null
         });
       });
       if (nota) this.notasUsuario[norm(ej.ejercicio)] = nota;
@@ -1949,7 +2209,7 @@ export class AppComponent implements OnInit, OnDestroy {
           ejercicio: e.ejercicio,
           miNota: e.miNota,
           series: e.series.map((s) => ({ planId: s.planId, numeroSerie: s.numeroSerie, peso: s.peso,
-            reps: s.reps, rpe: s.rpe, hecho: s.hecho, manual: s.manual }))
+            reps: s.reps, rpe: s.rpe, hecho: s.hecho, manual: s.manual, tramos: s.tramos, antes: s.antesDeSuave }))
         }))
       };
       almacen.guardar('enCurso', foto);
@@ -1984,7 +2244,15 @@ export class AppComponent implements OnInit, OnDestroy {
       for (const s of ej.series) {
         const g = c.series.find((x) => x.planId === s.planId && x.numeroSerie === s.numeroSerie);
         if (!g) continue;
-        Object.assign(s, { peso: g.peso, reps: g.reps, rpe: g.rpe, hecho: g.hecho, manual: g.manual });
+        Object.assign(s, { peso: g.peso, reps: g.reps, rpe: g.rpe, hecho: g.hecho, manual: g.manual, tramos: g.tramos ?? [] });
+        if (g.antes) {
+          // ya estaba en dia suave: el peso de la foto ya viene rebajado
+          const tec = tecnicaSuave(g.antes.tecnica);
+          const cambia = tec !== g.antes.tecnica;
+          Object.assign(s, { antesDeSuave: g.antes, tecnica: tec, alFallo: cambia ? false : s.alFallo,
+            etiqueta: cambia ? `Serie ${ej.series.indexOf(s) + 1}` : s.etiqueta,
+            repsObjetivo: cambia && s.repsMin ? `${s.repsMin}${s.repsMax ? '-' + s.repsMax : ''} reps` : s.repsObjetivo });
+        }
         if (g.hecho) restauradas++;
       }
     }

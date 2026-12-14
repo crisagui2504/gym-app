@@ -324,6 +324,35 @@ check("control de glucosa: fibra >= 14 g por 1,000 kcal y carbohidratos <= 45 %"
       sum(d["fibra"] for d in _gl["dias"]) * 1000 >= 14 * sum(d["kcal"] for d in _gl["dias"])
       and sum(d["carb"] * 4 for d in _gl["dias"]) <= 0.455 * sum(d["kcal"] for d in _gl["dias"]))
 
+print("\n== Refri, comidas libres y menu rehecho a media semana ==")
+_CB = {"enfoque": "recomposicion", "peso_corporal": 75}
+_mr = mnu.generar_menu({**_CB, "menu_refrigerador": ["espinaca", "requeson", "papa"]}, LUN)
+_m0 = mnu.generar_menu(_CB, LUN)
+_usa = lambda m, a: sum(a in {i["id"] for i in c["ingredientes"]} for d in m["dias"] for c in d["comidas"])
+check("lo que tienes en el refri sale mas veces que sin pedirlo",
+      sum(_usa(_mr, a) for a in ("espinaca", "requeson", "papa")) > sum(_usa(_m0, a) for a in ("espinaca", "requeson", "papa")),
+      str([(a, _usa(_m0, a), _usa(_mr, a)) for a in ("espinaca", "requeson", "papa")]))
+check("el refri no rompe tus calorias ni tu proteina",
+      all(abs(d["kcal"] - d["kcal_meta"]) <= d["kcal_meta"] * 0.08 and d["prot"] >= _mr["meta"]["proteina_min"] - 1 for d in _mr["dias"]))
+_ml = mnu.generar_menu({**_CB, "menu_comidas_libres": ["6:cena", "7:comida", "1:comida", "7:cena", "9:cena", "x"]}, LUN)
+_lib = [(d["dia"], c["tiempo"]) for d in _ml["dias"] for c in d["comidas"] if c.get("libre")]
+check("comidas libres: una por dia y lo mal escrito se ignora", _lib == [(1, "comida"), (6, "cena"), (7, "comida")], str(_lib))
+check("el dia de la comida libre sigue cuadrando con tus calorias",
+      all(abs(d["kcal"] - d["kcal_meta"]) <= d["kcal_meta"] * 0.08 for d in _ml["dias"]), str([(d["kcal"], d["kcal_meta"]) for d in _ml["dias"]]))
+check("si el lunes comes fuera, el martes no hay 'sobras del lunes'",
+      not any(c.get("sobras") for c in _ml["dias"][1]["comidas"]) and not any(c.get("rinde") for c in _ml["dias"][0]["comidas"]))
+check("DASH con comida libre avisa del sodio",
+      any("sodio" in a for a in mnu.generar_menu({**_CB, "menu_dieta": "dash", "menu_comidas_libres": ["6:cena"]}, LUN)["avisos"]))
+_r0 = mnu.recetas_de(_m0)
+for _aj in (150, -150):
+    _mc = mnu.generar_menu({**_CB, "kcal_ajuste": _aj}, LUN, conservar=_r0)
+    _ig = sum(mnu.recetas_de(_mc).get(k) == v for k, v in _r0.items())
+    check(f"ajuste de {_aj:+d} kcal: conserva tus recetas (80 %+) y cambia las porciones",
+          _ig >= 0.8 * len(_r0) and all(abs(d["kcal"] - d["kcal_meta"]) <= d["kcal_meta"] * 0.08 for d in _mc["dias"]), f"{_ig}/{len(_r0)}")
+    check(f"...y las kcal se mueven hacia la meta nueva ({_aj:+d}), a menos de 4 %",
+          (_mc["kcal_prom"] - _m0["kcal_prom"]) * _aj > 0 and abs(_mc["kcal_prom"] - _mc["meta"]["kcal"]) <= 0.04 * _mc["meta"]["kcal"],
+          f"{_m0['kcal_prom']} -> {_mc['kcal_prom']} (meta {_mc['meta']['kcal']})")
+
 print("\n== Barrido: 4 enfoques x 3 pesos x 7 dietas (x 3 enfasis en las 3 de siempre) ==")
 errores, sin_aviso = [], []
 for enf in ("recomposicion", "volumen", "fuerza", "definicion"):

@@ -32,6 +32,54 @@ CSV_NUTRICION = "nutricion.csv"     # copia local para el dashboard (la escribe 
 KCAL_POR_KG = 7700                  # energia aproximada de 1 kg de tejido corporal
 AJUSTE_MAX = 300                    # kcal/dia por ajuste: cambios chicos, reevaluables
 DIAS_REEVALUAR = 14                 # tras aplicar un ajuste, esperar a que se vea en el peso
+ALFA_PESO_EWMA = 0.25               # suavizado exponencial de peso (filtra retencion de agua/sodio de 1-2 dias)
+KCAL_DIA_COMPLETO_MIN = 1000        # umbral para considerar que ese dia se anotaron comidas completas y no 1 snack
+COMIDAS_DIA_COMPLETO = 3            # ...y con al menos 3 comidas: anotar solo 2 parece que comes de menos
+DIAS_TDEE_MIN = 5                   # dias completos minimos en 14 dias para estimar TDEE real con confianza
+DESVIO_ADHERENCIA_KCAL = 300        # diferencia ingesta real vs meta a partir de la cual el freno es adherencia
+
+# Espejo exacto de PORCIONES en app/src/app/nutricion.ts (kcal aproximadas por porcion)
+KCAL_PORCIONES: dict[str, int] = {
+    "huevo": 72, "frijol": 225, "lentejas": 230, "soya": 85, "atun": 130, "sardina": 190,
+    "pollo": 165, "res": 250, "pescado": 130, "leche": 150, "yogur_griego": 150, "queso": 150,
+    "tortilla": 160, "avena": 150, "cacahuate": 170, "scoop": 120, "otro": 50,
+    "f_pastor": 560, "f_asada": 540, "f_canasta": 620, "f_quesadilla": 600, "f_torta": 750,
+    "f_corrida": 900, "f_pozole": 550, "f_enchiladas": 650, "f_chilaquiles": 700, "f_tamal": 300,
+    "f_rostizado": 550, "f_hamburguesa": 550, "f_pizza": 560, "f_sushi": 650, "f_burrito": 700,
+    "f_gorditas": 650, "f_caldo": 400, "f_coctel": 250, "f_esquite": 350, "f_licuado": 350,
+}
+_PREFIJOS_COMIDA = {"de": "desayuno", "co": "comida", "cl": "colacion", "ce": "cena"}
+
+
+def kcal_de_porciones(porciones: dict | None) -> tuple[int, int]:
+    """(kcal_anotadas, comidas_distintas) a partir del JSON `porciones` de Nutri."""
+    if not isinstance(porciones, dict) or not porciones:
+        return 0, 0
+    kcal = 0.0
+    tiempos: set[str] = set()
+    for clave, valor in porciones.items():
+        try:
+            n = float(valor or 0)
+        except (TypeError, ValueError):
+            continue
+        if n <= 0:
+            continue
+        k = str(clave)
+        if k.startswith("menu_"):
+            t = k[5:]
+            tiempos.add(t)
+            try:
+                kcal += float(porciones.get(f"mk_{t}") or 0)
+            except (TypeError, ValueError):
+                pass
+        elif len(k) > 3 and k[:2] in _PREFIJOS_COMIDA and k[2] == "_":
+            pid = k[3:]
+            if pid in KCAL_PORCIONES:
+                tiempos.add(_PREFIJOS_COMIDA[k[:2]])
+                kcal += KCAL_PORCIONES[pid] * n
+        elif k in KCAL_PORCIONES:
+            kcal += KCAL_PORCIONES[k] * n
+    return int(round(kcal)), len(tiempos)
 
 
 def _enfoque(cfg: dict):
@@ -118,7 +166,9 @@ def gasto_actividad(cfg: dict, tipo: str) -> float:
 
 
 def kcal_por_dia(cfg: dict) -> dict[int, dict]:
-    """{dia: {"tipo", "kcal"}}: el promedio de la semana es exactamente tu meta."""
+    """{dia: {"tipo", "kcal"}}: el promedio de la semana es exactamente tu meta.
+    Va por dia del PLAN; si moviste dias en la app, Nutri le da a cada dia las kcal
+    de la sesion que le toca (nutricion.ts, menuConHorario)."""
     K = metas(cfg)["kcal"]
     tipos = tipos_de_dia(cfg)
     extra = {d: gasto_actividad(cfg, t) for d, t in tipos.items()}
@@ -146,6 +196,48 @@ def resumen_por_tipo(cfg: dict) -> dict[str, int]:
     return out
 
 
+def serie_peso_ewma(dfp: pd.DataFrame, alfa: float = ALFA_PESO_EWMA) -> pd.DataFrame:
+    """Devuelve dfp ordenado con columna `peso_ewma` (media movil exponencial consciente
+    de los dias entre pesajes: amortigua picos de 1-2 kg de agua/sodio tras cenas pesadas)."""
+    if dfp is None or dfp.empty:
+        return pd.DataFrame(columns=["fecha", "peso", "cintura", "peso_ewma"])
+    d = _limpiar_peso(dfp)
+    if d.empty:
+        return d.assign(peso_ewma=pd.Series(dtype=float))
+    ewma: list[float] = []
+    prev_f = None
+    prev_v = 0.0
+    for f in d.itertuples():
+        val = float(f.peso)
+        if prev_f is None:
+            cur = val
+        else:
+            dt = max(1, (f.fecha - prev_f).days)
+            a_ef = 1.0 - (1.0 - alfa) ** min(dt, 7)
+            cur = a_ef * val + (1.0 - a_ef) * prev_v
+        ewma.append(round(cur, 3))
+        prev_f, prev_v = f.fecha, cur
+    return d.assign(peso_ewma=ewma)
+
+
+def tendencia_ewma_pct_sem(dfp: pd.DataFrame, hoy: date | None = None, ventana: int = 21) -> float | None:
+    """Cambio de peso en %/semana sobre la curva EWMA: resiste picos aislados de fin
+    de semana (agua/glucogeno/sodio) mejor que una recta cruda."""
+    if dfp is None or dfp.empty:
+        return None
+    hoy = hoy or date.today()
+    s = serie_peso_ewma(dfp)
+    s = s[(s["fecha"] >= pd.Timestamp(hoy - timedelta(days=ventana))) & (s["fecha"] <= pd.Timestamp(hoy))]
+    if len(s) < 8:
+        return None
+    x = (s["fecha"] - s["fecha"].min()).dt.days.astype(float)
+    if x.max() < 10:
+        return None
+    import numpy as np
+    pendiente = float(np.polyfit(x, s["peso_ewma"].astype(float), 1)[0])
+    return pendiente * 7 / float(s["peso_ewma"].mean()) * 100
+
+
 def tendencia_pct_sem(dfp: pd.DataFrame, hoy: date | None = None, ventana: int = 21) -> float | None:
     """Cambio de peso en %/semana: pendiente de una recta sobre los pesajes de
     las ultimas `ventana` dias. Mas estable que comparar dos medias semanales
@@ -154,7 +246,7 @@ def tendencia_pct_sem(dfp: pd.DataFrame, hoy: date | None = None, ventana: int =
         return None
     hoy = hoy or date.today()
     d = dfp.dropna(subset=["fecha", "peso"])
-    d = d[d["fecha"] >= pd.Timestamp(hoy - timedelta(days=ventana))]
+    d = d[(d["fecha"] >= pd.Timestamp(hoy - timedelta(days=ventana))) & (d["fecha"] <= pd.Timestamp(hoy))]
     if len(d) < 8:
         return None
     x = (d["fecha"] - d["fecha"].min()).dt.days.astype(float)
@@ -163,6 +255,60 @@ def tendencia_pct_sem(dfp: pd.DataFrame, hoy: date | None = None, ventana: int =
     import numpy as np
     pendiente = float(np.polyfit(x, d["peso"].astype(float), 1)[0])    # kg/dia
     return pendiente * 7 / float(d["peso"].mean()) * 100
+
+
+def estimar_tdee(cfg: dict, dfp: pd.DataFrame, dfn: pd.DataFrame | None,
+                 hoy: date | None = None, dias: int = 14) -> dict | None:
+    """TDEE real hibrido (estilo MacroFactor V3): cruza la ingesta calorica realmente
+    registrada en Nutri contra el cambio de peso suavizado por EWMA. Solo cuentan los
+    dias YA TERMINADOS con registro completo (3+ comidas y >= 1,000 kcal): hoy va a la
+    mitad, y un dia con una sola comida anotada diria que comes de menos.
+
+    Permite distinguir si el peso no se movio por ADAPTACION METABOLICA (comiste tu
+    meta y aun asi no bajas -> ajustar meta) o por ADHERENCIA (comiste fuera +450 kcal
+    sobre la meta -> mantener la meta sin recortar tu comida de entre semana)."""
+    if dfn is None or dfn.empty or "kcal_anotadas" not in dfn:
+        return None
+    hoy = hoy or date.today()
+    t_ewma = tendencia_ewma_pct_sem(dfp, hoy)
+    t_pct = t_ewma if t_ewma is not None else tendencia_pct_sem(dfp, hoy)
+    if t_pct is None:
+        return None
+    vent = dfn[(dfn["fecha"] >= pd.Timestamp(hoy - timedelta(days=dias)))
+               & (dfn["fecha"] < pd.Timestamp(hoy))].copy()
+    vent["kcal_anotadas"] = pd.to_numeric(vent["kcal_anotadas"], errors="coerce").fillna(0)
+    completos = vent[vent["kcal_anotadas"] >= KCAL_DIA_COMPLETO_MIN]
+    if "comidas_anotadas" in completos:
+        completos = completos[pd.to_numeric(completos["comidas_anotadas"], errors="coerce").fillna(0)
+                              >= COMIDAS_DIA_COMPLETO]
+    if len(completos) < DIAS_TDEE_MIN:
+        return None
+    ingesta = float(completos["kcal_anotadas"].mean())
+    peso_ref = _peso(cfg)
+    if dfp is not None and not dfp.empty:
+        s_ew = serie_peso_ewma(dfp)
+        if not s_ew.empty:
+            peso_ref = float(s_ew["peso_ewma"].iloc[-1])
+    kg_sem = t_pct / 100.0 * peso_ref
+    balance_dia = kg_sem * KCAL_POR_KG / 7.0
+    tdee = int(round(max(1100.0, min(5500.0, ingesta - balance_dia)) / 10) * 10)
+    meta_k = metas(cfg)["kcal"]
+    desvio = int(round(ingesta - meta_k))
+    if desvio >= DESVIO_ADHERENCIA_KCAL:
+        diag = "adherencia_alta"
+    elif desvio <= -DESVIO_ADHERENCIA_KCAL:
+        diag = "adherencia_baja"
+    else:
+        diag = "metabolismo"
+    return {
+        "tdee": tdee,
+        "ingesta_media": int(round(ingesta)),
+        "meta_kcal": meta_k,
+        "desvio_meta": desvio,
+        "dias_completos": int(len(completos)),
+        "ventana_dias": dias,
+        "diagnostico": diag,
+    }
 
 
 # Pasos del reloj (reloj.pasos_semana): si la bascula se frena y te moviste 15 %+
@@ -174,20 +320,30 @@ PASOS_CAIDA_CHECKIN = 0.15
 
 
 def evaluar(cfg: dict, dfp: pd.DataFrame, cintura_sem: float | None = None,
-            hoy: date | None = None, pasos: dict | None = None) -> dict:
+            hoy: date | None = None, pasos: dict | None = None,
+            dfn: pd.DataFrame | None = None) -> dict:
     """Que hacer con las calorias esta semana.
 
-    estado: 'pocos_datos' | 'esperando' | 'en_rango' | 'recomposicion' | 'subir' | 'bajar' | 'pasos'
+    estado: 'pocos_datos' | 'esperando' | 'en_rango' | 'recomposicion' | 'subir' | 'bajar' | 'pasos' | 'adherencia'
     kcal_delta: ajuste sugerido (kcal/dia), 0 si no hay que cambiar nada.
-    pasos: reloj.pasos_semana() ({'semana', 'antes', 'cambio'}) o None sin reloj."""
+    pasos: reloj.pasos_semana() ({'semana', 'antes', 'cambio'}) o None sin reloj.
+    dfn: registros diarios de Nutri; si hay >= 5 dias completos con kcal_anotadas, calcula TDEE real
+    y evita recortar la meta cuando el freno en realidad fue comer por encima de la meta."""
     hoy = hoy or date.today()
     enf = _enfoque(cfg)
     lo, hi = enf.tendencia_sem
-    base = {"objetivo": (lo, hi), "kcal_delta": 0, "tendencia": None, "dias_restantes": 0}
+    base = {"objetivo": (lo, hi), "kcal_delta": 0, "tendencia": None, "tendencia_ewma": None,
+            "peso_ewma": None, "tdee": None, "dias_restantes": 0}
     t = tendencia_pct_sem(dfp, hoy)
     if t is None:
         return {**base, "estado": "pocos_datos"}
+    t_ewma = tendencia_ewma_pct_sem(dfp, hoy)
+    s_ew = serie_peso_ewma(dfp)
+    tdee_info = estimar_tdee(cfg, dfp, dfn, hoy)
     base["tendencia"] = t
+    base["tendencia_ewma"] = round(t_ewma, 3) if t_ewma is not None else round(t, 3)
+    base["peso_ewma"] = round(float(s_ew["peso_ewma"].iloc[-1]), 2) if not s_ew.empty else None
+    base["tdee"] = tdee_info
 
     fecha_ajuste = cfg.get("kcal_ajuste_fecha")
     if fecha_ajuste:
@@ -198,21 +354,30 @@ def evaluar(cfg: dict, dfp: pd.DataFrame, cintura_sem: float | None = None,
         if pasados < DIAS_REEVALUAR:
             return {**base, "estado": "esperando", "dias_restantes": DIAS_REEVALUAR - pasados}
 
+    # Si un pico aislado en los ultimos 2 dias disparo la recta cruda pero la EWMA sigue en rango,
+    # usamos la tendencia suavizada cuando difieren por mas de 0.25 %/sem.
+    t_uso = t_ewma if (t_ewma is not None and abs(t - t_ewma) > 0.25) else t
+
     # bascula plana + cintura bajando = recomposicion: no tocar nada
-    if (cintura_sem is not None and cintura_sem <= -0.2 and abs(t) <= 0.3
+    if (cintura_sem is not None and cintura_sem <= -0.2 and abs(t_uso) <= 0.3
             and enf.clave in ("recomposicion", "powerbuilding", "fuerza")):
         return {**base, "estado": "recomposicion"}
-    if lo <= t <= hi:
+    if lo <= t_uso <= hi:
         return {**base, "estado": "en_rango"}
 
     objetivo = (lo + hi) / 2
-    kg_sem = (objetivo - t) / 100 * _peso(cfg)
+    kg_sem = (objetivo - t_uso) / 100 * _peso(cfg)
     delta = kg_sem * KCAL_POR_KG / 7
     delta = max(-AJUSTE_MAX, min(AJUSTE_MAX, round(delta / 50) * 50))
     if abs(delta) < 100:        # menos de 100 kcal no se nota ni se puede medir
         delta = 100 if delta > 0 else -100
     if delta < 0 and pasos and pasos.get("cambio", 0) <= -PASOS_CAIDA_CHECKIN:
         return {**base, "estado": "pasos", "kcal_delta": 0, "pasos": pasos}
+    if tdee_info:
+        if delta < 0 and tdee_info["diagnostico"] == "adherencia_alta":
+            return {**base, "estado": "adherencia", "kcal_delta": 0}
+        if delta > 0 and tdee_info["diagnostico"] == "adherencia_baja":
+            return {**base, "estado": "adherencia", "kcal_delta": 0}
     return {**base, "estado": "subir" if delta > 0 else "bajar", "kcal_delta": int(delta)}
 
 
@@ -237,6 +402,13 @@ def consejo_calorias(ev: dict) -> str:
         p = ev["pasos"]
         return (f"tus pasos bajaron de {p['antes']:,} a {p['semana']:,} al día: "
                 "recupéralos antes de bajar calorías")
+    if ev["estado"] == "adherencia":
+        td = ev.get("tdee") or {}
+        if td.get("diagnostico") == "adherencia_alta":
+            return (f"tu gasto real es ~{td['tdee']:,} kcal/día, pero anotaste ~{td['ingesta_media']:,} kcal "
+                    f"(meta {td['meta_kcal']:,}): cumple tu meta actual antes de recortarla")
+        return (f"tu gasto real es ~{td.get('tdee', 0):,} kcal/día, pero anotaste ~{td.get('ingesta_media', 0):,} kcal "
+                f"(meta {td.get('meta_kcal', 0):,}): llega primero a tu meta actual antes de subirla")
     return {"subir": f"sugerencia: {ev['kcal_delta']:+d} kcal/día (aplícalo en el check-in de Nutri)",
             "bajar": f"sugerencia: {ev['kcal_delta']:+d} kcal/día (aplícalo en el check-in de Nutri)",
             "en_rango": "calorías bien: no cambies nada",
@@ -251,7 +423,7 @@ def resumen_semanal(cfg: dict, dfp: pd.DataFrame, dfn: pd.DataFrame, cintura_sem
     tendencia del peso y que hacer con las calorias, en una notificacion."""
     m = metas(cfg)
     a = adherencia(dfn, m["proteina_min"], hoy)
-    ev = evaluar(cfg, dfp, cintura_sem, hoy, pasos)
+    ev = evaluar(cfg, dfp, cintura_sem, hoy, pasos, dfn=dfn)
     partes = []
     if a["dias_registrados"]:
         partes.append(f"Proteína {a['promedio']:.0f} g/día (meta {m['proteina_min']}) en {a['dias_registrados']} día(s)")
@@ -259,6 +431,8 @@ def resumen_semanal(cfg: dict, dfp: pd.DataFrame, dfn: pd.DataFrame, cintura_sem
         partes.append("Sin proteína registrada esta semana")
     if ev["tendencia"] is not None:
         partes.append(f"peso {round(ev['tendencia'], 2) + 0.0:+.2f} %/sem")      # + 0.0: nunca "-0.00"
+    if ev.get("tdee"):
+        partes.append(f"gasto real ~{ev['tdee']['tdee']:,} kcal")
     consejo = consejo_calorias(ev)
     if a["creatina_dias"]:
         partes.append(f"creatina {a['creatina_dias']}/7")
@@ -268,15 +442,18 @@ def resumen_semanal(cfg: dict, dfp: pd.DataFrame, dfn: pd.DataFrame, cintura_sem
 def checkin(cfg: dict, dfp: pd.DataFrame, dfn: pd.DataFrame, cintura_sem: float | None = None,
             hoy: date | None = None, pasos: dict | None = None) -> dict:
     """El check-in semanal para la app (como MacroFactor): tendencia del peso contra
-    el objetivo de tu enfoque, la sugerencia de kcal y tu adherencia de 7 dias."""
+    el objetivo de tu enfoque, TDEE real estimado, la sugerencia de kcal y tu adherencia de 7 dias."""
     hoy = hoy or date.today()
     m = metas(cfg)
-    ev = evaluar(cfg, dfp, cintura_sem, hoy, pasos)
+    ev = evaluar(cfg, dfp, cintura_sem, hoy, pasos, dfn=dfn)
     a = adherencia(dfn, m["proteina_min"], hoy)
     lo, hi = ev["objetivo"]
     return {
         "fecha": hoy.isoformat(), "estado": ev["estado"], "kcal_delta": int(ev["kcal_delta"]),
         "tendencia": None if ev["tendencia"] is None else round(float(ev["tendencia"]), 3),
+        "tendencia_ewma": ev.get("tendencia_ewma"),
+        "peso_ewma": ev.get("peso_ewma"),
+        "tdee": ev.get("tdee"),
         "objetivo": [lo, hi], "dias_restantes": int(ev["dias_restantes"]), "enfoque": m["enfoque"],
         "kcal": m["kcal"], "kcal_base": m["kcal_base"], "kcal_ajuste": m["kcal_ajuste"], "peso": m["peso"],
         "cintura_sem": None if cintura_sem is None else round(float(cintura_sem), 2),
@@ -306,9 +483,26 @@ def pasos_reloj(carpeta=AQUI, hoy: date | None = None) -> dict | None:
         return None
 
 
-def sincronizar_checkin(sesion, base_url: str, token: str, carpeta=AQUI, hoy: date | None = None) -> dict | None:
+def regenerar_menu_activo() -> bool:
+    """Rehace y sube el menu de la semana tras un cambio de calorias. Conserva tus
+    recetas siempre que se pueda y cambia las porciones: el super ya esta comprado y
+    quiza la comida de manana ya esta cocinada."""
+    try:
+        import menu as mnu
+        import planificar as pl
+        lunes = pl.lunes_objetivo()
+        mnu.generar_y_publicar(semana_inicio=lunes, conservar=mnu.recetas_de(mnu.descargar_menu(lunes)))
+        return True
+    except Exception as e:  # noqa: BLE001
+        print(f"Menu tras ajuste de kcal no regenerado ({e.__class__.__name__}).")
+        return False
+
+
+def sincronizar_checkin(sesion, base_url: str, token: str, carpeta=AQUI,
+                        hoy: date | None = None, regenerar_menu: bool = False) -> dict | None:
     """Lo corre exportar_local (cada hora en la nube): si en la app tocaste "Aplicar" y la
-    sugerencia sigue siendo esa, pasa el ajuste a tu config y resube la meta; luego
+    sugerencia sigue siendo esa, pasa el ajuste a tu config, resube la meta y
+    (si `regenerar_menu`) regenera el menu semanal con las nuevas calorias; luego
     sube la evaluacion de hoy. Un pedido viejo (la sugerencia ya cambio) se descarta.
     None si el servidor no respondio."""
     from config_usuario import cargar_config
@@ -333,8 +527,10 @@ def sincronizar_checkin(sesion, base_url: str, token: str, carpeta=AQUI, hoy: da
         if ev["estado"] in ("subir", "bajar") and delta == ev["kcal_delta"]:
             aplicar_ajuste_kcal(delta, hoy)
             subir_meta()
+            menu_ok = regenerar_menu_activo() if regenerar_menu else False
             ev = checkin(cargar_config(), dfp, dfn, tendencia_cintura(dfp), hoy, pasos)     # ahora "esperando"
-            ev["aplicado"] = {"delta": delta, "fecha": hoy.isoformat()}
+            ev["aplicado"] = {"delta": delta, "fecha": hoy.isoformat(),
+                              **({"menu_regenerado": True} if menu_ok else {})}
         else:
             ev["descartado"] = delta
     try:
@@ -374,7 +570,7 @@ def subir_meta_en_segundo_plano(cfg: dict | None = None) -> None:
 
 
 def descargar_nutricion(sesion, base_url: str, token: str, dias: int = 120) -> pd.DataFrame:
-    """Proteina registrada por dia. Sin endpoint o sin red: tabla vacia."""
+    """Proteina y kcal aproximadas registradas por dia. Sin endpoint o sin red: tabla vacia."""
     try:
         r = sesion.get(f"{base_url}/get_nutricion.php", params={"dias": dias},
                        headers={"X-API-Token": token}, timeout=30)
@@ -383,9 +579,18 @@ def descargar_nutricion(sesion, base_url: str, token: str, dias: int = 120) -> p
     except Exception as e:  # noqa: BLE001
         print(f"Nutricion no disponible ({e.__class__.__name__}).")
         filas = []
-    return pd.DataFrame([{"fecha": f["fecha"], "proteina_g": float(f["proteina_g"]),
-                          "creatina": 1 if (f.get("porciones") or {}).get("creatina") else 0} for f in filas],
-                        columns=["fecha", "proteina_g", "creatina"])
+    out = []
+    for f in filas:
+        porc = f.get("porciones") or {}
+        kc, n_com = kcal_de_porciones(porc)
+        out.append({
+            "fecha": f["fecha"],
+            "proteina_g": float(f["proteina_g"]),
+            "creatina": 1 if porc.get("creatina") else 0,
+            "kcal_anotadas": kc,
+            "comidas_anotadas": n_com,
+        })
+    return pd.DataFrame(out, columns=["fecha", "proteina_g", "creatina", "kcal_anotadas", "comidas_anotadas"])
 
 
 def leer_nutricion_csv(carpeta=AQUI) -> pd.DataFrame:
@@ -397,6 +602,10 @@ def leer_nutricion_csv(carpeta=AQUI) -> pd.DataFrame:
         d["fecha"] = pd.to_datetime(d["fecha"], errors="coerce")
         d["proteina_g"] = pd.to_numeric(d["proteina_g"], errors="coerce").fillna(0)
         d["creatina"] = pd.to_numeric(d["creatina"], errors="coerce").fillna(0) if "creatina" in d else 0
+        if "kcal_anotadas" in d:
+            d["kcal_anotadas"] = pd.to_numeric(d["kcal_anotadas"], errors="coerce").fillna(0)
+        if "comidas_anotadas" in d:
+            d["comidas_anotadas"] = pd.to_numeric(d["comidas_anotadas"], errors="coerce").fillna(0)
         return d.dropna(subset=["fecha"])
     except Exception:  # noqa: BLE001
         return pd.DataFrame(columns=["fecha", "proteina_g"])

@@ -49,6 +49,8 @@ DEFAULT_CONFIG: dict = {
     "menu_estrategia": "auto",  # auto (segun tu enfoque) | musculo | saciedad | ninguna
     "menu_sobras": True,        # la comida se cocina para 2 dias (lo que sobra es la comida de manana)
     "menu_tiendas": [],         # donde compras (productos_mx.TIENDAS); [] = todas
+    "menu_refrigerador": [],    # ids de alimentos que YA tienes abiertos en el refri (el menu los usa primero)
+    "menu_comidas_libres": [],  # ej. ["6:cena", "7:comida"]: comes fuera; lo demas de ese dia se ajusta (una por dia)
 }
 
 

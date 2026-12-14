@@ -28,7 +28,7 @@ const R_DENTRO = 68;     // anillo de proteina
     <section class="hy-tracker">
       <div class="hy-tracker-top">
         <h2>Calorías</h2>
-        <span class="hy-tipo" *ngIf="esHoy() && nut.menuHoy()?.tipo as tipo">día de {{ tipo }}</span>
+        <span class="hy-tipo" *ngIf="esHoy() && meta().tipo as tipo">día de {{ tipo }}</span>
       </div>
       <div class="hy-anillo" role="img"
            [attr.aria-label]="(dia().total.kcal | number: '1.0-0') + ' de ' + meta().kcal + ' kcal; proteína ' + (dia().total.prot | number: '1.0-0') + ' de ' + meta().prot + ' g'">
@@ -49,6 +49,9 @@ const R_DENTRO = 68;     // anillo de proteina
         <ng-container *ngIf="restan() > 0; else listoKcal">Te quedan <b>{{ restan() | number: '1.0-0' }} kcal</b></ng-container>
         <ng-template #listoKcal><b>Llegaste a tus calorías</b></ng-template>
         · proteína {{ dia().total.prot | number: '1.0-0' }} / {{ meta().prot }} g
+      </p>
+      <p class="hy-movido" *ngIf="esHoy() && meta().extra as x">
+        🔁 Moviste tu semana: hoy toca {{ meta().tipo }}, por eso tu meta {{ x > 0 ? 'sube' : 'baja' }} {{ (x > 0 ? x : -x) | number: '1.0-0' }} kcal.
       </p>
     </section>
 

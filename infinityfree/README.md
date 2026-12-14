@@ -25,6 +25,7 @@ Todos piden `X-API-Token` (o `?token=` en GET).
 | Encuesta y preferencias | `guardar_feedback`, `get_feedback`, `guardar_preferencia`, `get_preferencias` |
 | Avisos push | `guardar_suscripcion`, `get_suscripciones` |
 | Reloj | `guardar_reloj`, `get_reloj` |
+| Días movidos (en los dos sitios) | `guardar_horario`, `get_horario` |
 | Config del motor | `get_config_motor`, `guardar_config_motor` |
 | Comida (Nutri) | `guardar_proteina`, `get_nutricion`, `guardar_meta_nutricion`, `guardar_menu`, `get_menu`, `guardar_no_me_gusta`, `get_no_me_gusta` |
 | Peso y check-in (Nutri) | `guardar_peso`, `get_peso`, `get_checkin`, `guardar_checkin`, `aplicar_ajuste` |

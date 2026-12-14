@@ -8,15 +8,14 @@ hora exacta el aviso no salia nunca. Asi la hora se cambia en la config sin
 volver a desplegar nada.
 No avisa en descanso ni en dias de deporte, ni dos veces el mismo dia: la marca
 va en un archivo y tambien en la config, porque Actions no guarda archivos.
-
-Limite conocido: si moviste el descanso desde la app (📅), ese cambio vive en
-el telefono y aqui no se ve: el aviso sigue el plan original.
+Respeta el reacomodo semanal de la app (`get_horario.php`): si moviste el
+descanso a hoy, no avisa; si pasaste una sesion de gym a hoy, avisa con esa.
 """
 from __future__ import annotations
 
 import pathlib
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 AQUI = pathlib.Path(__file__).resolve().parent
 ESTADO = AQUI / ".recordatorio_enviado"
@@ -31,6 +30,24 @@ def ya_enviado(hoy: date, cfg: dict) -> bool:
     if cfg.get("recordatorio_enviado") == hoy.isoformat():
         return True
     return ESTADO.exists() and ESTADO.read_text().strip() == hoy.isoformat()
+
+
+def fecha_sesion_de_hoy(sesion, base: str, token: str, hoy: date) -> date:
+    """Fecha del plan cuya sesion toca HOY tras aplicar el reacomodo de `horario_semana`.
+    Sin override o sin endpoint, devuelve `hoy`."""
+    lunes = hoy - timedelta(days=hoy.weekday())
+    try:
+        r = sesion.get(f"{base}/get_horario.php", params={"semana_inicio": lunes.isoformat()},
+                       headers={"X-API-Token": token}, timeout=15)
+        r.raise_for_status()
+        orden = r.json().get("orden")
+        if (isinstance(orden, list) and len(orden) == 7
+                and sorted(int(x) for x in orden) == [1, 2, 3, 4, 5, 6, 7]):
+            sesion_num = int(orden[hoy.weekday()])
+            return lunes + timedelta(days=sesion_num - 1)
+    except Exception:  # noqa: BLE001
+        pass
+    return hoy
 
 
 def main(ahora: datetime | None = None, forzar: bool = False) -> int:
@@ -50,7 +67,8 @@ def main(ahora: datetime | None = None, forzar: bool = False) -> int:
     import planificar as pl
     base, token = pl.api_config()
     sesion = pl.sesion_infinityfree(base)
-    rutina = sesion.get(f"{base}/get_rutina_hoy.php", params={"fecha": hoy.isoformat()},
+    fecha_rutina = fecha_sesion_de_hoy(sesion, base, token, hoy)
+    rutina = sesion.get(f"{base}/get_rutina_hoy.php", params={"fecha": fecha_rutina.isoformat()},
                         headers={"X-API-Token": token}, timeout=30).json().get("rutina") or []
     if not debe_avisar(rutina, _series_de_hoy(sesion, base, token, hoy)):
         print("recordatorio: hoy no toca o ya entrenaste")

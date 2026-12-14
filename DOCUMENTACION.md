@@ -38,13 +38,14 @@ Si solo quieres entender o usar el sistema, empieza por el [`README.md`](README.
 
 ### Lo que hace el motor (resumen)
 
+- **Un solo reloj del ciclo** (`planificar.estado_ciclo`): la semana, la rotación de ejercicios y las series ganadas en la encuesta cuentan las mismas semanas entrenadas.
 - **Mesociclo de 5 semanas:** S1 base, S2 rotación, S3 superar S1, S4 pico y S5 descarga. El RPE objetivo sube de 8 a 9 y el fallo solo aparece en S3–S4. El ciclo avanza con **semanas entrenadas** (al menos la mitad de tus sesiones de gym), no con el calendario.
 - **Recorte por tiempo:** si un día no cabe en la duración, se quita el aislamiento que menos aporta por minuto según el volumen semanal de cada músculo frente a sus landmarks (doble si es tu prioridad); lo que solo suma a músculos pasados de su MRV no se programa.
 - **Modelo de fuerza por ejercicio** (`entrenador.py`): e1RM con la tabla RTS y Epley, suavizado en el tiempo, con desentrenamiento y topes de salto.
 - **Autorregulación:**
   - la encuesta por músculo ajusta series (−2 a +3);
   - el dolor articular cambia el ejercicio;
-  - con 3 o más días malos (energía, sueño o pulso nocturno alto, por encuesta o por reloj) se adelanta la descarga;
+  - con 3 o más días malos (energía, sueño, pulso alto o HRV baja, por encuesta o por reloj) se adelanta la descarga;
   - la duración real de tus sesiones, medida por el reloj, ajusta cuántas series caben.
 - **Selección de ejercicios** por estímulo de submúsculo, con topes por región, protección lumbar y rotación.
 - **Configuración:**
@@ -56,7 +57,9 @@ Si solo quieres entender o usar el sistema, empieza por el [`README.md`](README.
 ### Lo que hace la parte de nutrición
 
 - **Metas:** proteína en g/kg según el enfoque (1.6–2.5 g/kg) y kcal desde los macros del enfoque más los ajustes que aceptaste.
-- **Calorías adaptativas:** se ajustan según la pendiente del peso de 21 días, de ±100 a ±300 kcal, con 14 días de espera entre ajustes. Si la báscula se frenó porque caminas menos, primero pide recuperar los pasos. Se reparten por tipo de día (pesas, deporte, cardio, descanso) con el mismo total semanal.
+- **Calorías adaptativas:** se ajustan según la pendiente del peso de 21 días, de ±100 a ±300 kcal, con 14 días de espera entre ajustes. Si la báscula se frenó porque caminas menos, primero pide recuperar los pasos; y si fue porque comes fuera de tu meta, pide cumplirla antes de cambiarla.
+- **Gasto real (TDEE):** cruza lo que anotas en Nutri con el cambio de tu peso suavizado (EWMA). Necesita 5 días completos (3 o más comidas) de cada 14.
+- **Reparto de calorías:** por tipo de día (pesas, deporte, cardio, descanso) con el mismo total semanal.
 - **Menú semanal más barato** con comida mexicana (339 recetas), con:
   - 7 tipos de dieta: mexicana, DASH, mediterránea, vegetariana, flexitariana, baja en carbohidratos y control de glucosa;
   - énfasis: equilibrado, más proteína o más carbohidratos;
@@ -154,7 +157,9 @@ La config del motor (`config_usuario.json`) vive también en MySQL. La nube y la
 - **Sin precios automáticos de Profeco:** sus datos abiertos se quedaron en 2018.
 - **Apple Health sin app nativa:** no hay lectura automática (iOS no deja), así que la exportación es manual cada 1–2 semanas y la app lee el `.zip` en el teléfono ([guía](docs/RELOJ_AMAZFIT.md)). Apple Watch como app y las Live Activities siguen fuera: requieren app nativa.
 - **iPhone (iOS 26) y la barra de abajo:** tras cerrar el teclado, WebKit dejaba la barra fija anclada a media pantalla, moviéndose con el contenido. Con la app instalada, el que se desplaza es el `body` y no la página (`html.app-inicio`), así que la página nunca queda "corrida". Además, `repararViewport` actúa si la barra quedó despegada del borde, con una segunda pasada cuando termina de bajar el teclado. No se pudo probar en un iPhone real; si vuelve, la siguiente idea es dejar la barra en el flujo (flex) en vez de `position: fixed`.
-- **Mover el día de descanso desde la app** es local (por semana). El recordatorio push del motor no lo ve.
+- **Mover días no rehace el menú:** la comida quizá ya está cocinada. Cambia la meta de kcal de cada día y la diferencia va en carbohidratos.
+- **El RPE sigue siendo obligatorio en MySQL.** En los ejercicios donde la app no lo pregunta (abdomen, caminatas con carga, isométricos) guarda 8, y el motor lo ignora (`entrenador.ejercicios_sin_rpe`).
+- **Rehacer el menú a media semana conserva tus recetas** y cambia las porciones, aunque alguna cena quede con unos gramos menos de proteína: el súper ya está comprado.
 - **Otra persona = otra copia completa** (`docs/NUEVO_USUARIO.md`), no multiusuario.
 
 ---
@@ -219,7 +224,7 @@ copy .env.example .env
 `config_usuario.json` lo escribe el dashboard (pestaña Configuración). Contiene:
 
 - **Entreno:** enfoque, split, prioridades, peso, duración, equipo excluido, deporte, mancuernas, máquinas asistidas y tema.
-- **Nutrición:** ajuste de kcal y su fecha, alimentos excluidos, suplementos en el menú, presupuesto, adultos y niños, dieta, énfasis, estrategia, sobras y tiendas.
+- **Nutrición:** ajuste de kcal y su fecha, alimentos excluidos, suplementos en el menú, presupuesto, adultos y niños, dieta, énfasis, estrategia, sobras, tiendas, refri (`menu_refrigerador`) y comidas libres (`menu_comidas_libres`, por ejemplo `"6:cena"`).
 - **Avisos:** `recordatorio_hora` (18 por defecto) y la marca del último enviado.
 
 Al guardar, el dashboard la sube también a MySQL para que la use la nube.
@@ -283,7 +288,7 @@ No se versionan:
 
 | Archivo | Qué hace |
 |---|---|
-| `app.component.ts/.html` | Pantalla principal. Incluye: rutina del día por tarjetas, series, RPE objetivo, cronómetro, "¿Cómo te sientes hoy?" y encuesta, cambio de ejercicio ("Máquina ocupada" / "Usar siempre"), mover días de la semana ("Mover" / "⇄ Con mañana", lo demás se acomoda por recuperación), historial (con la sección **⌚ Tu reloj** para importar la exportación de Salud), resumen al guardar, racha, tema, avisos push, la banda del modo demo, "jalar para actualizar" (instalada en inicio) y el aviso de versión nueva. Guarda el entreno en curso y lo restaura si la app se cierra. Con la app instalada, el que se desplaza es el `body` (arreglo de la barra en iOS 26, sección 3). |
+| `app.component.ts/.html` | Pantalla principal. Incluye: rutina del día por tarjetas, series, RPE objetivo, cronómetro, "¿Cómo te sientes hoy?" con día suave, "¿Cuánto tiempo tienes?" y encuesta, cambio de ejercicio ("Máquina ocupada" / "Usar siempre"), mover días de la semana ("Mover" / "⇄ Con mañana", lo demás se acomoda por recuperación), historial (con la sección **⌚ Tu reloj** para importar la exportación de Salud), resumen al guardar, racha, tema, avisos push, la banda del modo demo, "jalar para actualizar" (instalada en inicio) y el aviso de versión nueva. Guarda el entreno en curso y lo restaura si la app se cierra. Con la app instalada, el que se desplaza es el `body` (arreglo de la barra en iOS 26, sección 3). |
 | `salud.ts` | Lee en el teléfono el `.zip` de "Exportar todos los datos de salud" (streaming con `DecompressionStream`, línea por línea) y lo resume por día: sueño, pulso nocturno (percentil 10 dentro de los tramos dormido), pulso en reposo, HRV, pasos (la fuente con más) y peso, más los entrenos. Pruebas en `app/tests/salud.test.ts` con un `.zip` sintético. |
 | `rutina-api.service.ts` | Cliente HTTP de la API (sección 8). Interfaces de rutina, historial, encuesta, nutrición y menú. |
 | `almacen.ts` | Almacén durable en IndexedDB, con localStorage como respaldo y memoria en demo: entreno en curso, colas de envío, proteína del día. |
@@ -293,6 +298,8 @@ No se versionan:
 | `acentos.ts` | Pipe que pone acentos a los nombres que vienen del motor. |
 | `nutricion.ts` | `NutricionService`. Proteína del día por porciones (17 de casa y 20 de "Comí fuera"), meta del motor, creatina con racha, "Lo comí" del menú, menú de la semana, elección de comidas y "ya tengo en casa", peso de hoy (y cintura) con su tendencia. Guardado offline con reenvío. |
 | `semana-plan.ts` | Funciones puras del acomodo de la semana: carga por músculo de cada sesión (series; el básquet = gemelos, cuádriceps y glúteos), choque de recuperación (72 h músculos grandes, 48 h los demás, doble si es al día siguiente), y `acomodar`, que prueba todos los órdenes de los días de gym libres y se queda con el que menos choca. Pruebas en `app/tests/semana-plan.test.ts`. |
+| `sesion-hoy.ts` | Funciones puras de lo que se ajusta hoy sin tocar el plan: sesión de 30 o 45 min (`sesionCorta`), día suave, tramos extra de Rest-Pause y Drop Set, y ejercicios con lastre. |
+| `horario.ts` | Días movidos: valida el orden `[s1..s7]` y dice qué toca y cuántas kcal van cada día (`diaReal`). |
 | `menu-semana.ts` | Funciones puras que rehacen en el teléfono la lista del súper (por hogar) y la cocina por adelantado según las comidas elegidas, y el texto para compartir la lista. |
 | `proteina.component.ts` | Panel **Comida** con dos vistas: Proteína (barra, porciones, creatina, comí fuera) y Menú (resumen, días, cambiar, lo comí, cocina, lista). |
 | `demo.ts` / `demo.generado.ts` | Modo demo (5 toques al logo o `?demo=1`). Usa una API falsa que pide escenarios al motor de la VM; si no responde en 30 s, usa el ejemplo que lleva adentro. Almacén en memoria: nada real se lee ni se escribe. |
@@ -311,10 +318,10 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | `enfoques.py` | 5 enfoques (reps, técnicas, macros en g/kg, tendencia de peso objetivo) y 4 splits. |
 | `generador.py` | Arma el plan: ganancia marginal por submúsculo, topes por región, bisagras axiales, rotación, deporte y duración. |
 | `planificar.py` | Motor semanal: semana del mesociclo (por semanas entrenadas; tras una pausa vuelve a S1), recorte por tiempo según volumen y prioridades y relleno del tiempo que sobra, descargas (rendimiento, bienestar), reingreso tras pausas (todas las series, carga −10 % y −5 %), progresión por ejercicio, redondeo a pesos reales, preferencias y encuesta. Sube el plan, la meta de nutrición y el menú. Incluye helpers de API y antibot. |
-| `entrenador.py` | `ModeloFuerza`: e1RM por ejercicio con RPE, tendencia, desentrenamiento y calibración. |
+| `entrenador.py` | `ModeloFuerza`: e1RM por ejercicio con RPE, tendencia, desentrenamiento y calibración. Con lastre cuenta tu cuerpo más el disco; un Rest-Pause sumado no infla el 1RM. |
 | `feedback.py` | Encuesta por músculo, dolor, días malos y preferencias "Usar siempre". |
-| `reloj.py` | El reloj (Amazfit → Zepp → Apple Salud): noches malas y pulso nocturno contra tu base para la recuperación, ritmo real de la sesión para el recorte y el relleno, entrenos de fuerza sin anotar, pasos para el check-in y peso de Zepp a Nutri. La app lee el .zip de Salud en el teléfono (`app/src/app/salud.ts`) y solo sube totales por día. |
-| `volumen.py` | Series efectivas por músculo (las indirectas cuentan la mitad) contra MEV/MAV/MRV. |
+| `reloj.py` | El reloj (Amazfit → Zepp → Apple Salud): noches malas, pulso (nocturno o en reposo) y HRV contra tu base para la recuperación, ritmo real de la sesión para el recorte y el relleno, entrenos de fuerza sin anotar, deporte, pasos para el check-in y peso de Zepp a Nutri. La app lee el .zip de Salud en el teléfono (`app/src/app/salud.ts`) y solo sube totales por día. |
+| `volumen.py` | Series efectivas por músculo (las indirectas cuentan la mitad) contra MEV/MAV/MRV. Una serie final de Rest-Pause o Drop Set cuenta 1.5. |
 | `simulador.py` | Atleta virtual: 9 perfiles para medir al motor como entrenador. |
 | `config_usuario.py` | `config_usuario.json` con sus valores por defecto. |
 
@@ -322,7 +329,7 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 
 | Módulo | Qué hace |
 |---|---|
-| `nutricion.py` | Metas (proteína y kcal), tendencia de peso, calorías adaptativas (`evaluar`), kcal por tipo de día (MET del Compendium), adherencia de 7 días, resumen semanal para el push, y subida y descarga con la API. |
+| `nutricion.py` | Metas (proteína y kcal), tendencia de peso, gasto real (`estimar_tdee`), calorías adaptativas (`evaluar`), kcal por tipo de día (MET del Compendium), adherencia de 7 días, resumen semanal para el push, y subida y descarga con la API. |
 | `alimentos_mx.py` | 95 alimentos: nutrimentos, fibra, hierro, calcio, grasa saturada, sodio, precios (Profeco o estimado), unidades legibles. Tus precios van en `precios_alimentos.json`. |
 | `recetas_mx.py` / `pasos_mx.py` | 339 recetas mexicanas (78 desayunos, 111 comidas, 77 cenas y 73 colaciones) con porciones base y su paso a paso. |
 | `productos_mx.py` | Productos reales y precios por tienda, para la lista del súper con paquetes enteros. |
@@ -333,7 +340,7 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | Módulo | Qué hace |
 |---|---|
 | `dashboard.py` | Dash/Plotly con 11 pestañas: Resumen, Progresión, Récords, Fatiga, Volumen, Peso corporal, Menú, Logbook, Configuración, Plan semana, Mesociclo. Al abrirlo y al guardar, sincroniza la config con MySQL. Modo demo por cookie y API pública de la demo (`/demo`, `/demo/salir`, `/demo/api/opciones`, `/demo/api/escenario`). |
-| `exportar_local.py` | Baja historial, encuesta, preferencias, nutrición y reloj a CSV, con respaldos fechados en `backups/`. Aplica el check-in de Nutri y pasa el peso del reloj a Nutri. |
+| `exportar_local.py` | Baja historial, encuesta, preferencias, nutrición y reloj a CSV, con respaldos fechados en `backups/`. Aplica el check-in de Nutri pasa el peso del reloj a Nutri y le copia los días que moviste. |
 | `nube.py` | El motor en GitHub Actions: `auto` (todo lo pendiente; lo que corre el programador), `semanal`, `datos`, `recordatorio` y `prueba` (antibot, token y config). No imprime datos del usuario: la salida va a un archivo del runner y solo publica "OK" o el tipo de error. |
 | `config_nube.py` | `config_usuario.json` también en MySQL. Si la laptop y la nube cambiaron algo, las mezcla campo por campo con la última versión en común (`.config_sincronizada`). |
 | `respaldo_semanal.py` / `motor_semanal.py` | Generan la semana solo si falta (nube, laptop o a mano) y sincronizan la config. |
@@ -358,9 +365,12 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
    - **Estrategia (`menu_estrategia`, "auto" por defecto):** "músculo" pide ≥ 0.4 g/kg de proteína en desayuno, comida y cena y una colación con ≥ 0.24 g/kg (tope 20 g): 4 tomas. "Saciedad" pide la misma proteína por comida, fibra ≥ 14 g/1,000 kcal, ≥ 500 g de verdura y fruta y grasa ≤ 30 %. "auto": definición → saciedad; el resto → músculo. Se combina con cualquier dieta y énfasis; "Cambiar" respeta la proteína por comida.
    - **No me gusta:** las recetas y alimentos marcados (app 👎, dashboard) no salen ni en el menú ni en "Cambiar". Copia local en `no_me_gusta.json`; `generar_y_publicar` la actualiza desde MySQL antes de generar.
 4. **Etapas de respaldo:** dieta completa con énfasis → más holgura → dieta básica (sodio, saturada, verdura mínima) → sin énfasis → sin dieta → sin proteína → sin variedad; nunca el huevo. Cada cosa que se suelta se avisa. Con exclusiones fuertes hay menú en vez de error.
-5. **Presupuesto (`menu_presupuesto`):** si no cabe, baja la variedad en 3 pasos. Si aun así no cabe, avisa lo mínimo posible.
-6. **Hogar:** la lista y la cocina se multiplican por adultos + 0.6 × niños.
-7. **El JSON resultante** (~70 KB) incluye:
+5. **Refri (`menu_refrigerador`):** cada ingrediente que ya tienes abierto da $14 virtuales de premio a la receta que lo usa y no cuenta como ingrediente nuevo.
+6. **Comidas libres (`menu_comidas_libres`, una por día):** reserva ~40 % de las kcal de ese día (de 550 a 950), ajusta las demás comidas y no agrega nada a la lista. Con DASH avisa que su sodio no entra en la cuenta.
+7. **Menú rehecho a media semana** (aceptaste un ajuste de kcal): parte de las recetas que ya tenías (`conservar`), con porciones a medio paso para cuadrar las kcal nuevas. Se conservan 80 % o más.
+8. **Presupuesto (`menu_presupuesto`):** si no cabe, baja la variedad en 3 pasos. Si aun así no cabe, avisa lo mínimo posible.
+9. **Hogar:** la lista y la cocina se multiplican por adultos + 0.6 × niños.
+10. **El JSON resultante** (~70 KB) incluye:
    - días con comidas y sus alternativas;
    - lista del súper;
    - cocina por adelantado (domingo y miércoles);
@@ -440,10 +450,12 @@ Reglas de `porciones` en `guardar_proteina.php`:
 - **Claves `menu_<tiempo>`** ("Lo comí"): guardan gramos, hasta 300.
 - **`creatina`:** vale 1 cuando la tomaste.
 
-### Reloj y motor
+### Reloj, horario y motor
 
 | Endpoint | Método | Entrada | Respuesta |
 |---|---|---|---|
+| `get_horario.php` | GET | `semana_inicio` (cualquier día de la semana) | `{ok, semana_inicio, orden: [s1..s7] \| null}`: la sesión del plan que toca cada día; `null` = el orden original |
+| `guardar_horario.php` | POST | `{semana_inicio, orden: [s1..s7]}` o `{semana_inicio, restaurar: true}` | `{ok, orden}`. Solo acepta una permutación de 1..7. Lo manda la app al mover un día; `exportar_local.espejar_horario` lo copia a Nutri. |
 | `guardar_reloj.php` | POST | `{dias: [{fecha, sueno_min, pulso_noche, pulso_reposo, hrv, pasos, peso}], entrenos: [{inicio, fin, tipo, minutos, pulso_prom}]}` (≤ 400 de cada uno) | `{ok, dias, entrenos}`. Upsert por fecha y por (inicio, tipo); un dato que falte conserva el anterior. Lo manda la app al importar la exportación de Salud. |
 | `get_reloj.php` | GET | `dias` (1–400, defecto 90) | `{ok, dias: [...], entrenos: [...]}`, del más viejo al más nuevo (`reloj.py` y `exportar_local.py`) |
 | `get_config_motor.php` | GET | — | `{ok, config \| null, actualizado_en}`: la config del motor guardada en MySQL (`config_nube.py`) |
@@ -469,6 +481,7 @@ Reglas de `porciones` en `guardar_proteina.php`:
 | `nutricion_checkin` *(auto)* | Una sola fila (`id = 1`): la evaluación del check-in que sube el motor y el ajuste de kcal pedido desde la app. |
 | `reloj_dias` *(auto)* | Un día por fila (`fecha`): `sueno_min`, `pulso_noche`, `pulso_reposo`, `hrv`, `pasos` y `peso`, ya resumidos en el teléfono. |
 | `reloj_entrenos` *(auto)* | Entrenos del reloj: llave (`inicio`, `tipo`), con `fin`, `minutos` y `pulso_prom`. |
+| `horario_semana` *(auto)* | Los días que moviste: `semana_inicio` (lunes) es la llave y `orden` un JSON `[s1..s7]`. Sin fila = la semana original. Está en las dos bases. |
 | `config_motor` *(auto)* | Una sola fila (`id = 1`): `config_usuario.json` en JSON, para el motor en la nube. |
 
 Todas están también en `infinityfree/schema.sql`.
@@ -483,14 +496,15 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
 
    | Suite | Qué comprueba |
    |---|---|
-   | `test_motor.py` | Las reglas del motor una por una (62 secciones): ciclo, cargas, volumen, reingreso, nutrición, menú, reloj, nube y sincronización de la config. |
-   | `test_menu.py` | El menú: reglas DASH (con la sal de cocinar) y mediterránea, énfasis, estrategias (músculo, saciedad), variedad, lista corta, "no me gusta", barrido de 108 perfiles. |
+   | `test_motor.py` | Las reglas del motor una por una (67 secciones): ciclo, cargas, lastre, volumen, prioridades, reingreso, nutrición, gasto real, reloj, horario, nube y sincronización de la config. |
+   | `test_menu.py` | El menú: reglas DASH (con la sal de cocinar) y mediterránea, énfasis, estrategias (músculo, saciedad), variedad, lista corta, "no me gusta", refri, comidas libres, menú rehecho a media semana y barrido de 108 perfiles. |
    | `test_funcional.py` | Dashboard y helpers, aislamiento del modo demo y su API, menú en demo, **selectores CSS duplicados** en `app/src/styles.css`. |
    | `test_plan_qa.py` | 35 criterios de calidad del plan. |
    | `test_barrido.py` | 19 200 semanas sin violar topes. |
    | `test_simulacion.py` | 9 atletas virtuales progresan con cargas realistas. |
    | `app/tests/salud.test.ts` | Lector de la exportación de Salud con un `.zip` sintético: etapas de sueño sin contar doble, reloj contra teléfono, percentil del pulso, pasos sin sumar fuentes, libras a kg, entrenos, `export_cda.xml` ignorado y errores claros. |
    | `app/tests/semana-plan.test.ts` | Acomodo de la semana con la semana real del 19 oct 2026: nunca torso ni pierna dos días seguidos, no toca días pasados ni el deporte, no mueve nada si el plan ya estaba bien. Corre con esbuild + Node después de compilar. |
+   | `app/tests/sesion-hoy.test.ts` | Lo que se ajusta en el teléfono: sesión de 30 o 45 min con una semana real del motor, día suave, back-off contra 7 casos de `entrenador.py`, tramos extra, días movidos y elecciones del menú rehecho. |
 
 2. **Build y armado:** `ng build` y `servidor/armar_deploy.sh`, que arma `deploy/` sin `config.php`.
 3. **Subida por FTPS** a `htdocs/` de InfinityFree.
@@ -525,7 +539,10 @@ El motor en la nube es otro flujo (`motor-nube.yml`) y no publica nada. Al hacer
 | Término | Significado |
 |---|---|
 | **Top Set** | La serie más pesada del día. Doble progresión: primero completar el rango de reps, luego subir carga. |
-| **Back-off** | Series al ~80 % del Top Set, con más repeticiones. |
+| **Back-off** | Series después del Top Set, más ligeras y con más repeticiones. El peso sale de tu Top Set real. |
+| **Tramos** | En Rest-Pause y Drop Set, las repeticiones después de la primera parada. Se anotan aparte. |
+| **EWMA** | Promedio que da más peso a lo reciente: suaviza la báscula sin el ruido del agua. |
+| **HRV** | Variación entre latidos. Si cae bajo tu rango normal, aún no te recuperas. |
 | **RPE / RIR** | Esfuerzo de 1 a 10 / repeticiones en reserva (RPE 8 = RIR 2). |
 | **e1RM** | 1RM estimado con el peso, las reps y el RPE de una serie. |
 | **AMRAP, Rest-Pause, Drop Set** | Técnicas al fallo, solo en la última serie de S3–S4. |

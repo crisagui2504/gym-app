@@ -35,7 +35,23 @@ import { NutricionService, PESAJES_TENDENCIA } from '../src/app/nutricion';
         <p class="nu-dato">
           Objetivo de tu enfoque ({{ e.enfoque }}): <b>{{ conSigno(e.objetivo[0]) }} a {{ conSigno(e.objetivo[1]) }} %</b> de tu peso por semana.
           <ng-container *ngIf="e.cintura_sem !== null"> Cintura: {{ conSigno(e.cintura_sem) }} cm/semana.</ng-container>
+          <ng-container *ngIf="e.peso_ewma as p"> Sin el ruido del agua pesas <b>{{ p | number: '1.1-1' }} kg</b>.</ng-container>
         </p>
+      </section>
+
+      <section class="nu-card">
+        <div class="nu-card-top"><h2>🔥 Tu gasto real</h2><span *ngIf="e.tdee as t">{{ t.dias_completos }} de {{ t.ventana_dias }} días</span></div>
+        <ng-container *ngIf="e.tdee as t; else sinGasto">
+          <div class="ci-adh">
+            <div class="m-kcal"><b>{{ t.tdee | number: '1.0-0' }}</b><span>kcal gastas al día</span></div>
+            <div class="m-carb"><b>{{ t.ingesta_media | number: '1.0-0' }}</b><span>kcal comes al día (meta {{ t.meta_kcal | number: '1.0-0' }})</span></div>
+          </div>
+          <p class="nu-dato">{{ diagnostico[t.diagnostico] }} Sale de cruzar lo que anotas con cómo cambia tu peso.</p>
+        </ng-container>
+        <ng-template #sinGasto>
+          <p class="nu-dato">Anota tus comidas completas (3 o más) al menos 5 días de cada 14 y aquí verás cuánto gastas de verdad,
+            no lo que dice una fórmula.</p>
+        </ng-template>
       </section>
 
       <section class="nu-card">
@@ -95,7 +111,12 @@ export class CheckinComponent implements OnInit {
   readonly titulo: Record<string, string> = {
     subir: 'Te conviene comer un poco más', bajar: 'Te conviene comer un poco menos', en_rango: 'Vas justo donde quieres',
     recomposicion: 'Recomposición en marcha', esperando: 'Dale tiempo a tu último ajuste', pocos_datos: 'Faltan pesajes',
-    pasos: 'Muévete más antes de comer menos'
+    pasos: 'Muévete más antes de comer menos', adherencia: 'Primero cumple tu meta actual'
+  };
+  readonly diagnostico: Record<string, string> = {
+    adherencia_alta: 'Comes más que tu meta: por eso la báscula no baja, no porque la meta esté mal.',
+    adherencia_baja: 'Comes menos que tu meta: llega primero a ella antes de subirla.',
+    metabolismo: 'Comes más o menos lo que marca tu meta, así que el ajuste sí tiene sentido.'
   };
 
   ngOnInit(): void {

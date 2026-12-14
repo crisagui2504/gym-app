@@ -144,10 +144,15 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
           </div>
           <ng-container *ngIf="dia() as d">
             <p class="menu-dia-tot">
-              {{ d.nombre }}<ng-container *ngIf="d.tipo"> · día de {{ d.tipo }}</ng-container>
+              {{ d.nombre }}<ng-container *ngIf="nut.diaReal(d).tipo as tipo"> · día de {{ tipo }}</ng-container>
               <ng-container *ngIf="nut.totalesDe(d) as t">
                 · {{ t.kcal | number: '1.0-0' }} kcal · {{ t.prot | number: '1.0-0' }} g · \${{ t.costo | number: '1.0-0' }}
               </ng-container>
+            </p>
+            <p class="menu-sal" *ngIf="nut.diaReal(d).extra as x">
+              🔁 Moviste tu semana: este día toca {{ nut.diaReal(d).tipo }}, así que tu meta
+              {{ x > 0 ? 'sube' : 'baja' }} {{ abs(x) | number: '1.0-0' }} kcal (≈ {{ abs(x) / 4 | number: '1.0-0' }} g de carbohidratos:
+              {{ x > 0 ? 'agrega' : 'quita' }} arroz, tortilla o fruta).
             </p>
             <p class="menu-sal" *ngIf="d.sal_g != null">
               🧂 Sal para cocinar hoy: hasta {{ d.sal_g | number: '1.1-1' }} g ({{ cucharadita(d.sal_g) }}), en la olla y en la mesa
@@ -158,7 +163,8 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
               <div class="menu-nom"><strong>{{ c.nombre }}</strong><small>{{ c.kcal }} kcal · {{ c.prot | number: '1.0-0' }} g</small></div>
               <p class="menu-sobras" *ngIf="c0.sobras as s">🍲 Sobras del {{ s.dia.toLowerCase() }}: ya está hecha, solo caliéntala.</p>
               <p class="menu-rinde" *ngIf="(c0.rinde ?? 1) > 1">🍳 Cocina el doble: rinde para hoy y mañana.</p>
-              <p class="menu-ing">{{ ingredientes(c) }}</p>
+              <p class="menu-rinde" *ngIf="delRefri(c) as r">🧊 De tu refri: {{ r }}.</p>
+              <p class="menu-ing" *ngIf="c.ingredientes.length">{{ ingredientes(c) }}</p>
               <p class="menu-como" *ngIf="c.como">{{ c.como }}</p>
               <details class="menu-pasos" *ngIf="c.pasos?.length">
                 <summary>👩‍🍳 Paso a paso</summary>
@@ -169,7 +175,7 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
                         (click)="nut.alternarMenu(c.tiempo, c.prot, c)">
                   {{ nut.comioMenu(c.tiempo) ? '✓ Comido · +' + (c.prot | number: '1.0-0') + ' g' : 'Lo comí (+' + (c.prot | number: '1.0-0') + ' g)' }}
                 </button>
-                <button type="button" class="menu-nogusta" [class.on]="nut.noGusta(c.receta)"
+                <button type="button" class="menu-nogusta" *ngIf="!c.libre" [class.on]="nut.noGusta(c.receta)"
                         (click)="nut.marcarNoMeGusta(d, c0)"
                         [attr.aria-label]="nut.noGusta(c.receta) ? 'Quitar no me gusta' : 'No me gusta: no volver a ponerla'">
                   👎{{ nut.noGusta(c.receta) ? ' No me gusta' : '' }}
@@ -231,7 +237,7 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
               <small *ngIf="aviso()">{{ aviso() }}</small>
             </div>
           </details>
-          <p class="prot-nota">{{ m.nota }} Para cambiar recetas, quitar alimentos o poner tus precios: dashboard, pestaña Menú.</p>
+          <p class="prot-nota">{{ m.nota }} Para quitar alimentos, vaciar tu refri, planear comidas libres o poner tus precios: dashboard, pestaña Menú.</p>
         </ng-container>
       </ng-container>
     </section>
@@ -340,6 +346,16 @@ export class ProteinaComponent implements OnInit {
 
   verIdeas(d: MenuDia): void {
     this.ideasDe.set(this.ideasDe() === d.fecha ? null : d.fecha);
+  }
+
+  abs(v: number): number {
+    return Math.abs(v);
+  }
+
+  /** Lo que esta receta gasta de "Vaciar mi refri". */
+  delRefri(c: MenuComida): string {
+    const refri = this.nut.menu()?.refrigerador ?? [];
+    return c.ingredientes.filter((i) => refri.includes(i.id)).map((i) => i.nombre.toLowerCase()).join(', ');
   }
 
   ingredientes(c: MenuComida): string {

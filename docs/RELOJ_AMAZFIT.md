@@ -75,6 +75,8 @@ Antes solo contaban como "día malo" las respuestas de la encuesta de la app ("s
 |---|---|---|
 | Noche corta | Noche **completa** (3 h o más registradas) de **menos de 5 h** | Una sola noche así ya afecta el rendimiento |
 | Pulso nocturno alto | **5+ lpm por encima de tu base**. La base es la mediana de tus noches completas de las 4 semanas previas a la semana evaluada; hacen falta al menos 7 | El pulso en reposo que sube sobre tu propia base es la señal clásica de fatiga acumulada o de una enfermedad que empieza (Buchheit 2014; Radin et al. 2020) |
+| Pulso en reposo alto | **5+ lpm sobre tu base**, solo si ese día no hay pulso nocturno | Es el respaldo cuando el reloj solo manda el pulso en reposo |
+| HRV baja | Por debajo de tu rango normal: la mediana de 28 días menos lo que sea mayor entre 8 ms, 15 % o 0.75 veces tu variación habitual. Hacen falta 7 días | La HRV cambia mucho entre personas: lo que informa es salirte de **tu** rango, no un número fijo (Plews et al. 2013) |
 | Noche incompleta | Menos de 3 h registradas → **no cuenta**, ni su sueño ni su pulso | Casi siempre es el reloj sin usar toda la noche |
 
 - La encuesta y el reloj **se suman**, y un mismo día cuenta **una vez** aunque lo marquen los dos.
@@ -97,11 +99,15 @@ El motor estima cuánto dura cada sesión para recortarla o rellenarla a tu dura
 
 Si el reloj registró **Fuerza de 20 min o más** un día en que la app no tiene ninguna serie, el motor avisa: ese entreno no cuenta para tu progreso hasta que lo guardes.
 
-### 3.4 Lo que te llega al teléfono
+### 3.4 Deporte
+
+Los partidos, carreras, HIIT y demás que el reloj registre (25 min o más) salen en el aviso del domingo y en el dashboard. No cambian tu plan.
+
+### 3.5 Lo que te llega al teléfono
 
 Después de subir la semana, si hay algo que decir, llega una notificación **"⌚ Lo que vio tu reloj"**. Resume tu sueño promedio, las noches malas que contaron, el ritmo real de tus sesiones y los entrenos sin anotar.
 
-### 3.5 Pasos → check-in de Nutri
+### 3.6 Pasos → check-in de Nutri
 
 El check-in semanal ajusta tus calorías según la tendencia de tu peso. En déficit, lo que más cae sin que te des cuenta es la actividad fuera del gym (NEAT; Rosenbaum & Leibel 2010). Por eso (`nutricion.evaluar`, con `reloj.pasos_semana`):
 
@@ -110,9 +116,13 @@ El check-in semanal ajusta tus calorías según la tendencia de tu peso. En déf
 - **Cuándo no frena nada:** si toca subir calorías.
 - **Dónde lo ves:** Nutri muestra una tarjeta **"👟 Tus pasos"** con el promedio de la semana contra las 3 anteriores. El dashboard y el aviso del domingo usan la misma evaluación.
 
-### 3.6 Peso del reloj → Nutri
+### 3.7 Peso del reloj → Nutri
 
 Los pesajes de Zepp pasan a Nutri **solo en días sin pesaje tuyo** (el que anotas siempre manda) y de los **últimos 30 días** (`reloj.pasar_pesos`, en cada refresco de datos).
+
+### 3.8 Dónde verlo
+
+Dashboard → **Fatiga (RPE)** → **Recuperación según tu reloj**: sueño, pulso, HRV y pasos de la semana contra tu base, las noches malas que cuentan y tu deporte. Avisa si la última importación tiene 8 días o más.
 
 ---
 
@@ -156,6 +166,7 @@ Los pesajes de Zepp pasan a Nutri **solo en días sin pesaje tuyo** (el que anot
   - pasos sin sumar fuentes y peso en libras;
   - entrenos de varias líneas y de una sola, y que no se lea `export_cda.xml`;
   - el `.xml` suelto y los errores claros.
+- **`python-engine/tests/test_motor.py` §66:** HRV, pulso en reposo y deporte.
 - **`python-engine/tests/test_motor.py` §61:**
   - noche corta, noche incompleta y pulso alto contra la base;
   - encuesta + reloj sin contar doble y el aviso de sueño;

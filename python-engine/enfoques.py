@@ -281,7 +281,7 @@ SPLITS: dict[str, Split] = {
             DiaPlan("Full Body A", "full",
                     [P.DOMINANTE_RODILLA, P.EMPUJE_HORIZONTAL],
                     [P.TIRON_HORIZONTAL, P.DOMINANTE_CADERA],
-                    [P.AISL_HOMBRO, P.AISL_BICEPS]),
+                    [P.AISL_HOMBRO, P.AISL_BICEPS, P.EMPUJE_HORIZONTAL]),
             # curl femoral en C: la flexion de rodilla no la cubre ningun
             # compuesto (el RDL de A entrena el isquio por la cadera, no por
             # la rodilla). Va primero para no ser recortado en enfoques de
@@ -293,7 +293,7 @@ SPLITS: dict[str, Split] = {
             DiaPlan("Full Body C", "full",
                     [P.EMPUJE_VERTICAL, P.TIRON_HORIZONTAL],
                     [P.EMPUJE_HORIZONTAL, P.TIRON_VERTICAL],
-                    [P.PANTORRILLA, P.AISL_BICEPS]),
+                    [P.PANTORRILLA, P.AISL_BICEPS, P.DOMINANTE_RODILLA, P.AISL_HOMBRO]),
         ],
     ),
 }

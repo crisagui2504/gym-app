@@ -2,7 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import * as almacen from './almacen';
 import { fechaLocal } from './entreno-data';
 import { CheckinResponse, MenuComida, MenuDia, MenuSemana, Pesaje, RutinaApiService } from './rutina-api.service';
-import { FilaLista, ORDEN_TIENDAS, claveEleccion, cocina, comidasDelDia, elegida, listaSuper, textoLista } from './menu-semana';
+import { FilaLista, ORDEN_TIENDAS, claveEleccion, cocina, comidasDelDia, elegida, listaSuper, textoLista, conservarEleccion } from './menu-semana';
+import { DiaReal, diaReal, horarioValido, lunesDe } from './horario';
 
 /**
  * Proteina del dia por PORCIONES (sin pesar comida ni contar calorias): lo que
@@ -287,6 +288,29 @@ export class NutricionService {
 
   readonly total = computed(() => gramosDe(this.porciones()));
 
+  /** Dias que moviste en "Mi semana" de GymTracker (el motor los copia aqui cada hora). */
+  readonly horario = signal<{ semana: string; orden: number[] } | null>(this.leerJson('horario-nutri', null));
+
+  private cargarHorario(): void {
+    const semana = fechaLocal(lunesDe(new Date()));
+    this.api.getHorario(semana).subscribe({
+      next: (r) => {
+        const orden = horarioValido(r.orden);
+        this.horario.set(orden ? { semana, orden } : null);
+        this.guardarJson('horario-nutri', this.horario());
+      },
+      error: () => undefined          // sin red (o servidor sin esta parte): vale lo ultimo que se supo
+    });
+  }
+
+  /** Lo que de verdad toca un dia del menu, contando los dias que moviste. */
+  diaReal(d: MenuDia): DiaReal {
+    const m = this.menu();
+    const h = this.horario();
+    if (!m) return { tipo: d.tipo, kcal: d.kcal_meta ?? d.kcal, extra: 0 };
+    return diaReal(m, d, h && h.semana === m.semana_inicio ? h.orden : null);
+  }
+
   /** El dia de hoy en el menu de la semana (si el menu lo cubre). */
   readonly menuHoy = computed(() => this.menu()?.dias.find((d) => d.fecha === fechaLocal(new Date())) ?? null);
   /** Lo de hoy por comida, con kcal y macros (aprox.). */
@@ -302,16 +326,19 @@ export class NutricionService {
   readonly metaHoy = computed(() => {
     const m = this.metaEfectiva();
     const d = this.menuHoy();
-    const kcal = d?.kcal_meta ?? m.kcal ?? 2200;
+    const real = d ? this.diaReal(d) : null;
+    const kcal = real?.kcal ?? m.kcal ?? 2200;
     const prot = m.proteina_min;
     const grasa = d?.grasa ?? Math.round((kcal * 0.27) / 9);
-    const carb = d?.carb ?? Math.max(0, Math.round((kcal - prot * 4 - grasa * 9) / 4));
+    // si moviste el entreno, la diferencia del dia va en carbohidratos (la energia del entreno)
+    const carb = d?.carb != null ? Math.max(0, Math.round(d.carb + (real?.extra ?? 0) / 4))
+      : Math.max(0, Math.round((kcal - prot * 4 - grasa * 9) / 4));
     const porTiempo: Record<string, number> = {};
     for (const t of TIEMPOS) {
       const c = d?.comidas.find((x) => x.tiempo === t.id);
       porTiempo[t.id] = Math.round(d && c ? this.comidaDe(d, c).kcal : kcal * t.parte);
     }
-    return { kcal, prot, carb, grasa, porTiempo, conMenu: !!d };
+    return { kcal, prot, carb, grasa, porTiempo, conMenu: !!d, tipo: real?.tipo, extra: real?.extra ?? 0 };
   });
   readonly metaEfectiva = computed(() => this.meta() ?? META_POR_DEFECTO);
   readonly pct = computed(() => Math.min(100, Math.round((this.total() / this.metaEfectiva().proteina_min) * 100)));
@@ -355,6 +382,7 @@ export class NutricionService {
       error: () => this.sinConexion.set(true)
     });
     this.cargarPesos();
+    this.cargarHorario();
   }
 
   // ----- Peso corporal: lo que pilota las calorias (el motor lo lee de MySQL) -----
@@ -428,6 +456,9 @@ export class NutricionService {
       next: (res) => {
         this.cargandoMenu.set(false);
         if (res.menu) {
+          const eleccion = conservarEleccion(this.menu(), res.menu, this.eleccion());
+          this.eleccion.set(eleccion);
+          this.guardarJson('menu-eleccion', eleccion);
           this.menu.set(res.menu);
           // lo marcado en el dashboard (o en otro telefono) + lo de aqui que aun no sube
           const servidor = res.menu.no_me_gusta?.recetas ?? [];
@@ -437,7 +468,8 @@ export class NutricionService {
           }
           this.noMeGusta.set([...juntos]);
           this.guardarJson('no-me-gusta', [...juntos]);
-          this.tengo.set(this.leerJson('despensa-' + res.menu.semana_inicio, []));
+          // lo de "Vaciar mi refri" ya lo tienes: empieza palomeado en la lista
+          this.tengo.set(this.leerJson('despensa-' + res.menu.semana_inicio, res.menu.refrigerador_usados ?? []));
           try {
             localStorage.setItem('menu-semana', JSON.stringify(res.menu));
           } catch {

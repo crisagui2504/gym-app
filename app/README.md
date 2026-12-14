@@ -11,8 +11,11 @@ Qué hace cada archivo: [`../DOCUMENTACION.md`, sección 6](../DOCUMENTACION.md#
 - **A prueba de cierres:** lo que llevas se guarda en el teléfono. Lo que no se pudo subir queda en cola y se reenvía.
 - **Cronómetro de descanso** que sigue contando con la pantalla bloqueada.
 - **Máquina ocupada:** alternativas del mismo movimiento. Con "Usar siempre", el cambio se queda.
-- **Mover días:** lo demás se acomoda para que cada músculo descanse.
-- **¿Cómo te sientes hoy?** y encuesta por músculo: alimentan al motor.
+- **Mover días:** lo demás se acomoda para que cada músculo descanse, y se avisa a Nutri y al recordatorio.
+- **¿Cómo te sientes hoy?** y encuesta por músculo: alimentan al motor. Sin energía o con mal sueño, la sesión se hace **suave**: ~5 % menos de peso y nada al fallo.
+- **¿Cuánto tiempo tienes?** Con 45 o 30 min recorta los accesorios y arma superseries, sin tocar lo pesado.
+- **Back-off en vivo:** el peso sale del Top Set que de verdad hiciste.
+- **Tramos extra** de Rest-Pause y Drop Set, y series de aproximación que se marcan con un toque.
 - **Historial**, con la sección **⌚ Tu reloj** para importar los datos de Salud ([guía](../docs/RELOJ_AMAZFIT.md)).
 - **Avisos push:** rutina lista y recordatorio de entreno. En iPhone la app tiene que estar instalada (iOS 16.4 o más nuevo).
 
@@ -20,11 +23,11 @@ Qué hace cada archivo: [`../DOCUMENTACION.md`, sección 6](../DOCUMENTACION.md#
 
 La app hermana de comida, con su propio sitio y su propia base de datos. Es la fuente única de los datos de comida: el motor y el dashboard leen y escriben ahí.
 
-- **Hoy:** calorías y macros por comida contra tu meta, creatina y peso.
+- **Hoy:** calorías y macros por comida contra tu meta, creatina y peso. Si moviste tu semana, la meta es la del día que de verdad te toca.
 - **＋ Agregar:** el menú de hoy, porciones de casa y "Comí fuera".
-- **Menú:** los 7 días, qué cocinar por adelantado y la lista del súper por tienda.
+- **Menú:** los 7 días, qué cocinar por adelantado y la lista del súper por tienda, con lo de tu refri y tus comidas libres.
 - **Progreso:** peso y proteína.
-- **Check-in:** tu peso contra tu objetivo y la sugerencia de calorías con **Aplicar**. El motor la aplica en la hora siguiente.
+- **Check-in:** tu peso contra tu objetivo, tu gasto real y la sugerencia de calorías con **Aplicar**. El motor la aplica en la hora siguiente.
 
 Reutiliza la lógica de la app de entreno (`src/app/nutricion.ts`, `menu-semana.ts` y `proteina.component.ts`), con sus propias pantallas y estilos.
 
@@ -45,6 +48,7 @@ Pruebas en TypeScript (también corren en el CI):
 ```powershell
 npx esbuild tests/salud.test.ts --bundle --platform=node --outfile=tests/.salud.js; node tests/.salud.js
 npx esbuild tests/semana-plan.test.ts --bundle --platform=node --outfile=tests/.semana.js; node tests/.semana.js
+npx esbuild tests/sesion-hoy.test.ts --bundle --platform=node --outfile=tests/.hoy.js; node tests/.hoy.js
 ```
 
 Estos archivos los genera el motor; no se editan a mano:

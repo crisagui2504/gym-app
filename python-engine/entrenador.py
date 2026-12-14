@@ -121,7 +121,7 @@ def reps_con(e1rm_: float, carga: float, rpe: float, sesgo: float = SESGO_POR_DE
 @dataclass
 class Estado:
     """Lo que el modelo sabe de un ejercicio."""
-    tendencia: float            # e1RM suavizado (con desentrenamiento aplicado)
+    tendencia: float            # e1RM suavizado (con desentrenamiento aplicado; en lastre incluye peso_corporal)
     ultima: float               # e1RM de la ultima sesion
     sesiones: int
     ultima_fecha: date
@@ -129,14 +129,51 @@ class Estado:
     rir_ultima: float | None    # reps que sobraron en la ultima sesion (estimado)
     estancado: bool
     ultima_exigente: bool = True  # la ultima sesion tuvo series a RPE >= 8
+    es_lastre: bool = False     # peso corporal libre con lastre: tendencia = masa total (cuerpo + lastre)
+
+
+def ejercicios_sin_rpe() -> tuple[set[str], set[str]]:
+    """(sin_rpe, sin_modelo): ejercicios donde la app oculta el RPE (envia 8 fijo)
+    y ejercicios cuya cuenta son metros/segundos/rondas (no repeticiones de 1RM)."""
+    import ejercicios_db as db
+    from generador import ANTEBRAZO_SIN_REPS, CORE_ISOMETRICO
+    sin_rpe: set[str] = set()
+    sin_modelo: set[str] = set()
+    for e in db.EJERCICIOS:
+        k = e.nombre.strip().lower()
+        if e.patron in (db.CORE, db.CARDIO) or e.nombre in ANTEBRAZO_SIN_REPS:
+            sin_rpe.add(k)
+        if e.patron == db.CARDIO or e.nombre in ANTEBRAZO_SIN_REPS or e.nombre in CORE_ISOMETRICO:
+            sin_modelo.add(k)
+    return sin_rpe, sin_modelo
 
 
 def _rpe_informativo(df: pd.DataFrame) -> bool:
-    """False si casi todas las series tienen el MISMO RPE (no se esta registrando)."""
-    rpe = pd.to_numeric(df.get("rpe"), errors="coerce").dropna().tail(80)
+    """False si casi todas las series de FUERZA tienen el MISMO RPE (no se registra).
+
+    Excluye core, cardio, carries e isometricos (la app oculta el selector de RPE y
+    manda 8 fijo). Ademas distingue entre dejar el 8 intacto siempre vs. registrar
+    de verdad (varios valores distintos) cuando la mayoria de series clavan el RPE 8
+    objetivo del plan."""
+    if df is None or df.empty or "rpe" not in df:
+        return True
+    d = df
+    if "ejercicio" in d:
+        from ejercicios_db import nombre_canonico
+        sin_rpe, _ = ejercicios_sin_rpe()
+        ks = d["ejercicio"].map(lambda x: str(nombre_canonico(x)).strip().lower())
+        d = d[~ks.isin(sin_rpe)]
+    rpe = pd.to_numeric(d.get("rpe"), errors="coerce").dropna().tail(80)
     if len(rpe) < 12:
         return True
-    return float(rpe.value_counts(normalize=True).iloc[0]) < 0.85
+    vc = rpe.value_counts(normalize=True)
+    moda_pct = float(vc.iloc[0])
+    if len(vc) == 1 or moda_pct >= 0.90:
+        return False
+    distintos = int((rpe != vc.index[0]).sum())
+    if moda_pct >= 0.85 and (len(vc) <= 2 or distintos <= 3):
+        return False
+    return True
 
 
 def _es_al_fallo(tecnica) -> bool:
@@ -144,18 +181,31 @@ def _es_al_fallo(tecnica) -> bool:
     return any(k in t for k in ("amrap", "rest", "drop"))
 
 
+def _es_amrap(tecnica) -> bool:
+    return "amrap" in str(tecnica or "").lower()
+
+
+def _es_extendida(tecnica) -> bool:
+    t = str(tecnica or "").lower()
+    return any(k in t for k in ("rest", "drop"))
+
+
 class ModeloFuerza:
     """Estado de fuerza por ejercicio a partir del historial."""
 
-    def __init__(self, df: pd.DataFrame, hoy: date):
+    def __init__(self, df: pd.DataFrame, hoy: date, peso_corporal: float | None = None):
+        import ejercicios_db as db
         from ejercicios_db import nombre_canonico
         self.hoy = hoy
         self.estados: dict[str, Estado] = {}
         self.sesgo = SESGO_POR_DEFECTO
         self.rpe_ok = True
+        self.peso_corporal = 75.0
         if df is None or df.empty or "ejercicio" not in df:
             return
-        from planificar import sanear_historial   # typos, pseudo-ejercicios, RPE fuera de rango
+        from planificar import asistidas, sanear_historial
+        asist_set, pc_cfg = asistidas()
+        self.peso_corporal = float(peso_corporal if peso_corporal and peso_corporal > 0 else pc_cfg)
         d = sanear_historial(df).copy()
         if d.empty:
             return
@@ -167,31 +217,65 @@ class ModeloFuerza:
         if d.empty:
             return
         d["k"] = d["ejercicio"].map(lambda x: str(nombre_canonico(x)).strip().lower())
+        sin_rpe, sin_modelo = ejercicios_sin_rpe()
+        d = d[~d["k"].isin(sin_modelo)]
+        if d.empty:
+            return
+        if sin_rpe:
+            d.loc[d["k"].isin(sin_rpe), "rpe"] = float("nan")
         self.rpe_ok = _rpe_informativo(d)
         self.sesgo = SESGO_POR_DEFECTO
+        cat = {e.nombre.strip().lower(): e for e in db.EJERCICIOS}
+        ultima_patron: dict[str, date] = {}
         for k, g in d.groupby("k"):
-            est = self._estado(g)
+            ej = cat.get(k)
+            if ej is not None:
+                uf = g["fecha_entreno"].max().date()
+                prev = ultima_patron.get(ej.patron)
+                if prev is None or uf > prev:
+                    ultima_patron[ej.patron] = uf
+        for k, g in d.groupby("k"):
+            ej = cat.get(k)
+            es_lastre = bool(ej is not None and ej.equipo == "peso_corporal" and k not in asist_set)
+            ult_pat = ultima_patron.get(ej.patron) if ej is not None else None
+            est = self._estado(g, es_lastre=es_lastre, ultima_patron=ult_pat)
             if est:
                 self.estados[k] = est
 
     # ── estado por ejercicio ──────────────────────────────────────────────────
-    def _estado(self, g: pd.DataFrame) -> Estado | None:
+    def _estado(self, g: pd.DataFrame, es_lastre: bool = False,
+                ultima_patron: date | None = None) -> Estado | None:
+        base_corp = self.peso_corporal if es_lastre else 0.0
         sesiones = []
         for fecha, s in g.groupby("fecha_entreno"):
             vals = []
             rirs = []
             exigente = False      # alguna serie a RPE >= 8: la sesion SI mide rendimiento
+            ult_num = s["numero_serie"].max() if "numero_serie" in s else None
+            previas = s[s["numero_serie"] < ult_num] if (ult_num is not None and len(s) > 1) else pd.DataFrame()
+            max_reps_rectas = float(previas["reps_hechas"].max()) if not previas.empty else None
             for _, r in s.iterrows():
                 reps = min(float(r["reps_hechas"]), REPS_MAX_FIABLES)
-                if _es_al_fallo(r.get("tecnica")) and s["numero_serie"].max() == r.get("numero_serie") \
-                        and len(s) > 1:
-                    rpe = 10.0                    # la ultima serie al fallo: RIR 0 por definicion
+                es_ult = ult_num is not None and r.get("numero_serie") == ult_num and len(s) > 1
+                tec = r.get("tecnica")
+                if es_ult and _es_amrap(tec):
+                    rpe = 10.0                    # AMRAP continuo al fallo: RIR 0 real
+                elif es_ult and _es_extendida(tec):
+                    # Rest-Pause / Drop Set: si el usuario anoto la SUMA de los mini-tramos
+                    # (p. ej. 12 + 5 + 3 = 20 frente a 12 en las series rectas), meter 20 reps
+                    # continuas al peso inicial infla el 1RM ~15-20 %. Si anoto solo el 1er
+                    # tramo al fallo (<= rectas + 2), ese tramo si mide el 1RM al fallo.
+                    if max_reps_rectas is not None and reps > max_reps_rectas + 2:
+                        exigente = True
+                        continue
+                    rpe = 10.0
                 elif self.rpe_ok:
                     rpe = r["rpe"] if not pd.isna(r["rpe"]) else None
                 else:
                     rpe = None                    # RPE que no informa: se asume RIR 2
                 # RPE < 6: se estima como RPE 6 (al menos 4 en reserva) -> cota inferior
-                v = e1rm(float(r["peso_kg"]), reps, max(6.0, rpe) if rpe is not None else None, self.sesgo)
+                carga_real = float(r["peso_kg"]) + base_corp
+                v = e1rm(carga_real, reps, max(6.0, rpe) if rpe is not None else None, self.sesgo)
                 if v:
                     vals.append(v)
                     exigente = exigente or (rpe is not None and rpe >= 8)
@@ -217,7 +301,16 @@ class ModeloFuerza:
         ultima_fecha = sesiones[-1][0]
         semanas_sin = (self.hoy - ultima_fecha).days / 7
         if semanas_sin > DESENTRENO_SEMANAS:
-            tendencia *= max(0.85, 1 - DESENTRENO_POR_SEMANA * (semanas_sin - DESENTRENO_SEMANAS))
+            sem_patron = ((self.hoy - ultima_patron).days / 7
+                          if ultima_patron is not None else semanas_sin)
+            if sem_patron <= DESENTRENO_SEMANAS:
+                # El musculo y el patron siguieron entrenandose con otra variante
+                # (rotacion de mesociclo): solo hay oxidacion tecnica leve (max -2.5 %).
+                tendencia *= max(0.975, 1 - 0.005 * (semanas_sin - DESENTRENO_SEMANAS))
+            else:
+                perdida_fisio = DESENTRENO_POR_SEMANA * (sem_patron - DESENTRENO_SEMANAS)
+                oxidacion = 0.01 if semanas_sin > sem_patron + 1 else 0.0
+                tendencia *= max(0.85, 1 - perdida_fisio - oxidacion)
         # estancamiento real: lo mejor de las sesiones de las ultimas 3 semanas no
         # supera en 1% lo mejor de antes (con al menos 3 sesiones en ese tramo)
         corte = self.hoy - timedelta(days=21)
@@ -227,7 +320,7 @@ class ModeloFuerza:
         return Estado(tendencia=tendencia, ultima=sesiones[-1][1], sesiones=len(sesiones),
                       ultima_fecha=ultima_fecha, residuos=residuos,
                       rir_ultima=sesiones[-1][2], estancado=estancado,
-                      ultima_exigente=sesiones[-1][3])
+                      ultima_exigente=sesiones[-1][3], es_lastre=es_lastre)
 
     def necesita_calibrar(self, ejercicio: str) -> bool:
         """El modelo no sabe bien tu fuerza aqui: nunca lo hiciste, o la ultima
@@ -251,6 +344,33 @@ class ModeloFuerza:
         est = self.estado(ejercicio)
         if est is None or not self.rpe_ok:
             return None
+        if est.es_lastre:
+            pc = self.peso_corporal
+            objetivo_total = carga_para(est.tendencia, reps_obj, rpe_obj, self.sesgo)
+            motivo = f"e1RM total ~{est.tendencia:.0f} kg (cuerpo {pc:g} + lastre)"
+            facil = est.rir_ultima is not None and est.rir_ultima >= RIR_FACIL
+            fiable = est.rir_ultima is not None and est.rir_ultima <= RIR_FIABLE
+            lim_sub = SUBIDA_MAX_FIABLE if fiable else (SUBIDA_MAX_FACIL if facil else SUBIDA_MAX)
+            if ultimo_peso and ultimo_peso > 0:
+                ult_total = pc + ultimo_peso
+                if facil:
+                    objetivo_total = max(objetivo_total, ult_total * (1 + SUBIDA_MAX_FACIL * 0.5))
+                    motivo += ", te sobraban 5+ reps"
+                techo_ext = (max(ultimo_peso + paso, ultimo_peso * (1 + lim_sub))
+                             if ultimo_peso < 10.0 else ultimo_peso * (1 + lim_sub))
+                techo_total = min(ult_total * (1 + lim_sub), pc + techo_ext)
+                suelo_total = ult_total * (1 - bajada_max)
+                if objetivo_total > techo_total:
+                    objetivo_total, motivo = techo_total, motivo + ", subida limitada"
+                elif objetivo_total < suelo_total:
+                    objetivo_total, motivo = suelo_total, motivo + ", bajada limitada"
+            lastre = objetivo_total - pc
+            if lastre < paso * 0.5:
+                return (0.0, motivo + ", peso corporal libre")
+            peso_l = abajo(lastre) if abajo else math.floor(lastre / paso + 1e-9) * paso
+            if peso_l <= 0:
+                return (0.0, motivo + ", peso corporal libre")
+            return (round(peso_l, 2), motivo)
         objetivo = carga_para(est.tendencia, reps_obj, rpe_obj, self.sesgo)
         motivo = f"e1RM ~{est.tendencia:.0f} kg"
         techo = float("inf")

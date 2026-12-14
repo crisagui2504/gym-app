@@ -11,6 +11,8 @@ nocturno, pasos, peso y entrenos. Aqui se bajan (get_reloj.php) y sirven para:
    propia base es la senal clasica de fatiga acumulada o de una enfermedad que
    empieza (Buchheit 2014; Radin et al. 2020, Lancet Digit Health). Las noches de
    menos de 3 h NO cuentan: casi siempre es el reloj que no se uso toda la noche.
+   Tambien cuentan la HRV por debajo de tu banda personal de 28 dias (Plews et al.
+   2013) y, si el reloj no da pulso nocturno, el pulso en reposo.
 2. DURACION REAL (planificar.generar_filas): si tus sesiones (entreno de Fuerza
    iniciado en el reloj) duran mas o menos de lo que el motor estima, el recorte
    y el relleno de la sesion se calibran con tu ritmo real.
@@ -18,6 +20,9 @@ nocturno, pasos, peso y entrenos. Aqui se bajan (get_reloj.php) y sirven para:
 4. PASOS (nutricion.evaluar): si la bascula se frena y tus pasos bajaron, primero
    se recuperan los pasos antes de bajar calorias. El peso de Zepp pasa a Nutri
    los dias sin pesaje (exportar_local).
+
+5. DEPORTE (deportes_reloj): partidos, carrera, HIIT... que registro el reloj. Salen
+   en el aviso del domingo y en el dashboard (resumen_reloj).
 
 Las calorias del reloj NO se usan: los relojes se equivocan 20-40 % en gasto
 energetico (Shcherbina et al. 2017, J Pers Med).
@@ -39,9 +44,26 @@ COLUMNAS_ENTRENOS = ["inicio", "fin", "tipo", "minutos", "pulso_prom"]
 NOCHE_INCOMPLETA_MIN = 180   # < 3 h: el reloj no se uso toda la noche (no es dato)
 NOCHE_CORTA_MIN = 300        # < 5 h: noche mala (una sola ya afecta el rendimiento)
 SUENO_META_H = 7.0           # adultos: 7 h o mas (consenso AASM/SRS, Watson et al. 2015)
-PULSO_ALTO_LPM = 5           # pulso nocturno >= base + 5 lpm: dia malo
-BASE_NOCHES_MIN = 7          # sin 7 noches de base el criterio del pulso no se usa
+PULSO_ALTO_LPM = 5           # pulso nocturno (o en reposo) >= base + 5 lpm: dia malo
+HRV_CAIDA_MIN_MS = 8.0       # caida minima absoluta de HRV bajo la mediana de 28 dias (Plews et al. 2013)
+BASE_NOCHES_MIN = 7          # sin 7 noches de base el criterio del pulso/HRV no se usa
 BASE_DIAS = 28               # la base: mediana de las noches de las 4 semanas previas
+
+# Deportes fuera de las pesas que el reloj detecta (Apple Salud / Zepp)
+TIPOS_DEPORTE: dict[str, str] = {
+    "Basketball": "Básquetbol",
+    "Soccer": "Fútbol",
+    "Tennis": "Tenis",
+    "Running": "Carrera",
+    "Cycling": "Ciclismo",
+    "HighIntensityIntervalTraining": "HIIT",
+    "Swimming": "Natación",
+    "Volleyball": "Voleibol",
+    "MartialArts": "Artes marciales",
+    "Boxing": "Boxeo",
+    "Padel": "Pádel",
+    "Pickleball": "Pickleball",
+}
 
 # ── Duracion real de la sesion ───────────────────────────────────────────────
 TIPOS_FUERZA = {"TraditionalStrengthTraining", "FunctionalStrengthTraining"}
@@ -133,22 +155,64 @@ def base_pulso(dias: pd.DataFrame, objetivo: date, ventana: int = 7) -> float | 
     return float(previas.median()) if len(previas) >= BASE_NOCHES_MIN else None
 
 
+def base_pulso_reposo(dias: pd.DataFrame, objetivo: date, ventana: int = 7) -> float | None:
+    """Respaldo cuando el reloj exporta pulso_reposo (RestingHeartRate) sin pulso_noche."""
+    if dias is None or dias.empty or "pulso_reposo" not in dias:
+        return None
+    fin = pd.Timestamp(objetivo - timedelta(days=ventana))
+    previas = dias[(dias["fecha"] >= fin - pd.Timedelta(days=BASE_DIAS)) & (dias["fecha"] < fin)]["pulso_reposo"].dropna()
+    previas = previas[previas > 0]
+    return float(previas.median()) if len(previas) >= BASE_NOCHES_MIN else None
+
+
+def base_hrv(dias: pd.DataFrame, objetivo: date, ventana: int = 7) -> tuple[float, float] | None:
+    """(mediana_ms, umbral_bajo_ms) de tu HRV en las 4 semanas previas a la ventana.
+    Usa banda personal basada en rango intercuartilico (SWC, Plews et al. 2013):
+    cae fuera de rango cuando baja al menos max(8 ms, 0.75 * IQR, 15 % de la mediana)."""
+    if dias is None or dias.empty or "hrv" not in dias:
+        return None
+    fin = pd.Timestamp(objetivo - timedelta(days=ventana))
+    prev = dias[(dias["fecha"] >= fin - pd.Timedelta(days=BASE_DIAS)) & (dias["fecha"] < fin)]
+    # si hay dato de sueno ese dia y fue < 3 h (reloj mal puesto), descartar ese HRV
+    prev = prev[prev["sueno_min"].isna() | (prev["sueno_min"] >= NOCHE_INCOMPLETA_MIN)]
+    vals = prev["hrv"].dropna()
+    vals = vals[vals > 0]
+    if len(vals) < BASE_NOCHES_MIN:
+        return None
+    med = float(vals.median())
+    iqr = float(vals.quantile(0.75) - vals.quantile(0.25))
+    margen = max(HRV_CAIDA_MIN_MS, 0.75 * iqr, 0.15 * med)
+    return round(med, 1), round(max(1.0, med - margen), 1)
+
+
 def dias_malos(dias: pd.DataFrame, objetivo: date, ventana: int = 7) -> dict[date, str]:
-    """{fecha: motivo} de la semana antes de `objetivo` que cuentan como dia malo."""
+    """{fecha: motivo} de la semana antes de `objetivo` que cuentan como dia malo:
+    - noche completa de menos de 5 h;
+    - pulso nocturno >= base + 5 lpm (o pulso en reposo >= base + 5 lpm si no hay nocturno);
+    - HRV deprimida por debajo de tu banda personal de 28 dias."""
     if dias is None or dias.empty:
         return {}
     semana = dias[(dias["fecha"] >= pd.Timestamp(objetivo - timedelta(days=ventana)))
                   & (dias["fecha"] < pd.Timestamp(objetivo))]
     base = base_pulso(dias, objetivo, ventana)
+    base_rep = base_pulso_reposo(dias, objetivo, ventana)
+    hrv_ref = base_hrv(dias, objetivo, ventana)
     out: dict[date, str] = {}
     for f in semana.itertuples():
         sueno = f.sueno_min
-        if pd.isna(sueno) or sueno < NOCHE_INCOMPLETA_MIN:
-            continue                # sin noche completa no hay dato (ni de sueno ni de pulso)
-        if sueno < NOCHE_CORTA_MIN:
+        # Si hay registro de sueno pero fue < 3 h, el reloj no se uso toda la noche: descartar
+        if pd.notna(sueno) and sueno < NOCHE_INCOMPLETA_MIN:
+            continue
+        noche_completa = pd.notna(sueno) and sueno >= NOCHE_INCOMPLETA_MIN
+        if noche_completa and sueno < NOCHE_CORTA_MIN:
             out[f.fecha.date()] = f"dormiste {sueno / 60:.1f} h"
-        elif base is not None and pd.notna(f.pulso_noche) and f.pulso_noche >= base + PULSO_ALTO_LPM:
+        elif noche_completa and base is not None and pd.notna(f.pulso_noche) and f.pulso_noche >= base + PULSO_ALTO_LPM:
             out[f.fecha.date()] = f"pulso nocturno {f.pulso_noche:.0f} (tu base {base:.0f})"
+        elif (pd.isna(f.pulso_noche) and base_rep is not None and pd.notna(f.pulso_reposo)
+              and f.pulso_reposo >= base_rep + PULSO_ALTO_LPM):
+            out[f.fecha.date()] = f"pulso en reposo {f.pulso_reposo:.0f} (tu base {base_rep:.0f})"
+        elif hrv_ref is not None and pd.notna(f.hrv) and 0 < f.hrv <= hrv_ref[1]:
+            out[f.fecha.date()] = f"HRV baja {f.hrv:.0f} ms (tu base {hrv_ref[0]:.0f} ms)"
     return out
 
 
@@ -271,8 +335,73 @@ def promedio_sueno(dias: pd.DataFrame, objetivo: date, ventana: int = 7) -> tupl
     return (float(n["sueno_min"].mean()) / 60, len(n)) if len(n) else None
 
 
+def deportes_reloj(entrenos: pd.DataFrame | None, objetivo: date, dias: int = 7,
+                   min_minutos: float = 25.0) -> list[dict]:
+    """Sesiones deportivas reales registradas por el reloj (basquet, futbol, carrera, HIIT...)."""
+    if entrenos is None or entrenos.empty:
+        return []
+    ep = entrenos[entrenos["tipo"].isin(TIPOS_DEPORTE) & (entrenos["minutos"] >= min_minutos)
+                  & (entrenos["inicio"] >= pd.Timestamp(objetivo - timedelta(days=dias)))
+                  & (entrenos["inicio"] < pd.Timestamp(objetivo))]
+    if ep.empty:
+        return []
+    out = []
+    for f in ep.itertuples():
+        out.append({
+            "fecha": f.inicio.date(),
+            "tipo": str(f.tipo),
+            "nombre": TIPOS_DEPORTE.get(str(f.tipo), str(f.tipo)),
+            "minutos": round(float(f.minutos)),
+            "pulso_prom": None if pd.isna(f.pulso_prom) else round(float(f.pulso_prom)),
+        })
+    return out
+
+
+def resumen_reloj(dias: pd.DataFrame | None, entrenos: pd.DataFrame | None,
+                  objetivo: date | None = None) -> dict:
+    """Resumen completo de biometria del reloj (sueno, pulso, HRV, pasos y deporte)
+    para el panel de recuperacion del dashboard."""
+    objetivo = objetivo or (date.today() + timedelta(days=1))
+    sueno = promedio_sueno(dias, objetivo)
+    bp = base_pulso(dias, objetivo)
+    bpr = base_pulso_reposo(dias, objetivo)
+    bh = base_hrv(dias, objetivo)
+    malos = dias_malos(dias, objetivo)
+    pasos = pasos_semana(dias, objetivo - timedelta(days=1))
+    dep = deportes_reloj(entrenos, objetivo, dias=7)
+    pulso_sem = hrv_sem = None
+    if dias is not None and not dias.empty:
+        sem = dias[(dias["fecha"] >= pd.Timestamp(objetivo - timedelta(days=7)))
+                   & (dias["fecha"] < pd.Timestamp(objetivo))]
+        sem_ok = sem[sem["sueno_min"].isna() | (sem["sueno_min"] >= NOCHE_INCOMPLETA_MIN)]
+        pn = sem_ok["pulso_noche"].dropna()
+        pr = sem_ok["pulso_reposo"].dropna()
+        if len(pn):
+            pulso_sem = round(float(pn.mean()), 1)
+        elif len(pr):
+            pulso_sem = round(float(pr.mean()), 1)
+        hv = sem_ok["hrv"].dropna()
+        hv = hv[hv > 0]
+        if len(hv):
+            hrv_sem = round(float(hv.mean()), 1)
+    return {
+        "tiene_datos": bool((dias is not None and not dias.empty) or (entrenos is not None and not entrenos.empty)),
+        "sueno_h": round(sueno[0], 1) if sueno else None,
+        "sueno_noches": sueno[1] if sueno else 0,
+        "pulso_sem": pulso_sem,
+        "pulso_base": round(bp, 1) if bp is not None else (round(bpr, 1) if bpr is not None else None),
+        "hrv_sem": hrv_sem,
+        "hrv_base": bh[0] if bh else None,
+        "hrv_umbral": bh[1] if bh else None,
+        "pasos": pasos,
+        "dias_malos": malos,
+        "deportes": dep,
+    }
+
+
 def texto_telefono(dias: pd.DataFrame | None, objetivo: date, ritmo: float, n_ritmo: int,
-                   sin_anotar: list[tuple[date, float]]) -> str | None:
+                   sin_anotar: list[tuple[date, float]],
+                   entrenos: pd.DataFrame | None = None) -> str | None:
     """La notificacion del domingo con lo que vio el reloj (None si no hay nada que decir)."""
     partes: list[str] = []
     s = promedio_sueno(dias, objetivo)
@@ -289,6 +418,11 @@ def texto_telefono(dias: pd.DataFrame | None, objetivo: date, ritmo: float, n_ri
     if sin_anotar:
         dias_sem = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
         partes.append("Fuerza sin anotar: " + ", ".join(f"{dias_sem[f.weekday()]} {f.day}" for f, _ in sin_anotar) + ".")
+    dep = deportes_reloj(entrenos, objetivo) if entrenos is not None else []
+    if dep:
+        tot_min = sum(x["minutos"] for x in dep)
+        nombres = ", ".join(dict.fromkeys(x["nombre"] for x in dep))
+        partes.append(f"Deporte registrado: {len(dep)} sesión(es) de {nombres} ({tot_min} min).")
     return " ".join(partes) or None
 
 

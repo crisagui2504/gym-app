@@ -198,3 +198,10 @@ CREATE TABLE IF NOT EXISTS config_motor (
   config MEDIUMTEXT NOT NULL,
   actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Reacomodo semanal de dias ("Mi semana" en GymTracker -> Nutri y recordatorio.py). (auto: api/horario_tabla.php)
+CREATE TABLE IF NOT EXISTS horario_semana (
+  semana_inicio DATE NOT NULL PRIMARY KEY,
+  orden VARCHAR(64) NOT NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

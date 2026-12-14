@@ -14,6 +14,7 @@ JOIN (
     SELECT ejercicio, MAX(id) AS id
     FROM registro_series
     WHERE notas IS NOT NULL AND notas <> ''
+      AND notas NOT LIKE 'Tramos:%'            -- tramos del Rest-Pause / Drop Set, no es nota tuya
       AND fecha_entreno >= DATE_SUB(CURDATE(), INTERVAL 180 DAY)
     GROUP BY ejercicio
 ) u ON u.id = r.id

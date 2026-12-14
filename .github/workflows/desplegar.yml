@@ -92,6 +92,11 @@ jobs:
         run: |
           npx esbuild tests/salud.test.ts --bundle --platform=node --log-level=warning --outfile=tests/.salud.js
           node tests/.salud.js
+      - name: Sesion de hoy (30/45 min, dia suave, back-off, dias movidos)
+        working-directory: app
+        run: |
+          npx esbuild tests/sesion-hoy.test.ts --bundle --platform=node --log-level=warning --outfile=tests/.hoy.js
+          node tests/.hoy.js
       - name: Armar deploy/ (igual que el .bat, sin config.php)
         run: bash servidor/armar_deploy.sh
       - name: Subir a InfinityFree (FTPS)

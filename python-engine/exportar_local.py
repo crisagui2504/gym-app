@@ -12,7 +12,7 @@ con su propio backup fechado (backups/peso-AAAA-MM-DD.csv).
 from __future__ import annotations
 
 import pathlib
-from datetime import date
+from datetime import date, timedelta
 
 from planificar import api_config, sesion_infinityfree
 
@@ -73,6 +73,8 @@ def main() -> None:
     from planificar import nutri_api_config
     base_n, token_n = nutri_api_config()
     sesion_n = sesion if base_n == base_url else sesion_infinityfree(base_n)
+    if base_n != base_url:
+        espejar_horario(sesion, base_url, token, sesion_n, base_n, token_n)
     nut = nutricion.descargar_nutricion(sesion_n, base_n, token_n)
     nut.to_csv(destino.parent / nutricion.CSV_NUTRICION, index=False)
     print(f"{nutricion.CSV_NUTRICION} actualizado ({len(nut)} dias)")
@@ -82,11 +84,40 @@ def main() -> None:
         if n:
             print(f"{n} pesaje(s) del reloj pasados a Nutri")
     exportar_peso(sesion_n, base_n, token_n)
-    # check-in semanal de la app: aplica el "Aplicar" pendiente y sube la evaluacion
-    ev = nutricion.sincronizar_checkin(sesion_n, base_n, token_n, destino.parent)
+    # check-in semanal de la app: aplica el "Aplicar" pendiente, regenera menu y sube evaluacion
+    ev = nutricion.sincronizar_checkin(sesion_n, base_n, token_n, destino.parent, regenerar_menu=True)
     if ev is not None:
         extra = f" · ajuste {ev['aplicado']['delta']:+d} kcal aplicado" if ev.get("aplicado") else ""
         print(f"check-in actualizado ({ev['estado']}{extra})")
+
+
+def espejar_horario(sesion_gym, base_gym: str, token_gym: str,
+                    sesion_nutri, base_nutri: str, token_nutri: str, hoy: date | None = None) -> list[int] | None:
+    """Copia a Nutri los dias que moviste en "Mi semana" de GymTracker, para que cada
+    dia lleve las calorias de lo que de verdad te toca (pesas o descanso). Son dos
+    sitios con dos bases y el antibot no deja que una app llame a la otra.
+    El domingo tambien copia la semana que empieza manana. Nunca lanza: sin esto,
+    Nutri solo sigue el plan original. Devuelve el orden de la semana en curso."""
+    hoy = hoy or date.today()
+    lunes = hoy - timedelta(days=hoy.weekday())
+    actual = None
+    for sem in [lunes] + ([lunes + timedelta(days=7)] if hoy.weekday() == 6 else []):
+        try:
+            r = sesion_gym.get(f"{base_gym}/get_horario.php", params={"semana_inicio": sem.isoformat()},
+                               headers={"X-API-Token": token_gym}, timeout=20)
+            r.raise_for_status()
+            j = r.json()
+            if not j.get("ok"):
+                continue
+            orden = j.get("orden")
+            cuerpo = {"semana_inicio": sem.isoformat(), **({"orden": orden} if orden else {"restaurar": True})}
+            sesion_nutri.post(f"{base_nutri}/guardar_horario.php", json=cuerpo,
+                              headers={"X-API-Token": token_nutri}, timeout=20).raise_for_status()
+            if sem == lunes:
+                actual = orden
+        except Exception as e:  # noqa: BLE001
+            print(f"Horario de la semana no copiado a Nutri ({e.__class__.__name__}).")
+    return actual
 
 
 def exportar_peso(sesion, base_url: str, token: str, raiz: pathlib.Path = AQUI):

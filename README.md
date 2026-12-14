@@ -46,6 +46,9 @@ Si la nube falla un domingo, la laptop genera la rutina a las 23:30 o al encende
 | Que el cambio aplique desde esta semana | Dashboard → **Plan semana** → **Recalcular y subir plan** |
 | Ver si la nube corrió bien | GitHub → **Actions** → **Motor en la nube**: debe decir "auto: OK" |
 | Generar la rutina a mano | Doble clic en `python-engine/generar_rutina_manual.bat` |
+| Entrenar con prisa | App → **¿Cuánto tiempo tienes?** → 45 o 30 min |
+| Cambiar de día un entreno | App → **Semana** → **Mover**. Nutri y el recordatorio se enteran solos |
+| Usar lo que tengo en el refri o planear una comida fuera | Dashboard → **Menú** → **Vaciar mi refri** o **Comidas libres** → **Generar otro menú** |
 | Meter los datos de mi reloj | App → **Historial** → **⌚ Tu reloj** → **Importar de Salud**, cada 1–2 semanas ([guía](docs/RELOJ_AMAZFIT.md)) |
 | Ver datos al día en el dashboard | Botón **🔄 Actualizar datos** |
 | Arreglar algo de la nube | [Si algo falla](docs/MOTOR_EN_LA_NUBE.md#3-si-algo-falla) |
@@ -59,9 +62,10 @@ Trabaja como lo haría un entrenador con tu libreta:
 - **Estima tu fuerza** en cada ejercicio con el peso, las reps y el RPE de cada serie, y de ahí sale el peso exacto de la próxima.
 - **Organiza el mes en 5 semanas:** base, rotación, superar la base, pico y descarga. El ciclo avanza con las semanas que de verdad entrenaste.
 - **Reparte el volumen** por músculo dentro de los rangos que funcionan, con tus prioridades primero, y ajusta la sesión a tu tiempo.
-- **Se adapta a ti:** la encuesta, el dolor, la energía, el sueño y el pulso de tu reloj cambian series, ejercicios o adelantan la descarga.
+- **Se adapta a ti:** la encuesta, el dolor, la energía, el sueño, el pulso y la HRV de tu reloj cambian series, ejercicios o adelantan la descarga.
+- **Y al día que tienes:** con poco tiempo recorta la sesión sin tocar lo pesado; si llegas sin energía, baja los pesos y quita el fallo.
 - **Solo pide pesos que existen** en tu gym: discos, mancuernas y máquinas asistidas.
-- **Ajusta tus calorías** con la tendencia real de tu peso y arma el menú más barato que las cumple.
+- **Ajusta tus calorías** con la tendencia de tu peso y lo que de verdad comes, y arma el menú más barato que las cumple.
 
 Opciones: 5 enfoques (recomposición, volumen, definición, powerbuilding y fuerza), 4 formas de repartir la semana (Full Body, Upper/Lower de 4 o 5 días, Push/Piernas/Pull) y sesiones de 60 a 120 minutos.
 
@@ -122,13 +126,14 @@ Corren en cada push. Si una falla, no se publica nada.
 
 | Prueba | Qué comprueba |
 |---|---|
-| `test_motor.py` | Las reglas del motor, una por una (62 secciones) |
+| `test_motor.py` | Las reglas del motor, una por una (67 secciones) |
 | `test_menu.py` | El menú: calorías, proteína, las 7 dietas, variedad y presupuesto |
 | `test_funcional.py` | El dashboard, la demo y los estilos de las apps |
 | `test_plan_qa.py` | Calidad del plan (35 casos) |
 | `test_barrido.py` | 19 200 semanas: todas las combinaciones sin violar ningún tope |
 | `test_simulacion.py` | 9 atletas virtuales entrenan con el motor y progresan |
 | `semana-plan.test.ts` | Mover días: lo demás se acomoda para que cada músculo descanse |
+| `sesion-hoy.test.ts` | Sesión de 30 o 45 min, día suave, back-off, tramos extra y días movidos |
 | `salud.test.ts` | El lector de la exportación de Apple Salud, con datos sintéticos |
 
 ```powershell
@@ -147,6 +152,7 @@ python tests/test_motor.py             # y así con las demás
 | Cómo importar el reloj y para qué sirve | [El reloj en el motor](docs/RELOJ_AMAZFIT.md) |
 | Módulos, API, tablas, instalación y decisiones | [Documentación técnica](DOCUMENTACION.md) |
 | Por qué existe cada regla, con sus estudios | [Historial de cambios y evidencia](docs/CAMBIOS_EVIDENCIA.md) |
+| Qué cambió el 14 de diciembre de 2026, paso a paso | [Actualizaciones](actualizaciones_2026-12-14.md) |
 | Cómo volver a usar la VM de Azure | [La VM de Azure](docs/VM_AZURE.md) |
 | Cómo darle su propia copia a otra persona | [Nuevo usuario](docs/NUEVO_USUARIO.md) (necesita la VM) |
 

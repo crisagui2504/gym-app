@@ -136,14 +136,14 @@ def _ondular_reps(rango: tuple[int, int], ciclo: int) -> tuple[int, int]:
     return (nlo, max(nlo + 1, hi + delta))
 
 
-def ciclo_mesociclo(fecha=None) -> int:
+def ciclo_mesociclo(fecha=None, historial=None, inicio=None, dias_gym: int | None = None) -> int:
     """Numero de mesociclo (0, 1, 2...) transcurrido desde MES_INICIO.
 
-    Cada ciclo dura 5 semanas (35 dias). Se usa para ROTAR la seleccion de
-    ejercicios entre mesociclos: mismo algoritmo y mismos patrones, pero el
-    siguiente ejercicio preferido de cada grupo (variacion con intencion,
-    Fonseca 2014) para que el plan no sea tedioso. La progresion no se pierde:
-    el historial es por ejercicio y se retoma donde quedo."""
+    Cada ciclo dura 5 semanas ENTRENADAS (o 35 dias de calendario si no hay
+    historial). Se usa para ROTAR la seleccion de ejercicios entre mesociclos:
+    mismo algoritmo y mismos patrones, pero el siguiente ejercicio preferido de
+    cada grupo (variacion con intencion, Fonseca 2014) sin rotar a mitad de
+    mesociclo cuando hubo semanas sin entrenar."""
     import os
 
     from datetime import date as _date
@@ -152,14 +152,19 @@ def ciclo_mesociclo(fecha=None) -> int:
         load_dotenv()
     except ImportError:
         pass
-    ini = os.getenv("MES_INICIO")
-    if not ini:
-        return 0
-    try:
-        inicio = _date.fromisoformat(ini)
-    except ValueError:
-        return 0
+    if inicio is None:
+        ini = os.getenv("MES_INICIO")
+        if not ini:
+            return 0
+        try:
+            inicio = _date.fromisoformat(ini)
+        except ValueError:
+            return 0
     hoy = fecha or _date.today()
+    if historial is not None and not getattr(historial, "empty", True):
+        from planificar import estado_ciclo
+        _, ciclo, _, _ = estado_ciclo(historial, hoy, inicio, dias_gym=dias_gym)
+        return ciclo
     return max(0, (hoy - inicio).days // 35)
 
 
@@ -450,10 +455,55 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
 
     # ── BLOQUE C — Aislamiento / accesorios ──────────────────────────────────
     patrones_c = list(dia.patrones_c)
-    # frecuencia extra del musculo prioritario (Seccion 6.1)
+    patrones_prio_c: set[str] = set()
+
+    def _queda_aisl(pat: str) -> bool:
+        usados_sem = usados_c_semana or set()
+        disp = [e for e in db.por_patron(pat, "C") if e.equipo not in excluidos] or db.por_patron(pat, "C")
+        return any(e.nombre not in (usados | usados_sem) for e in disp)
+
+    # Frecuencia extra del musculo prioritario (Seccion 6.1): todos los grupos
+    # priorizables reciben exposicion adicional real en Bloque C sin repetir
+    # ejercicio en la semana ni romper la adyacencia de las superseries bi+tri.
     for musculo in prioridades:
-        if musculo == "hombros" and db.AISL_HOMBRO not in patrones_c:
-            patrones_c.append(db.AISL_HOMBRO)
+        if musculo == "hombros":
+            patrones_prio_c.add(db.AISL_HOMBRO)
+            if db.AISL_HOMBRO not in patrones_c and _queda_aisl(db.AISL_HOMBRO):
+                patrones_c.append(db.AISL_HOMBRO)
+        elif musculo in ("biceps", "brazos"):
+            patrones_prio_c.add(db.AISL_BICEPS)
+            if (db.AISL_BICEPS not in patrones_c and _queda_aisl(db.AISL_BICEPS)
+                    and (dia.foco in ("pierna", "full") or (dia.foco == "push" and variante == 0))):
+                if db.AISL_TRICEPS in patrones_c:
+                    patrones_c.insert(patrones_c.index(db.AISL_TRICEPS), db.AISL_BICEPS)
+                else:
+                    patrones_c.append(db.AISL_BICEPS)
+        if musculo in ("triceps", "brazos"):
+            patrones_prio_c.add(db.AISL_TRICEPS)
+            if (db.AISL_TRICEPS not in patrones_c and _queda_aisl(db.AISL_TRICEPS)
+                    and (dia.foco in ("pierna", "full") or (dia.foco == "pull" and variante == 0))):
+                if db.AISL_BICEPS in patrones_c:
+                    patrones_c.insert(patrones_c.index(db.AISL_BICEPS) + 1, db.AISL_TRICEPS)
+                else:
+                    patrones_c.append(db.AISL_TRICEPS)
+        elif musculo == "pecho":
+            patrones_prio_c.add(db.EMPUJE_HORIZONTAL)
+            if dia.foco in ("push", "full") and db.EMPUJE_HORIZONTAL not in patrones_c and _queda_aisl(db.EMPUJE_HORIZONTAL):
+                patrones_c.append(db.EMPUJE_HORIZONTAL)
+        elif musculo in ("dorsales", "espalda"):
+            if (dia.foco in ("torso", "pull", "full") and variante == 0
+                    and db.TIRON_VERTICAL not in patrones_c and _queda_aisl(db.TIRON_VERTICAL)):
+                patrones_prio_c.add(db.TIRON_VERTICAL)
+                patrones_c.append(db.TIRON_VERTICAL)
+        elif musculo == "cuadriceps":
+            patrones_prio_c.add(db.DOMINANTE_RODILLA)
+            if dia.foco in ("pierna", "full") and db.DOMINANTE_RODILLA not in patrones_c and _queda_aisl(db.DOMINANTE_RODILLA):
+                patrones_c.append(db.DOMINANTE_RODILLA)
+        elif musculo in ("gluteos", "isquios"):
+            pat_g = db.AISL_GLUTEO if musculo == "gluteos" else db.AISL_ISQUIOS
+            patrones_prio_c.add(pat_g)
+            if dia.foco in ("pierna", "full") and pat_g not in patrones_c and _queda_aisl(pat_g):
+                patrones_c.append(pat_g)
 
     # detectar superserie biceps+triceps
     tiene_bi = db.AISL_BICEPS in patrones_c
@@ -467,11 +517,11 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
         # recortaba y quedaba un biceps "en superserie" sin pareja.
         es_tri_pareado = patron == db.AISL_TRICEPS and tiene_bi
         # CORE exento como la pantorrilla y los rotadores: es trabajo corto y de
-        # poca fatiga que ningun compuesto cubre. Sin la exencion se recortaba en
-        # los enfoques con n_ejercicios_c bajo (Definicion = 2) y el abdomen se
-        # quedaba otra vez en cero.
+        # poca fatiga que ningun compuesto cubre. Los aislamientos de tu prioridad
+        # tambien quedan exentos del tope n_ejercicios_c.
         exento = (patron in (db.AISL_HOMBRO, db.AISL_HOMBRO_POST, db.ROTADORES,
                              db.PANTORRILLA, db.CORE)
+                  or patron in patrones_prio_c
                   or es_tri_pareado)
         if n_c >= b.n_ejercicios_c and not exento:
             continue
@@ -740,10 +790,14 @@ def generar_plan(config: dict | None = None, ciclo: int | None = None) -> list[F
     return filas
 
 
-def obtener_plan(fecha=None) -> list[Fila]:
+def obtener_plan(fecha=None, historial=None, inicio=None) -> list[Fila]:
     """Plan actual segun la config guardada. Punto de entrada para planificar.py.
-    fecha = fecha de la semana objetivo (define que mesociclo toca)."""
-    return generar_plan(cargar_config(), ciclo=ciclo_mesociclo(fecha))
+    fecha = fecha de la semana objetivo; con `historial` sincroniza el ciclo de
+    rotacion con las semanas realmente entrenadas."""
+    cfg = cargar_config()
+    split = SPLITS.get(cfg.get("split", ""), SPLITS["upper_lower"])
+    return generar_plan(cfg, ciclo=ciclo_mesociclo(
+        fecha, historial=historial, inicio=inicio, dias_gym=len(split.dias_pesas)))
 
 
 if __name__ == "__main__":

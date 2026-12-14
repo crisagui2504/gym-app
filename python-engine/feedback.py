@@ -217,12 +217,19 @@ def inicio_mesociclo(objetivo: date, semana: int) -> date:
 CSV_FEEDBACK = "feedback.csv"   # copia local para el dashboard (la escribe exportar_local)
 
 
-def ajustes_para(fb: pd.DataFrame, objetivo: date, inicio: date) -> tuple[dict[str, int], dict[str, int]]:
+def ajustes_para(fb: pd.DataFrame, objetivo: date, inicio: date,
+                 historial: pd.DataFrame | None = None,
+                 dias_gym: int | None = None) -> tuple[dict[str, int], dict[str, int]]:
     """(ajustes por musculo, dolor por ejercicio) para la semana `objetivo`.
-    Lo usan el motor y el dashboard: asi los dos muestran el MISMO plan."""
-    from planificar import semana_mesociclo
-    semana_cal = semana_mesociclo(objetivo, inicio)
-    return (ajustes_por_musculo(fb, inicio_mesociclo(objetivo, semana_cal), objetivo),
+    Usa el inicio real del mesociclo entrenado (`estado_ciclo`) cuando hay historial
+    para no reiniciar las series acumuladas a mitad de ciclo si faltaste una semana."""
+    if historial is not None and not historial.empty:
+        from planificar import estado_ciclo
+        _, _, ini_meso, _ = estado_ciclo(historial, objetivo, inicio, dias_gym=dias_gym)
+    else:
+        from planificar import semana_mesociclo
+        ini_meso = inicio_mesociclo(objetivo, semana_mesociclo(objetivo, inicio))
+    return (ajustes_por_musculo(fb, ini_meso, objetivo),
             dolor_por_ejercicio(fb, objetivo))
 
 

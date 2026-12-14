@@ -2745,3 +2745,80 @@ button.menu-li.tengo span {
 .peso-dia-tend b {
   color: var(--text);
 }
+
+/* ── Sesion de hoy: superserie del modo 30/45 min, aproximacion y tramos extra ── */
+.pareja {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--violet-ink);
+  line-height: 1.35;
+}
+
+.ramp-btn {
+  border: 1.5px solid transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ramp-ok {
+  border-color: var(--accent-soft);
+  background: var(--accent-tint);
+}
+
+.tramos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--violet-tint);
+}
+
+.tramos-lbl {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--violet-ink);
+}
+
+.tramos small {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.tramo {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.tramo button {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.tramo b {
+  min-width: 22px;
+  text-align: center;
+  font-size: 16px;
+}
+
+.tramo-mas {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 800;
+}

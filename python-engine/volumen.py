@@ -64,8 +64,20 @@ def _perfiles() -> dict[str, dict[str, float]]:
     return {e.nombre.strip().lower(): db.estimulo_de(e) for e in db.EJERCICIOS}
 
 
+BONUS_SERIE_EXTENDIDA = 0.5  # Rest-Pause / Drop Set en la serie final = +0.5 serie efectiva
+
+
+def _es_serie_extendida(tec) -> bool:
+    t = str(tec or "").strip().lower()
+    return any(k in t for k in ("rest", "drop"))
+
+
 def series_por_grupo(df: pd.DataFrame, desde: date, hasta: date) -> dict[str, float]:
-    """Series efectivas por grupo entre `desde` (incluido) y `hasta` (excluido)."""
+    """Series efectivas por grupo entre `desde` (incluido) y `hasta` (excluido).
+
+    Las series extendidas al fallo (Rest-Pause / Drop Set en la ultima serie del
+    ejercicio) suman +0.5 series efectivas adicionales (Prestes et al. 2019;
+    Enes et al. 2021)."""
     out = {g: 0.0 for g in GRUPOS}
     if df.empty:
         return out
@@ -73,15 +85,34 @@ def series_por_grupo(df: pd.DataFrame, desde: date, hasta: date) -> dict[str, fl
     d = df[(df["fecha_entreno"] >= pd.Timestamp(desde)) & (df["fecha_entreno"] < pd.Timestamp(hasta))]
     if "rpe" in d:
         d = d[d["rpe"].isna() | (d["rpe"] >= RPE_MIN_EFECTIVA)]
+    if d.empty:
+        return out
+    # Conteo base + bonus de +0.5 por serie final con tecnica Rest-Pause / Drop Set
+    bonus_por_ej: dict[str, float] = {}
+    if "tecnica" in d:
+        if "numero_serie" in d:
+            for (_, nombre), grp in d.groupby(["fecha_entreno", "ejercicio"]):
+                ult = grp["numero_serie"].max()
+                ult_filas = grp[grp["numero_serie"] == ult]
+                if not ult_filas.empty and _es_serie_extendida(ult_filas["tecnica"].iloc[0]):
+                    k = db.nombre_canonico(str(nombre)).strip().lower()
+                    bonus_por_ej[k] = bonus_por_ej.get(k, 0.0) + BONUS_SERIE_EXTENDIDA
+        else:
+            for (_, nombre), grp in d.groupby(["fecha_entreno", "ejercicio"]):
+                if any(_es_serie_extendida(t) for t in grp["tecnica"]):
+                    k = db.nombre_canonico(str(nombre)).strip().lower()
+                    bonus_por_ej[k] = bonus_por_ej.get(k, 0.0) + BONUS_SERIE_EXTENDIDA
     for nombre, n in d["ejercicio"].value_counts().items():
-        est = perf.get(db.nombre_canonico(str(nombre)).strip().lower())
+        k = db.nombre_canonico(str(nombre)).strip().lower()
+        est = perf.get(k)
         if not est:
             continue
+        total_series = float(n) + bonus_por_ej.pop(k, 0.0)
         for g, subs in GRUPOS.items():
             v = max((est.get(s, 0.0) for s in subs), default=0.0)
             if v:
-                out[g] += v * int(n)
-    return {g: round(v, 1) for g, v in out.items()}
+                out[g] += v * total_series
+    return {g: round(v, 1) for g in out for v in (out[g],)}
 
 
 # Que grupos cubre cada prioridad de la config. "hombros" es sobre todo el

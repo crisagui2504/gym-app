@@ -76,11 +76,22 @@ export interface NutricionResponse {
 /** Check-in semanal que sube el motor (python-engine/nutricion.py checkin). */
 export interface Checkin {
   fecha: string;
-  estado: 'pocos_datos' | 'esperando' | 'en_rango' | 'recomposicion' | 'subir' | 'bajar' | 'pasos';
+  estado: 'pocos_datos' | 'esperando' | 'en_rango' | 'recomposicion' | 'subir' | 'bajar' | 'pasos' | 'adherencia';
   kcal_delta: number;
   /** Pasos del reloj: promedio de 7 dias contra las 3 semanas previas (null sin reloj). */
   pasos?: { semana: number; antes: number; cambio: number } | null;
   tendencia: number | null;          // % del peso por semana
+  tendencia_ewma?: number | null;    // % por semana sobre peso suavizado (EWMA)
+  peso_ewma?: number | null;         // peso suavizado actual (kg)
+  tdee?: {
+    tdee: number;
+    ingesta_media: number;
+    meta_kcal: number;
+    desvio_meta: number;
+    dias_completos: number;
+    ventana_dias: number;
+    diagnostico: 'adherencia_alta' | 'adherencia_baja' | 'metabolismo';
+  } | null;
   objetivo: [number, number];        // % por semana que busca tu enfoque
   dias_restantes: number;
   enfoque: string;
@@ -128,6 +139,8 @@ export interface MenuComida {
   rinde?: number;
   /** Sobras: es la comida que se cocino ese dia (la app la cambia junto con ese dia). */
   sobras?: { de: string; dia: string };
+  /** Comida libre planificada: sin ingredientes en la lista del super. */
+  libre?: boolean;
 }
 /** Un producto real (python-engine/productos_mx.py): tienda, nombre, contenido, precio. */
 export interface ProductoMenu {
@@ -204,6 +217,18 @@ export interface MenuSemana {
   dieta?: { id: string; nombre: string; enfasis: string; enfasis_nombre: string;
             estrategia?: string; estrategia_nombre?: string;
             cumple: { regla: string; valor: string; ok: boolean | null; nota?: string }[] };
+  /** Ingredientes abiertos en el refri que priorizo este menu. */
+  refrigerador?: string[];
+  refrigerador_usados?: string[];
+  /** Comidas libres planificadas en la semana. */
+  comidas_libres?: Array<{ dia: number; tiempo: string; kcal?: number | null; prot?: number | null }>;
+}
+
+export interface HorarioResponse {
+  ok: boolean;
+  semana_inicio: string;
+  orden: number[] | null;
+  actualizado_en?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -320,6 +345,23 @@ export class RutinaApiService {
     return this.http.post<{ ok: boolean }>(
       `${environment.apiBaseUrl}/guardar_peso.php`,
       cintura == null ? { fecha, peso } : { fecha, peso, cintura },
+      { headers: this.headers }
+    );
+  }
+
+  /** Reacomodo semanal ("Mi semana"): lee o guarda la permutacion [s1..s7] de la semana. */
+  getHorario(semanaInicio: string): Observable<HorarioResponse> {
+    return this.http.get<HorarioResponse>(
+      `${environment.apiBaseUrl}/get_horario.php?semana_inicio=${encodeURIComponent(semanaInicio)}`,
+      { headers: this.headers }
+    );
+  }
+
+  guardarHorario(semanaInicio: string, orden: number[] | null): Observable<HorarioResponse> {
+    const body = orden ? { semana_inicio: semanaInicio, orden } : { semana_inicio: semanaInicio, restaurar: true };
+    return this.http.post<HorarioResponse>(
+      `${environment.apiBaseUrl}/guardar_horario.php`,
+      body,
       { headers: this.headers }
     );
   }

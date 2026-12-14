@@ -336,12 +336,12 @@ export interface Tecnica {
 
 const TECNICAS: Array<{ clave: string; data: Tecnica }> = [
   { clave: 'top set', data: { titulo: 'Top Set', texto: 'Tu serie mas pesada del dia (1 serie). Intenta superar el peso o las reps de la semana pasada. Hazla bien descansado (~3 min) tras tus series de aproximacion.' } },
-  { clave: 'back-off', data: { titulo: 'Back-off', texto: 'Despues del Top Set baja el peso ~20% y haz 2 series con mas repeticiones. Sirve para acumular volumen de forma mas segura.' } },
+  { clave: 'back-off', data: { titulo: 'Back-off', texto: 'Despues del Top Set baja el peso ~20% y haz 2 series con mas repeticiones. Al marcar el Top Set, la app calcula el peso exacto con las reps y el RPE que hiciste.' } },
   { clave: 'back off', data: { titulo: 'Back-off', texto: 'Despues del Top Set baja el peso ~20% y haz 2 series con mas repeticiones para acumular volumen.' } },
   { clave: 'amrap', data: { titulo: 'AMRAP', texto: 'As Many Reps As Possible: la ultima serie se lleva al fallo muscular. Tantas repeticiones como puedas con buena tecnica.' } },
-  { clave: 'rest-pause', data: { titulo: 'Rest-Pause', texto: 'Llega al fallo (~12-15 reps), suelta el peso 10 segundos sin moverte, y vuelve con el MISMO peso al fallo (~4-6 reps). Repite 1-2 veces. Todo eso = 1 serie.' } },
+  { clave: 'rest-pause', data: { titulo: 'Rest-Pause', texto: 'Llega al fallo (~12-15 reps), suelta el peso 10 segundos sin moverte, y vuelve con el MISMO peso al fallo (~4-6 reps). Repite 1-2 veces. Todo eso = 1 serie: en Reps va solo el primer tramo, y los demas en "Tramos extra".' } },
   { clave: 'rest pause', data: { titulo: 'Rest-Pause', texto: 'Fallo (~12-15) -> 10 seg de pausa -> mismo peso al fallo otra vez. Repite 1-2 veces = 1 serie. Estres metabolico maximo.' } },
-  { clave: 'drop set', data: { titulo: 'Drop Set', texto: 'Serie al fallo, baja el peso 20-30% sin descansar y vuelve al fallo. 1-2 bajadas. Agota todas las fibras del musculo.' } },
+  { clave: 'drop set', data: { titulo: 'Drop Set', texto: 'Serie al fallo, baja el peso 20-30% sin descansar y vuelve al fallo. 1-2 bajadas. Agota todas las fibras del musculo. En Reps va solo el primer tramo, y los demas en "Tramos extra".' } },
   { clave: 'superserie', data: { titulo: 'Superserie', texto: 'Dos ejercicios seguidos SIN descanso entre ellos. Descansas solo al terminar la ronda (~60-90 seg).' } },
   { clave: 'tradicional', data: { titulo: 'Tradicional', texto: 'Series y repeticiones normales, con descanso completo entre cada serie.' } }
 ];
@@ -667,4 +667,52 @@ export function ajusteIntraSesion(o: {
     return nuevo < o.peso ? { peso: nuevo, sube: false, motivo: `RPE ${o.rpe}${o.repsMin != null && o.reps < o.repsMin ? ' sin llegar al minimo' : ''}: demasiado` } : null;
   }
   return null;
+}
+
+// ── Curva RTS (Tuchscherer) para Back-off en vivo (espejo de python-engine/entrenador.py) ─
+const RTS_FALLO = [1.000, 0.955, 0.922, 0.892, 0.863, 0.837, 0.811, 0.786, 0.762, 0.739, 0.707, 0.680];
+const SESGO_RPE = 0.5;
+
+export function pct1RmRts(repsAlFallo: number): number {
+  const n = Math.max(1, repsAlFallo);
+  if (n <= 12) {
+    const lo = Math.floor(n);
+    const hi = Math.min(12, lo + 1);
+    const a = RTS_FALLO[lo - 1];
+    const b = RTS_FALLO[hi - 1];
+    return a + (b - a) * (n - lo);
+  }
+  return (RTS_FALLO[11] * (1 + 12 / 30)) / (1 + n / 30);
+}
+
+/** Calcula la carga exacta del Back-off a partir del Top Set REAL hecho hoy (peso, reps y RPE)
+ *  y las repeticiones objetivo del Back-off a RPE 8, en lugar de un 80 % fijo. */
+export function cargaBackoffRts(o: {
+  pesoTop: number; repsTop: number; rpeTop: number; repsBackoff: number;
+  paso: number; barra: number | null; rpeBackoff?: number;
+}): number {
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const minCarga = o.barra ?? o.paso;
+  if (!o.pesoTop || o.pesoTop <= 0 || !o.repsTop || o.repsTop <= 0) return minCarga;
+  const rirTop = Math.max(0, 10 - (o.rpeTop || 8.5)) + ((o.rpeTop || 8.5) < 10 ? SESGO_RPE : 0);
+  const e1rm = o.pesoTop / pct1RmRts(o.repsTop + rirTop);
+  const rirBo = 10 - (o.rpeBackoff ?? 8) + SESGO_RPE;     // RPE 8 (7 en dia suave)
+  const crudo = e1rm * pct1RmRts(Math.max(1, o.repsBackoff) + rirBo);
+  // acotar a un rango razonable respecto al Top Set (65 %..92 %) y nunca mayor que el Top Set
+  const acotado = Math.min(o.pesoTop - (o.pesoTop > minCarga ? o.paso : 0), Math.max(o.pesoTop * 0.65, Math.min(o.pesoTop * 0.92, crudo)));
+  return r2(Math.max(minCarga, Math.floor((acotado + 1e-6) / o.paso) * o.paso));
+}
+
+// ── Modo Emergencia por Tiempo (30 / 45 min) ─────────────────────────────────
+export function sonAntagonistas(a: MuscleId[], b: MuscleId[]): boolean {
+  const p1 = a[0];
+  const p2 = b[0];
+  if (!p1 || !p2 || p1 === p2) return false;
+  const pares: Array<[MuscleId[], MuscleId[]]> = [
+    [['pecho', 'hombros'], ['dorsales', 'trapecios']],
+    [['biceps'], ['triceps']],
+    [['cuadriceps'], ['isquios', 'gluteos']],
+    [['pecho', 'dorsales', 'hombros', 'biceps', 'triceps'], ['gemelos', 'abdomen']]
+  ];
+  return pares.some(([g1, g2]) => (g1.includes(p1) && g2.includes(p2)) || (g1.includes(p2) && g2.includes(p1)));
 }

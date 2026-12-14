@@ -119,6 +119,34 @@ def dias_gym_plan(cfg: dict | None = None) -> int:
     return len(split.dias_pesas) if split else 4
 
 
+def _recorrer_ciclo(historial: pd.DataFrame | None, objetivo: date, inicio: date,
+                    dias_gym: int) -> tuple[int, int, date, list[tuple[date, int]]]:
+    """Recorre las semanas desde `inicio` hasta `objetivo` contando solo las entrenadas.
+    Devuelve (semana 1..5, ciclo_entrenado 0.., lunes_inicio_mesociclo_actual, no_contaron)."""
+    fin = objetivo - timedelta(days=objetivo.weekday())
+    if historial is None or historial.empty or objetivo <= inicio:
+        delta = max(0, (objetivo - inicio).days)
+        sem = (delta // 7) % 5 + 1
+        ciclo = max(0, delta // 35)
+        return sem, ciclo, fin - timedelta(weeks=sem - 1), []
+    fechas = {d.date() for d in pd.to_datetime(historial["fecha_entreno"]).dropna()}
+    import math
+    minimo = max(2, math.ceil(dias_gym * FRACCION_SEMANA_HECHA))
+    lunes = inicio - timedelta(days=inicio.weekday())
+    inicio_meso = lunes
+    pos, no_contaron = 0, []
+    while lunes < fin:
+        n = sum(1 for f in fechas if lunes <= f < lunes + timedelta(days=7))
+        if pos % 5 == 4 or n >= minimo:
+            pos += 1
+            if pos % 5 == 0:
+                inicio_meso = lunes + timedelta(days=7)
+        else:
+            no_contaron.append((lunes, n))
+        lunes += timedelta(days=7)
+    return pos % 5 + 1, pos // 5, inicio_meso, no_contaron
+
+
 def semana_por_entrenos(historial: pd.DataFrame, objetivo: date, inicio: date,
                         dias_gym: int) -> tuple[int, list[tuple[date, int]]]:
     """Semana del ciclo (1-5) contando solo las semanas que de verdad entrenaste.
@@ -127,22 +155,22 @@ def semana_por_entrenos(historial: pd.DataFrame, objetivo: date, inicio: date,
     avanza si esa semana hubo >= max(2, mitad de dias_gym) dias de gym; si no, se
     repite la misma semana. La descarga (S5) avanza siempre: descansar ES su
     objetivo. Devuelve (semana, [(lunes, sesiones) de las semanas que no contaron])."""
-    if historial is None or historial.empty or objetivo <= inicio:
-        return semana_mesociclo(objetivo, inicio), []
-    fechas = {d.date() for d in pd.to_datetime(historial["fecha_entreno"]).dropna()}
-    import math
-    minimo = max(2, math.ceil(dias_gym * FRACCION_SEMANA_HECHA))
-    lunes = inicio - timedelta(days=inicio.weekday())
-    fin = objetivo - timedelta(days=objetivo.weekday())
-    pos, no_contaron = 0, []
-    while lunes < fin:
-        n = sum(1 for f in fechas if lunes <= f < lunes + timedelta(days=7))
-        if pos % 5 == 4 or n >= minimo:
-            pos += 1
-        else:
-            no_contaron.append((lunes, n))
-        lunes += timedelta(days=7)
-    return pos % 5 + 1, no_contaron
+    sem, _, _, no_contaron = _recorrer_ciclo(historial, objetivo, inicio, dias_gym)
+    return sem, no_contaron
+
+
+def estado_ciclo(historial: pd.DataFrame | None, objetivo: date, inicio: date,
+                 dias_gym: int | None = None) -> tuple[int, int, date, list[tuple[date, int]]]:
+    """Reloj UNICO del mesociclo: (semana 1..5, ciclo_entrenado, inicio_meso_actual, no_contaron).
+
+    Aplica primero `inicio_tras_pausa` (una pausa >10 dias reinicia en S1) y cuenta
+    semanas realmente entrenadas. Lo comparten `decidir_semana`, `ciclo_mesociclo`
+    (rotacion de ejercicios) y `feedback.ajustes_para` (ventana de series acumuladas)."""
+    h = sanear_historial(historial) if historial is not None and not historial.empty else historial
+    if dias_gym is None:
+        dias_gym = dias_gym_plan()
+    ini_ef = inicio_tras_pausa(h, objetivo, inicio)
+    return _recorrer_ciclo(h, objetivo, ini_ef, dias_gym)
 
 
 # ---- Utilidades de historial ----
@@ -345,6 +373,14 @@ def fatiga_global(df: pd.DataFrame) -> bool:
     df = sanear_historial(df)
     if df is None or df.empty or "rpe" not in df or df["rpe"].notna().sum() == 0:
         return False
+    if "ejercicio" in df:
+        from ejercicios_db import nombre_canonico
+        from entrenador import ejercicios_sin_rpe
+        sin_rpe, _ = ejercicios_sin_rpe()
+        ks = df["ejercicio"].map(lambda x: _norm(nombre_canonico(x)))
+        df = df[~ks.isin(sin_rpe)]
+        if df.empty or df["rpe"].notna().sum() == 0:
+            return False
     sem = df.set_index("fecha_entreno")["rpe"].resample("W-MON").mean().dropna().tail(2)
     return len(sem) >= 2 and bool((sem >= 9).all())
 
@@ -514,6 +550,14 @@ def cargable_abajo(ejercicio: str, peso: float) -> float:
 def _es_asistida(ejercicio: str) -> bool:
     from ejercicios_db import nombre_canonico
     return _norm(nombre_canonico(ejercicio)) in asistidas()[0]
+
+
+def _es_lastre(ejercicio: str) -> bool:
+    """Ejercicio de peso corporal libre (no en maquina asistida): cuando peso_kg > 0,
+    ese peso es LASTRE externo y la masa real levantada es peso_corporal + lastre."""
+    import ejercicios_db as _db
+    ej = _catalogo().get(_norm(_db.nombre_canonico(ejercicio)))
+    return ej is not None and ej.equipo == "peso_corporal" and not _es_asistida(ejercicio)
 
 
 def _real_alineada(real: float) -> float:
@@ -788,7 +832,7 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
     import entrenador as _ent
     # hoy: hasta donde mira el modelo. Por defecto el lunes de la semana (plan
     # semanal); la replanificacion diaria pasa el dia en curso
-    modelo = _ent.ModeloFuerza(df, hoy or date.fromisoformat(semana_inicio))   # sanea por dentro
+    modelo = _ent.ModeloFuerza(df, hoy or date.fromisoformat(semana_inicio), peso_corporal=_pc)
     if modelo.estados:
         # estancamiento REAL (e1RM sin mejorar 3 semanas) en vez de "tonelaje
         # semanal", que cambia solo con cambiar el numero de series
@@ -860,7 +904,11 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
 
         elif _es(f.tecnica, "back-off", "back off"):
             ts = top_del_dia.get((f.dia, _norm(f.ejercicio)))
-            peso = redondear(ts * 0.8) if ts else (lp[0] if lp else f.peso_base)
+            if ts and _es_lastre(f.ejercicio):
+                bo_lastre = (_pc + ts) * 0.85 - _pc
+                peso = redondear(bo_lastre) if bo_lastre >= 1.25 else None
+            else:
+                peso = redondear(ts * 0.8) if ts else (lp[0] if lp else f.peso_base)
 
         elif _es(f.tecnica, "tradicional", "amrap", "drop", "rest-pause", "rest pause", "superserie"):
             peso = peso_volumen(f, lp, micro)
@@ -884,7 +932,9 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         # reingreso SI: el modelo ve todo tu historial reciente (no solo la ultima
         # serie de ese tipo, que puede ser de hace meses) y luego se le quita el
         # 10 % o el 5 %.
-        if (semana != 5 and peso and peso > 0 and f.tecnica and f.reps_max
+        _tiene_lastre_prev = (_es_lastre(f.ejercicio) and modelo.estado(f.ejercicio) is not None
+                              and ((lp and (lp[0] or 0) > 0) or top_del_dia.get((f.dia, _norm(f.ejercicio)))))
+        if (semana != 5 and ((peso and peso > 0) or _tiene_lastre_prev) and f.tecnica and f.reps_max
                 and _es(f.tecnica, "top set", "back-off", "back off", "tradicional", "amrap",
                         "drop", "rest-pause", "rest pause", "superserie")):
             _ult = lp[0] if lp and lp[0] and lp[0] > 0 else None
@@ -892,36 +942,45 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
             # muy mal estimado y se permite bajar hasta -30% de una vez
             _grave = bool(lp) and lp[1] < (f.reps_min or 1) / 2
             _res = modelo.carga(f.ejercicio, f.reps_max, rpe_objetivo(f.tecnica, semana_prog),
-                                _ult, paso_carga(f.ejercicio, _ult or peso), minimo=barra_de(f.ejercicio) or 0.0,
+                                _ult, paso_carga(f.ejercicio, _ult or peso or 2.5), minimo=barra_de(f.ejercicio) or 0.0,
                                 bajada_max=_ent.BAJADA_MAX_FALLO if _grave else _ent.BAJADA_MAX,
                                 abajo=lambda x, _e=f.ejercicio: cargable_abajo(_e, x),
                                 arriba=lambda x, _e=f.ejercicio: cargable_arriba(_e, x),
                                 reps_min=f.reps_min)
             if _res:
-                # El modelo nunca CONTRADICE a la doble progresion:
-                #  - subida GANADA (tope del rango a RPE razonable): al menos un
-                #    escalon real; el modelo puede subir mas, no menos.
-                #  - no llego al MINIMO: nunca sube; el modelo puede bajar mas.
-                #  - entre medias manda el modelo.
-                # La regla de S4 "superar el mejor peso del mes" NO entra aqui: el
-                # mejor peso del mes podia ser uno con el que solo salio 1 rep
-                # (simulador: +43% de golpe). El pico de S4 ya lo da el RPE 9.
-                _ganada = bool(lp) and lp[1] >= f.reps_max and lp[2] <= (9 if _es(f.tecnica, "top set") else 8)
-                _fallida = bool(lp) and lp[1] < (f.reps_min or 1)
-                if _ult and _ganada:
-                    peso = max(_res[0], cargable(f.ejercicio, _ult + paso_carga(f.ejercicio, _ult)))
-                elif _ult and _fallida:
-                    peso = min(_res[0], _ult)
-                elif _ult and _res[0] < _ult and lp[2] <= rpe_objetivo(f.tecnica, semana_prog):
-                    # dentro del rango y SIN pasarse del RPE: no hay evidencia para
-                    # bajar. El modelo promedia sesiones y va por detras de quien
-                    # progresa rapido (simulador, principiante: bajaba sin motivo)
-                    peso = _ult
+                if _res[0] <= 0 and _es_lastre(f.ejercicio):
+                    _ganada = bool(lp) and lp[1] >= f.reps_max and lp[2] <= (9 if _es(f.tecnica, "top set") else 8)
+                    if _ult and _ganada:
+                        peso = cargable(f.ejercicio, _ult + paso_carga(f.ejercicio, _ult))
+                    else:
+                        peso = None
+                        if _es(f.tecnica, "back-off", "back off"):
+                            nota = f"Sin lastre en Back-off para llegar a {f.reps_min}-{f.reps_max} reps. {nota or ''}".strip()
                 else:
-                    peso = _res[0]
+                    # El modelo nunca CONTRADICE a la doble progresion:
+                    #  - subida GANADA (tope del rango a RPE razonable): al menos un
+                    #    escalon real; el modelo puede subir mas, no menos.
+                    #  - no llego al MINIMO: nunca sube; el modelo puede bajar mas.
+                    #  - entre medias manda el modelo.
+                    # La regla de S4 "superar el mejor peso del mes" NO entra aqui: el
+                    # mejor peso del mes podia ser uno con el que solo salio 1 rep
+                    # (simulador: +43% de golpe). El pico de S4 ya lo da el RPE 9.
+                    _ganada = bool(lp) and lp[1] >= f.reps_max and lp[2] <= (9 if _es(f.tecnica, "top set") else 8)
+                    _fallida = bool(lp) and lp[1] < (f.reps_min or 1)
+                    if _ult and _ganada:
+                        peso = max(_res[0], cargable(f.ejercicio, _ult + paso_carga(f.ejercicio, _ult)))
+                    elif _ult and _fallida:
+                        peso = min(_res[0], _ult)
+                    elif _ult and _res[0] < _ult and lp[2] <= rpe_objetivo(f.tecnica, semana_prog):
+                        # dentro del rango y SIN pasarse del RPE: no hay evidencia para
+                        # bajar. El modelo promedia sesiones y va por detras de quien
+                        # progresa rapido (simulador, principiante: bajaba sin motivo)
+                        peso = _ult
+                    else:
+                        peso = _res[0]
                 if _es(f.tecnica, "top set"):
                     top_del_dia[(f.dia, _norm(f.ejercicio))] = peso
-                elif _es(f.tecnica, "back-off", "back off"):
+                elif _es(f.tecnica, "back-off", "back off") and peso:
                     # el back-off lleva MAS reps que el Top Set: nunca puede pesar mas
                     # (la subida "ganada" de su propia doble progresion lo llevaba
                     # al mismo peso que el Top Set: remo 15 kg en 6-8 y en 8-12)
@@ -983,8 +1042,14 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         if _fase and peso and peso > 0:
             factor, pct = (0.9, 10) if _fase == 1 else (0.95, 5)
             # HACIA ABAJO a lo que se puede cargar: con la mancuerna "mas cercana"
-            # 40 kg -10% = 36 volvia a 40 (de 15 a 20 por mano) y la bajada se perdia
-            peso = cargable_abajo(f.ejercicio, redondear(peso * factor))
+            # 40 kg -10% = 36 volvia a 40 (de 15 a 20 por mano) y la bajada se perdia.
+            # En peso corporal con lastre el descuento se aplica sobre la MASA TOTAL
+            # (cuerpo + lastre), no solo sobre el disco colgado.
+            if _es_lastre(f.ejercicio):
+                nuevo_lastre = (_pc + peso) * factor - _pc
+                peso = cargable_abajo(f.ejercicio, redondear(nuevo_lastre)) if nuevo_lastre >= 1.25 else None
+            else:
+                peso = cargable_abajo(f.ejercicio, redondear(peso * factor))
             sig = ("Mismas series, deja 2-3 reps en reserva." if _fase == 1
                    else "Ultima semana suave: la proxima ya es normal.")
             nota = f"REINGRESO: -{pct}% de carga. {sig} {nota or ''}".strip()[:255]
@@ -1185,8 +1250,11 @@ def _rellenar_duracion(filas: list[dict], duracion_min: int,
         prioridad: dentro del rango ya no hace falta;
       - ninguna suma lleva un grupo por encima de su MAV alto (el tope del rango
         productivo): el relleno nunca mete volumen basura;
-      - solo aislamientos tradicionales; nada a un musculo que en la encuesta
-        dijiste que no recuperas ni a un ejercicio que te dolio;
+      - antes que nada, los musculos bajo su MEV (aunque no sean tu prioridad);
+      - solo aislamientos del Bloque C (en S3-S4 tambien con Rest-Pause o Drop Set);
+        la superserie sube en pareja, +1 ronda a cada uno;
+      - nada a un musculo que en la encuesta dijiste que no recuperas ni a un
+        ejercicio que te dolio;
       - topes: +3 series por sesion (como la encuesta), +2 por ejercicio y 4
         series como maximo."""
     import ejercicios_db as _db
@@ -1204,14 +1272,27 @@ def _rellenar_duracion(filas: list[dict], duracion_min: int,
         por_dia.setdefault(f["dia_semana"], []).append(f)
     semana = vol.series_de_filas([f for f in filas if _es_bloque_pesas(f["bloque"]) and f["tecnica"]])
 
-    def candidata(f: dict) -> bool:
+    def candidata_individual(f: dict) -> bool:
         e = cat.get(_norm(_db.nombre_canonico(f["ejercicio"])))
-        return ((f["bloque"] or "").startswith("C -") and _es(f["tecnica"], "tradicional")
+        return ((f["bloque"] or "").startswith("C -")
+                and _es(f["tecnica"], "tradicional", "rest-pause", "rest pause", "drop")
                 and f.get("reps_max") and e is not None and e.musculo not in no_recupera
                 and _norm(f["ejercicio"]) not in duele)
 
-    cand = [f for f in filas if candidata(f)]
-    base = {id(f): int(float(f["series_objetivo"] or 0)) for f in cand}
+    def candidata_super(f: dict) -> bool:
+        e = cat.get(_norm(_db.nombre_canonico(f["ejercicio"])))
+        return ((f["bloque"] or "").startswith("C -") and (f["tecnica"] or "") == "Superserie"
+                and f.get("reps_max") and e is not None and e.musculo not in no_recupera
+                and _norm(f["ejercicio"]) not in duele)
+
+    cand = [f for f in filas if candidata_individual(f)]
+    pares_super: list[tuple[dict, dict]] = []
+    for fdia in por_dia.values():
+        ss = [f for f in fdia if candidata_super(f)]
+        for i in range(0, len(ss) - 1, 2):
+            pares_super.append((ss[i], ss[i + 1]))
+    todos_cand = cand + [f for par in pares_super for f in par]
+    base = {id(f): int(float(f["series_objetivo"] or 0)) for f in todos_cand}
     extra_dia: dict[int, int] = {}
 
     def valor(f: dict) -> float:
@@ -1220,8 +1301,16 @@ def _rellenar_duracion(filas: list[dict], duracion_min: int,
             return 0.0
         return sum(v * (2.0 if g in pri else 1.0) * vol.valor_marginal(g, semana[g]) for g, v in ap.items())
 
+    def bajo_mev(f: dict) -> bool:
+        """El musculo principal del ejercicio aun no llega a su minimo semanal."""
+        ap = vol.aporte_por_grupo(f["ejercicio"], 1.0)
+        return any(v >= 1.0 and semana[g] < vol.LANDMARKS[g][0] for g, v in ap.items())
+
     while True:
-        opciones = []
+        # (va bajo su minimo, valor por minuto): primero TODOS los musculos a su
+        # MEV y despues tus prioridades. Al reves, una prioridad que ya iba bien
+        # se llevaba las series y la pantorrilla se quedaba corta.
+        opciones: list[tuple[tuple[bool, float], list[dict]]] = []
         for f in cand:
             d, s = f["dia_semana"], int(float(f["series_objetivo"] or 0))
             una = _minutos_serie({**f, "series_objetivo": 1})
@@ -1231,16 +1320,31 @@ def _rellenar_duracion(filas: list[dict], duracion_min: int,
                 continue
             v = valor(f)
             if v >= 2.0:      # solo lo que va CORTO (bajo el inicio de su MAV) o es tu prioridad
-                opciones.append((v / una, f))
+                opciones.append(((bajo_mev(f), v / una), [f]))
+        for f1, f2 in pares_super:
+            d = f1["dia_semana"]
+            s1, s2 = int(float(f1["series_objetivo"] or 0)), int(float(f2["series_objetivo"] or 0))
+            mins_par = _minutos_serie({**f1, "series_objetivo": 1}) + _minutos_serie({**f2, "series_objetivo": 1})
+            if (max(s1, s2) >= RELLENO_TOPE_SERIES
+                    or s1 - base[id(f1)] >= RELLENO_MAX_FILA or s2 - base[id(f2)] >= RELLENO_MAX_FILA
+                    or extra_dia.get(d, 0) + 2 > RELLENO_MAX_DIA
+                    or (_minutos_dia(por_dia[d], set()) + mins_par) * ritmo > duracion_min):
+                continue
+            v1, v2 = valor(f1), valor(f2)
+            # La superserie sube en pareja (+1 ronda a ambos): exige que al menos uno
+            # sea prioridad o vaya corto (v >= 2.0) y que ninguno pase su MAV alto (v > 0).
+            if v1 > 0 and v2 > 0 and (v1 >= 2.0 or v2 >= 2.0):
+                opciones.append(((bajo_mev(f1) or bajo_mev(f2), (v1 + v2) / mins_par), [f1, f2]))
         if not opciones:
             break
-        _, f = max(opciones, key=lambda x: x[0])
-        f["series_objetivo"] = int(float(f["series_objetivo"])) + 1
-        extra_dia[f["dia_semana"]] = extra_dia.get(f["dia_semana"], 0) + 1
-        for g, v in vol.aporte_por_grupo(f["ejercicio"], 1.0).items():
-            semana[g] += v
+        _, elegidas = max(opciones, key=lambda x: x[0])
+        for f in elegidas:
+            f["series_objetivo"] = int(float(f["series_objetivo"])) + 1
+            extra_dia[f["dia_semana"]] = extra_dia.get(f["dia_semana"], 0) + 1
+            for g, v in vol.aporte_por_grupo(f["ejercicio"], 1.0).items():
+                semana[g] += v
 
-    for f in cand:
+    for f in todos_cand:
         n = int(f["series_objetivo"]) - base[id(f)]
         if n > 0:
             ap = vol.aporte_por_grupo(f["ejercicio"], 1.0)
@@ -1274,12 +1378,10 @@ def decidir_semana(historial: pd.DataFrame, objetivo: date, inicio: date,
     telefono. Cualquier regla nueva se anade aqui y la ven los dos."""
     historial = sanear_historial(historial)
     avisos: list[str] = []
-    # el ciclo avanza con semanas ENTRENADAS (ver semana_por_entrenos)
+    # el ciclo avanza con semanas ENTRENADAS (ver estado_ciclo)
     if dias_gym is None:
         dias_gym = dias_gym_plan()
-    # tras una pausa larga el ciclo arranca de nuevo en S1 (ver inicio_tras_pausa)
-    inicio = inicio_tras_pausa(historial, objetivo, inicio)
-    semana, no_contaron = semana_por_entrenos(historial, objetivo, inicio, dias_gym)
+    semana, _, _, no_contaron = estado_ciclo(historial, objetivo, inicio, dias_gym)
     pasada = objetivo - timedelta(days=objetivo.weekday() + 7)
     if no_contaron and no_contaron[-1][0] == pasada:
         hechas = no_contaron[-1][1]
@@ -1376,13 +1478,13 @@ def main() -> None:
     for a in avisos:
         print(a)
 
-    ajustes, dolor = fbk.ajustes_para(encuesta, objetivo, inicio)
+    ajustes, dolor = fbk.ajustes_para(encuesta, objetivo, inicio, historial=historial)
 
-    # el mesociclo de la semana OBJETIVO define la rotacion de ejercicios
+    # el mesociclo ENTRENADO de la semana objetivo define la rotacion de ejercicios
     avisos_fb: list[str] = []
     preferencias = fbk.descargar_preferencias(sesion, base_url, token)
     filas = generar_filas(historial, semana_inicio, semana,
-                          plan=obtener_plan(objetivo), reingreso=reingreso,
+                          plan=obtener_plan(objetivo, historial=historial, inicio=inicio), reingreso=reingreso,
                           ajustes=ajustes, dolor=dolor, avisos=avisos_fb,
                           preferencias=preferencias, ritmo=ritmo)
     for a in avisos_fb:
@@ -1400,7 +1502,7 @@ def main() -> None:
     sincronizar_plan(sesion, base_url, token, semana_inicio, filas)
     print(f"Plan de la semana {semana_inicio} ({tipo}) sincronizado.")
     # lo que vio el reloj, al telefono (los avisos de arriba solo salen en consola)
-    texto = rlj.texto_telefono(reloj_dias, objetivo, ritmo, n_ritmo, sin_anotar)
+    texto = rlj.texto_telefono(reloj_dias, objetivo, ritmo, n_ritmo, sin_anotar, entrenos=reloj_entrenos)
     if texto:
         try:
             import avisos as _push

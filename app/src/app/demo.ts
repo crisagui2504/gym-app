@@ -4,7 +4,7 @@ import { delay, map } from 'rxjs/operators';
 import { environment } from '../environments/environment';
 import { fechaLocal } from './entreno-data';
 import type { DiaReloj, EntrenoReloj } from './salud';
-import type { CheckinResponse, EjercicioPlan, FeedbackItem, HistorialResponse, MenuSemana, NutricionResponse, Pesaje, RutinaHoyResponse, SeriePayload } from './rutina-api.service';
+import type { CheckinResponse, EjercicioPlan, FeedbackItem, HistorialResponse, HorarioResponse, MenuSemana, NutricionResponse, Pesaje, RutinaHoyResponse, SeriePayload } from './rutina-api.service';
 
 /**
  * MODO DEMO (oculto): para ensenar la app sin tocar NADA real.
@@ -249,7 +249,10 @@ export class DemoApiService {
         fecha: fechaLocal(new Date()), estado: 'subir', kcal_delta: 150, tendencia: -0.62, objetivo: [-0.5, 0],
         dias_restantes: 0, enfoque: 'recomposicion', kcal: 2480, kcal_base: 2480, kcal_ajuste: 0, peso: 75, cintura_sem: -0.3,
         proteina: { promedio: 137, dias: 6, en_meta: 4, meta: 135 }, creatina_dias: 5,
-        consejo: 'sugerencia: +150 kcal/día (aplícalo en el check-in de Nutri)'
+        consejo: 'sugerencia: +150 kcal/día (aplícalo en el check-in de Nutri)',
+        tendencia_ewma: -0.58, peso_ewma: 74.8,
+        tdee: { tdee: 2930, ingesta_media: 2450, meta_kcal: 2480, desvio_meta: -30, dias_completos: 11, ventana_dias: 14,
+                diagnostico: 'metabolismo' }
       }
     }).pipe(delay(this.espera));
   }
@@ -288,5 +291,16 @@ export class DemoApiService {
   /** En la demo el reloj se lee igual (en el telefono) pero no se sube nada. */
   guardarReloj(body: { dias: DiaReloj[]; entrenos: EntrenoReloj[] }): Observable<{ ok: boolean; dias: number; entrenos: number }> {
     return of({ ok: true, dias: body.dias.length, entrenos: body.entrenos.length }).pipe(delay(this.espera));
+  }
+
+  private horarioDemo: number[] | null = null;
+
+  getHorario(semanaInicio: string): Observable<HorarioResponse> {
+    return of({ ok: true, semana_inicio: semanaInicio, orden: this.horarioDemo });
+  }
+
+  guardarHorario(semanaInicio: string, orden: number[] | null): Observable<HorarioResponse> {
+    this.horarioDemo = orden ? [...orden] : null;
+    return of({ ok: true, semana_inicio: semanaInicio, orden: this.horarioDemo });
   }
 }

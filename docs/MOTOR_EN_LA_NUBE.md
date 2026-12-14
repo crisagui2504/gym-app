@@ -22,8 +22,8 @@ sequenceDiagram
 | Tarea | Cuándo toca | Qué hace |
 |---|---|---|
 | **Rutina** | Desde el domingo a las 22:00, **solo si falta** | Genera la semana, sube las metas de nutrición y el menú, y manda los avisos "rutina lista", "tu semana de nutrición" y "lo que vio tu reloj" |
-| **Datos** | Siempre | Refresca historial, encuesta, nutrición y reloj; aplica el ajuste que hayas aceptado en el check-in de Nutri; pasa el peso del reloj a Nutri y alinea tu peso en la config |
-| **Recordatorio** | De 18:00 a 21:59, una vez al día | Si hoy toca gym y no has guardado ninguna serie, te avisa |
+| **Datos** | Siempre | Refresca historial, encuesta, nutrición y reloj; aplica el ajuste que hayas aceptado en el check-in de Nutri; pasa el peso del reloj y los días que moviste a Nutri, y alinea tu peso en la config |
+| **Recordatorio** | De 18:00 a 21:59, una vez al día | Si hoy toca gym (contando los días que moviste) y no has guardado ninguna serie, te avisa |
 
 A esto se le llama tarea **`auto`**: cada corrida hace todo lo que falte, llegue a la hora que llegue. Si una tarea falla, las demás corren igual.
 
@@ -186,7 +186,7 @@ En un repo público, GitHub desactiva los horarios tras 60 días sin cambios. Ca
 
 - El **dashboard** no corre en la nube: se abre en la laptop.
 - Los **precios que edites** en la pestaña Menú se guardan solo en la laptop. El menú que genera la nube usa los del catálogo.
-- Si **mueves el día de descanso** en la app, el recordatorio no se entera: ese cambio vive en tu teléfono.
+- Si **mueves un día** en la app, el recordatorio lo respeta al momento, pero Nutri tarda hasta una hora: lo copia la siguiente corrida.
 
 ---
 

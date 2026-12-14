@@ -973,6 +973,7 @@ def _series(filas, musculo):
     return sum(int(f["series_objetivo"]) for f in filas if cat.get(f["ejercicio"]) == musculo
                and any(k in (f["tecnica"] or "").lower() for k in fbk._VOLUMEN))
 _ini, _obj = date(2026, 9, 28), date(2026, 10, 12)          # semana 3 del mesociclo
+_tope42, pl.RELLENO_MAX_DIA = pl.RELLENO_MAX_DIA, 0     # sin relleno: aqui se mide solo la encuesta
 _base = pl.generar_filas(pd.DataFrame(), _obj.isoformat(), 3, plan=_plan42, duracion_min=120)
 _bien = _fb42([("2026-09-30", "musculo", "pecho", 2, 2, 1, None),
                ("2026-10-07", "musculo", "pecho", 2, 2, 1, None)])
@@ -1034,6 +1035,8 @@ check("dolor en 2 sesiones: se cambia por otro del mismo patron, sin repetir en 
 check("el cambio por dolor queda en los avisos del motor", any(_ej.ejercicio in a for a in _av), str(_av))
 
 print("")
+pl.RELLENO_MAX_DIA = _tope42
+
 print("== 43. Series efectivas por musculo (dashboard) ==")
 import volumen as vol
 def _s43(ej, n, rpe=8, fecha="2026-10-06"):
@@ -2172,6 +2175,169 @@ finally:
     _cn.alinear, _res62.plan_de_la_semana_subido, _res62.registrar = _orig_al
 check("laptop: aunque la nube ya subio la rutina, la config se sincroniza",
       _cod62b == 0 and any("ya esta subida" in x for x in _reg62) and "config: local" in _reg62, str(_reg62))
+
+print()
+print("== 63. Un solo reloj del ciclo, lastre, RPE que no informa y series extendidas ==")
+_ini63 = date(2026, 9, 7)                                        # lunes de la S1
+def _sem63(lunes, dias=4):
+    return [((lunes + timedelta(days=2 * k)).isoformat(), _PB, "Tradicional", 1, 60, 10, 8) for k in range(dias)]
+# 5 semanas de calendario, pero la 3a solo se entreno un dia: el ciclo va en la S5, no en uno nuevo
+_h63 = _h45(sum((_sem63(_ini63 + timedelta(days=7 * k), 1 if k == 2 else 4) for k in range(5)), []))
+_obj63 = _ini63 + timedelta(days=35)
+_s63, _c63, _im63, _nc63 = pl.estado_ciclo(_h63, _obj63, _ini63, dias_gym=4)
+check("una semana sin entrenar no adelanta el ciclo: sigue en S5 del mismo",
+      (_s63, _c63, _im63) == (5, 0, _ini63) and len(_nc63) == 1, str((_s63, _c63, _im63, _nc63)))
+import generador as _gen63
+check("la rotacion de ejercicios usa ese mismo ciclo (por calendario ya iria en el siguiente)",
+      _gen63.ciclo_mesociclo(_obj63, historial=_h63, inicio=_ini63, dias_gym=4) == 0
+      and _gen63.ciclo_mesociclo(_obj63, inicio=_ini63) == 1)
+_fb63 = _fb42([((_ini63 + timedelta(days=d)).isoformat(), "musculo", "pecho", 2, 2, 1, None) for d in (1, 8)])
+check("las series que ganaste en la encuesta no se borran por faltar una semana",
+      fbk.ajustes_para(_fb63, _obj63, _ini63, historial=_h63, dias_gym=4)[0] == {"pecho": 2}
+      and fbk.ajustes_para(_fb63, _obj63, _ini63)[0] == {}, str(fbk.ajustes_para(_fb63, _obj63, _ini63, historial=_h63, dias_gym=4)))
+
+# lastre: 75 kg de cuerpo + 20 colgados son 95 kg, no 20
+_m63 = ent.ModeloFuerza(_h45([("2026-10-05", "Fondos en Paralelas", "Top Set", 1, 20, 8, 8)]), date(2026, 10, 12), peso_corporal=75)
+_e63 = _m63.estado("Fondos en Paralelas")
+check("peso corporal con lastre: la fuerza se mide con cuerpo + lastre",
+      _e63.es_lastre and abs(_e63.tendencia - ent.e1rm(95, 8, 8)) < 0.5, f"{_e63.tendencia:.1f}")
+check("...y lo que se pide es solo el lastre", 17.5 <= _m63.carga("Fondos en Paralelas", 8, 8, 20, 2.5)[0] <= 22.5,
+      str(_m63.carga("Fondos en Paralelas", 8, 8, 20, 2.5)))
+check("...para muchas repeticiones pide solo tu cuerpo (0), no un peso negativo",
+      _m63.carga("Fondos en Paralelas", 20, 8, None, 2.5)[0] == 0.0, str(_m63.carga("Fondos en Paralelas", 20, 8, None, 2.5)))
+
+# RPE: el 8 que la app manda solo en abdomen no es un dato, y clavar el objetivo no es "no registrar"
+_fz63 = [(f"2026-09-{d:02d}", _PB, "Tradicional", n, 60, 10, r) for d in range(1, 9) for n, r in ((1, 7), (2, 8), (3, 9))]
+_ab63 = [(f"2026-09-{d:02d}", "Crunch en Polea Alta", "Tradicional", n, 30, 15, 8) for d in range(1, 29) for n in (1, 2, 3)]
+check("el RPE 8 fijo del abdomen no apaga el modelo de fuerza", ent._rpe_informativo(_h45(_fz63 + _ab63)))
+check("todo en 8 de verdad: ese RPE no informa",
+      not ent._rpe_informativo(_h45([(f"2026-09-{d:02d}", _PB, "Tradicional", n, 60, 10, 8) for d in range(1, 12) for n in (1, 2, 3)])))
+_cl63 = [(f"2026-09-{d:02d}", _PB, "Tradicional", n, 60, 10, 8) for d in range(1, 23) for n in (1, 2)]
+for _k, _r in ((3, 7), (12, 9), (20, 7), (31, 9), (40, 10), (42, 7)):
+    _cl63[_k] = (*_cl63[_k][:6], _r)
+check("casi siempre 8 pero con 7, 9 y 10 de vez en cuando: si informa", ent._rpe_informativo(_h45(_cl63)))
+
+# Rest-Pause: 12 + 5 + 3 anotado como 20 no es una serie de 20
+_rectas63 = [("2026-10-05", _PB, "Rest-Pause", n, 60, 12, 8) for n in (1, 2)]
+_suma63 = ent.ModeloFuerza(_h45(_rectas63 + [("2026-10-05", _PB, "Rest-Pause", 3, 60, 20, 10)]), date(2026, 10, 12))
+_solo63 = ent.ModeloFuerza(_h45(_rectas63), date(2026, 10, 12))
+check("sumar los tramos del Rest-Pause no infla tu 1RM",
+      abs(_suma63.estado(_PB).tendencia - _solo63.estado(_PB).tendencia) < 0.1,
+      f"{_suma63.estado(_PB).tendencia:.1f} vs {_solo63.estado(_PB).tendencia:.1f}")
+_vt63 = vol.series_por_grupo(_h45([("2026-10-05", _PB, "Tradicional", n, 60, 12, 9) for n in (1, 2, 3)]), date(2026, 10, 5), date(2026, 10, 12))
+_vr63 = vol.series_por_grupo(_h45([("2026-10-05", _PB, "Rest-Pause", n, 60, 12, 9) for n in (1, 2, 3)]), date(2026, 10, 5), date(2026, 10, 12))
+check("la serie extendida cuenta 1.5 series de volumen", _vr63["Pecho"] - _vt63["Pecho"] == 0.5, str((_vt63["Pecho"], _vr63["Pecho"])))
+
+# variante parada 8 semanas: pierde mucho menos si el mismo patron siguio activo
+_par63 = [("2026-08-10", "Press Inclinado con Barra", "Top Set", 1, 60, 8, 8)]
+_sola63 = ent.ModeloFuerza(_h45(_par63), date(2026, 10, 12)).estado("Press Inclinado con Barra").tendencia
+_acomp63 = ent.ModeloFuerza(_h45(_par63 + [("2026-10-07", _PB, "Top Set", 1, 70, 8, 8)]), date(2026, 10, 12)).estado("Press Inclinado con Barra").tendencia
+check("rotar de ejercicio no es dejar de entrenar: casi no se descuenta fuerza", _acomp63 > _sola63 * 1.02, f"{_sola63:.1f} -> {_acomp63:.1f}")
+
+print()
+print("== 64. Prioridades de todos los grupos y minimo de volumen en Full Body ==")
+def _vol64(split, prio, dur=80, sem=1):
+    p = generar_plan({"enfoque": "recomposicion", "split": split, "prioridades": prio, "deporte": None, "duracion_min": dur}, ciclo=0)
+    fs = pl.generar_filas(pd.DataFrame(), "2026-11-23", sem, plan=p, duracion_min=dur)
+    return _vol60.series_de_filas([f for f in fs if pl._es_bloque_pesas(f["bloque"]) and f["tecnica"]])
+for _p64, _g64 in (("biceps", "Bíceps"), ("triceps", "Tríceps"), ("pecho", "Pecho")):
+    _a64, _b64 = _vol64("ppl", []), _vol64("ppl", [_p64])
+    check(f"prioridad {_p64}: de verdad lleva mas series", _b64[_g64] >= _a64[_g64] + 1.5, f"{_a64[_g64]} -> {_b64[_g64]}")
+_fb64 = _vol64("full_body", [])
+check("Full Body de 80 min: pecho y cuadriceps llegan a su MEV",
+      all(_fb64[g] >= _vol60.LANDMARKS[g][0] for g in ("Pecho", "Cuádriceps")), str(_fb64))
+check("la prioridad no deja a la pantorrilla sin su MEV (PPL, hombros y dorsales)",
+      all(_vol64("ppl", ["hombros", "dorsales"], sem=s)["Pantorrilla"] >= 8 for s in (1, 4)))
+
+print()
+print("== 65. Gasto real, peso sin agua y adherencia ==")
+import re as _re65
+_ts65 = (pathlib.Path(__file__).resolve().parents[2] / "app" / "src" / "app" / "nutricion.ts").read_text(encoding="utf-8")
+_kcal65 = {i: int(k) for i, k in _re65.findall(r"\{ id: '(\w+)', nombre: [^\n]*?kcal: (\d+)", _ts65)}
+check("las kcal por porcion son las mismas que en la app", _kcal65 == nut.KCAL_PORCIONES,
+      str({k for k in set(_kcal65) | set(nut.KCAL_PORCIONES) if _kcal65.get(k) != nut.KCAL_PORCIONES.get(k)}))
+check("una comida del menu y una porcion en el mismo desayuno son UNA comida",
+      nut.kcal_de_porciones({"menu_desayuno": 30, "mk_desayuno": 520, "de_huevo": 2, "co_pollo": 1, "creatina": 1}) == (520 + 144 + 165, 2),
+      str(nut.kcal_de_porciones({"menu_desayuno": 30, "mk_desayuno": 520, "de_huevo": 2, "co_pollo": 1, "creatina": 1})))
+_cfg65 = {"enfoque": "definicion", "peso_corporal": 80}
+_meta65 = nut.metas(_cfg65)["kcal"]
+def _dfn65(kcal, comidas=3, dias=12):
+    return pd.DataFrame({"fecha": [pd.Timestamp(_hoy49 - timedelta(days=i)) for i in range(1, dias + 1)],
+                         "proteina_g": 180.0, "creatina": 1, "kcal_anotadas": kcal, "comidas_anotadas": comidas})
+_td65 = nut.estimar_tdee(_cfg65, _pesos(80, 0.0), _dfn65(2600), _hoy49)
+check("peso quieto comiendo 2,600: gastas ~2,600", _td65 and abs(_td65["tdee"] - 2600) <= 30, str(_td65))
+_td65b = nut.estimar_tdee(_cfg65, _pesos(80, -0.5), _dfn65(2200), _hoy49)
+check("bajando 0.5 kg/sem con 2,200: gastas ~2,750", _td65b and abs(_td65b["tdee"] - 2750) <= 60, str(_td65b))
+check("dias con una sola comida anotada no cuentan (parecerian dieta)", nut.estimar_tdee(_cfg65, _pesos(80, 0.0), _dfn65(1100, 1), _hoy49) is None)
+_hoy65 = _dfn65(2600, dias=4)
+_hoy65.loc[len(_hoy65)] = [pd.Timestamp(_hoy49), 100.0, 1, 1500, 3]
+check("hoy no cuenta: va a la mitad", nut.estimar_tdee(_cfg65, _pesos(80, 0.0), _hoy65, _hoy49) is None)
+_ev65 = nut.evaluar(_cfg65, _pesos(80, 0.0), hoy=_hoy49, dfn=_dfn65(_meta65 + 500))
+check("no bajas porque comes 500 de mas: no se recorta la meta, se pide cumplirla",
+      _ev65["estado"] == "adherencia" and _ev65["kcal_delta"] == 0 and "cumple tu meta" in nut.consejo_calorias(_ev65), str(_ev65))
+check("cumples tu meta y aun asi no bajas: ahi si se ajusta",
+      nut.evaluar(_cfg65, _pesos(80, 0.0), hoy=_hoy49, dfn=_dfn65(_meta65))["estado"] == "bajar")
+check("sin nada anotado decide la bascula, como antes",
+      nut.evaluar(_cfg65, _pesos(80, 0.0), hoy=_hoy49)["estado"] == "bajar")
+_pico65 = _pesos(80, 0.0)
+_pico65.loc[_pico65.index[-2:], "peso"] = 82.0                   # cena salada: +2 kg de agua dos dias
+check("un pico de agua mueve menos la tendencia suavizada que la recta",
+      abs(nut.tendencia_ewma_pct_sem(_pico65, _hoy49)) < abs(nut.tendencia_pct_sem(_pico65, _hoy49)),
+      f"{nut.tendencia_ewma_pct_sem(_pico65, _hoy49):.2f} vs {nut.tendencia_pct_sem(_pico65, _hoy49):.2f}")
+
+print()
+print("== 66. Reloj: HRV, pulso en reposo y deporte ==")
+def _dias66(filas):
+    """filas: (fecha, sueno_min, pulso_reposo, hrv)"""
+    return rlj.normalizar(pd.DataFrame([{"fecha": f, "sueno_min": s, "pulso_noche": None, "pulso_reposo": pr, "hrv": h,
+                                         "pasos": None, "peso": None} for f, s, pr, h in filas]), None)[0]
+_b66 = [((_o61 - timedelta(days=d)).isoformat(), 420, 55 + d % 2, 60 + d % 5) for d in range(8, 30)]
+_m66 = rlj.dias_malos(_dias66(_b66 + [("2026-10-06", 420, 55, 40), ("2026-10-07", 420, 62, 60), ("2026-10-08", 420, 56, 58),
+                                      ("2026-10-09", 100, 70, 30)]), _o61)
+check("HRV muy por debajo de tu banda -> dia malo", "HRV" in _m66.get(date(2026, 10, 6), ""), str(_m66))
+check("sin pulso nocturno se usa el de reposo", "reposo" in _m66.get(date(2026, 10, 7), ""), str(_m66))
+check("variacion normal y noches sin el reloj puesto no cuentan", date(2026, 10, 8) not in _m66 and date(2026, 10, 9) not in _m66, str(_m66))
+_e66 = _entr61([("2026-10-07 20:00:00", 70, "Basketball"), ("2026-10-08 20:00:00", 10, "Running"),
+                ("2026-10-09 18:00:00", 60, "TraditionalStrengthTraining")])
+check("el deporte del reloj: el partido si; 10 min de carrera y las pesas no",
+      [d["nombre"] for d in rlj.deportes_reloj(_e66, _o61)] == ["Básquetbol"], str(rlj.deportes_reloj(_e66, _o61)))
+check("resumen del reloj sin datos no truena", rlj.resumen_reloj(None, None)["tiene_datos"] is False)
+
+print()
+print("== 67. Dias movidos: el recordatorio y Nutri los siguen ==")
+class _Horario67:
+    """API de mentira: get_horario / guardar_horario."""
+    def __init__(self, ordenes=None, caido=False):
+        self.ordenes, self.caido, self.guardado = ordenes or {}, caido, []
+    def _r(self, datos):
+        class R:
+            def raise_for_status(s): pass
+            def json(s): return datos
+        return R()
+    def get(self, url, params=None, headers=None, timeout=None):
+        if self.caido:
+            raise ConnectionError
+        assert url.endswith("/get_horario.php")
+        return self._r({"ok": True, "orden": self.ordenes.get(params["semana_inicio"])})
+    def post(self, url, json=None, headers=None, timeout=None):
+        assert url.endswith("/guardar_horario.php")
+        self.guardado.append(json)
+        return self._r({"ok": True})
+_jue67 = date(2026, 12, 17)                                      # el jueves toca la sesion del viernes
+_api67 = _Horario67({"2026-12-14": [1, 2, 3, 5, 4, 6, 7]})
+check("recordatorio: usa la sesion que pusiste hoy", rec.fecha_sesion_de_hoy(_api67, "https://g", "t", _jue67) == date(2026, 12, 18))
+check("recordatorio: sin cambios, sin endpoint o con datos raros sigue el plan",
+      all(rec.fecha_sesion_de_hoy(a, "https://g", "t", _jue67) == _jue67
+          for a in (_Horario67(), _Horario67(caido=True), _Horario67({"2026-12-14": [1, 1, 3, 4, 5, 6, 7]}))))
+_nut67 = _Horario67()
+_exp62.espejar_horario(_api67, "https://g", "t", _nut67, "https://n", "t", hoy=_jue67)
+check("Nutri recibe el orden de la semana en curso", _nut67.guardado == [{"semana_inicio": "2026-12-14", "orden": [1, 2, 3, 5, 4, 6, 7]}], str(_nut67.guardado))
+_nut67b = _Horario67()
+_exp62.espejar_horario(_api67, "https://g", "t", _nut67b, "https://n", "t", hoy=date(2026, 12, 20))
+check("el domingo copia la que acaba y la que empieza (si no la moviste, la restaura)",
+      [g["semana_inicio"] for g in _nut67b.guardado] == ["2026-12-14", "2026-12-21"] and _nut67b.guardado[1].get("restaurar") is True, str(_nut67b.guardado))
+check("servidor caido: no truena ni borra nada en Nutri",
+      _exp62.espejar_horario(_Horario67(caido=True), "https://g", "t", (_n67 := _Horario67()), "https://n", "t", hoy=_jue67) is None and _n67.guardado == [])
 
 print()
 if FALLOS:

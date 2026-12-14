@@ -8,13 +8,13 @@ Cada cambio del proyecto, con el problema que resolvió, los estudios en que se 
 
 | Tema | Secciones |
 |---|---|
-| Ciclo, descargas y regreso tras una pausa | [B](#b-deload-reactivo-global-planificarpy--fatiga_global) · [AQ](#aq-periodización-ondulante-entre-mesociclos) · [AT](#at-deload-de-reingreso-tras-interrupción-el-más-útil) · [BG](#bg-descanso-real-en-el-calendario--reinicio-de-mesociclo-2026-09-23) · [BI](#bi-el-reingreso-era-un-acantilado-no-una-rampa-2026-09-23) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) |
-| Cuánto peso: RPE, 1RM estimado y progresión | [BJ](#bj-la-prescripción-contradecía-al-filtro-de-progresión-2026-09-23) · [BO](#bo-peso-de-partida-estimado-para-ejercicios-sin-historial-2026-10-08) · [BT](#bt-el-entrenador-modelo-de-fuerza-por-ejercicio-y-atleta-virtual-2026-10-09) · [CJ](#cj-auditoría-científica-del-plan-y-correcciones-del-motor-2026-10-19) |
-| Qué ejercicios y cuántas series | [AB](#ab-taxonomía-de-submúsculos-con-ponderación-ejercicios_dbpy) · [AC](#ac-selección-por-ganancia-marginal-anti-redundancia) · [AH](#ah-tope-de-ejercicios-compuestos-por-región-y-sesión) · [AY](#ay-top-3-por-submúsculo-y-el-criterio-de-selección-posición-elongada) · [BE](#be-el-bloque-c-no-tenía-ninguna-protección-de-sobrecarga) · [BL](#bl-split-de-5-dias-y-el-tope-semanal-de-repeticion-2026-10-08) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) |
-| Reloj Amazfit y bienestar | [BU](#bu-resumen-entreno-a-prueba-de-cierres-bienestar-usar-siempre-y-despliegue-automático-2026-10-09) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) |
-| Nutrición y menú | [BX](#bx-nutrición-fase-1-proteína-del-día-y-calorías-adaptativas-2026-10-10) · [BY](#by-nutrición-fase-2-menú-semanal-barato-con-comida-mexicana-2026-10-10) · [BZ](#bz-nutrición-fase-3-calorías-según-el-día-y-lo-comí-2026-10-10) · [CB](#cb-nutrición-fase-5-presupuesto-familia-y-nutrientes-clave-2026-10-10) · [CD](#cd-menú-de-50-opciones-por-tiempo-dietas-dash-y-mediterránea-más-proteína-o-carbohidratos-2026-10-10) · [CF](#cf-estrategias-para-ganar-músculo-recomposición-o-perder-grasa-2026-10-10) · [CP](#cp-nutri-lista-del-súper-con-productos-reales-comida-para-2-días-y-70-colaciones-2026-11-02) · [CR](#cr-paso-a-paso-65-recetas-nuevas-y-4-dietas-más-2026-11-02) |
-| Nutri | [CL](#cl-app-hermana-de-nutrición-crisrodrigoinfinityfreeio-2026-11-02) · [CM](#cm-nutri-fase-2-la-app-de-nutrición-es-la-fuente-única-2026-11-02) · [CN](#cn-nutri-fase-3-diseño-nuevo-y-calorías-y-macros-por-comida-2026-11-02) · [CO](#co-nutri-fase-4-check-in-semanal-con-aplicar-desde-la-app-2026-11-02) |
-| App en el iPhone | [Q](#q-pwa--app-instalable) · [BV](#bv-modo-demo-oculto-app-y-dashboard-y-barra-flotante-en-ios-26-2026-10-09) · [CG](#cg-mi-semana-mover-cualquier-día-y-acomodar-lo-demás-por-recuperación-2026-10-19) · [CH](#ch-actualizar-la-app-instalada-en-inicio-2026-10-19) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) |
+| Ciclo, descargas y regreso tras una pausa | [B](#b-deload-reactivo-global-planificarpy--fatiga_global) · [AQ](#aq-periodización-ondulante-entre-mesociclos) · [AT](#at-deload-de-reingreso-tras-interrupción-el-más-útil) · [BG](#bg-descanso-real-en-el-calendario--reinicio-de-mesociclo-2026-09-23) · [BI](#bi-el-reingreso-era-un-acantilado-no-una-rampa-2026-09-23) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
+| Cuánto peso: RPE, 1RM estimado y progresión | [BJ](#bj-la-prescripción-contradecía-al-filtro-de-progresión-2026-09-23) · [BO](#bo-peso-de-partida-estimado-para-ejercicios-sin-historial-2026-10-08) · [BT](#bt-el-entrenador-modelo-de-fuerza-por-ejercicio-y-atleta-virtual-2026-10-09) · [CJ](#cj-auditoría-científica-del-plan-y-correcciones-del-motor-2026-10-19) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
+| Qué ejercicios y cuántas series | [AB](#ab-taxonomía-de-submúsculos-con-ponderación-ejercicios_dbpy) · [AC](#ac-selección-por-ganancia-marginal-anti-redundancia) · [AH](#ah-tope-de-ejercicios-compuestos-por-región-y-sesión) · [AY](#ay-top-3-por-submúsculo-y-el-criterio-de-selección-posición-elongada) · [BE](#be-el-bloque-c-no-tenía-ninguna-protección-de-sobrecarga) · [BL](#bl-split-de-5-dias-y-el-tope-semanal-de-repeticion-2026-10-08) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
+| Reloj Amazfit y bienestar | [BU](#bu-resumen-entreno-a-prueba-de-cierres-bienestar-usar-siempre-y-despliegue-automático-2026-10-09) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
+| Nutrición y menú | [BX](#bx-nutrición-fase-1-proteína-del-día-y-calorías-adaptativas-2026-10-10) · [BY](#by-nutrición-fase-2-menú-semanal-barato-con-comida-mexicana-2026-10-10) · [BZ](#bz-nutrición-fase-3-calorías-según-el-día-y-lo-comí-2026-10-10) · [CB](#cb-nutrición-fase-5-presupuesto-familia-y-nutrientes-clave-2026-10-10) · [CD](#cd-menú-de-50-opciones-por-tiempo-dietas-dash-y-mediterránea-más-proteína-o-carbohidratos-2026-10-10) · [CF](#cf-estrategias-para-ganar-músculo-recomposición-o-perder-grasa-2026-10-10) · [CP](#cp-nutri-lista-del-súper-con-productos-reales-comida-para-2-días-y-70-colaciones-2026-11-02) · [CR](#cr-paso-a-paso-65-recetas-nuevas-y-4-dietas-más-2026-11-02) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
+| Nutri | [CL](#cl-app-hermana-de-nutrición-crisrodrigoinfinityfreeio-2026-11-02) · [CM](#cm-nutri-fase-2-la-app-de-nutrición-es-la-fuente-única-2026-11-02) · [CN](#cn-nutri-fase-3-diseño-nuevo-y-calorías-y-macros-por-comida-2026-11-02) · [CO](#co-nutri-fase-4-check-in-semanal-con-aplicar-desde-la-app-2026-11-02) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
+| App en el iPhone | [Q](#q-pwa--app-instalable) · [BV](#bv-modo-demo-oculto-app-y-dashboard-y-barra-flotante-en-ios-26-2026-10-09) · [CG](#cg-mi-semana-mover-cualquier-día-y-acomodar-lo-demás-por-recuperación-2026-10-19) · [CH](#ch-actualizar-la-app-instalada-en-inicio-2026-10-19) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
 | Dónde corre: VM, nube y laptop | [BR](#br-servidor-dual-vm-de-azure-principal--pc-local-de-respaldo-2026-10-08) · [CU](#cu-el-motor-en-github-actions-mientras-no-hay-vm-2026-12-07) · [CV](#cv-la-nube-se-pone-al-corriente-aunque-github-llegue-tarde-2026-12-14) · [CW](#cw-la-laptop-y-la-nube-comparten-la-config-y-limpieza-de-la-documentación-2026-12-14) |
 
 Las secciones 1 a 9 son la primera revisión, de julio de 2026: contrastó los enfoques, los splits, la progresión, el ciclo y los descansos con la literatura de 2016 a 2025.
@@ -3296,6 +3296,32 @@ Volver a guardar duplicaba series, porque el servidor solo insertaba.
 
 **Verificación:** `test_motor` §62: la mezcla con cambios en los dos lados, que las dos configs queden iguales, que importar el dashboard no toque la config real y que la laptop sincronice aunque la rutina ya esté.
 
+## CX. El motor más preciso, y la sesión y el menú se ajustan a tu día (2026-12-14)
+
+Bitácora con hora y archivos: [`actualizaciones_2026-12-14.md`](../actualizaciones_2026-12-14.md).
+
+**Motor:**
+
+- **Un solo reloj del ciclo** (`planificar.estado_ciclo`). La semana contaba lo entrenado, pero la rotación de ejercicios y las series ganadas en la encuesta contaban el calendario: faltar una semana podía cambiarte los ejercicios a medio ciclo y borrar series justo antes del pico.
+- **Lastre:** en fondos y dominadas la carga es tu cuerpo más el disco. Antes, "−10 %" se le quitaba solo al disco.
+- **RPE que no informa:** el 8 que la app manda solo en abdomen ya no hace creer que no registras. Clavar el RPE 8 casi siempre tampoco, si de vez en cuando hay otros valores.
+- **Rest-Pause y Drop Set:** sumar los tramos como una sola serie inflaba el 1RM estimado; ahora se descarta. Para el volumen, esa serie cuenta 1.5: a igual volumen, Rest-Pause y Drop Set hacen crecer parecido a las series normales (Prestes et al. 2019; Enes et al. 2021), así que los tramos extra son trabajo que cuenta. El 1.5 es un valor prudente elegido aquí, no una cifra de esos estudios.
+- **Rotar no es desentrenar:** si seguiste el mismo movimiento con otra variante, se descuenta como máximo 2.5 %.
+- **Prioridades:** bíceps, tríceps, pecho, dorsales, cuádriceps, glúteos e isquios ya suman trabajo de verdad, no solo hombros. Y el tiempo que sobra va primero a lo que no llega a su MEV. En 72 combinaciones, lo que falta para llegar al mínimo bajó 25 %.
+
+**Nutrición:**
+
+- **Gasto real (TDEE):** lo que comes menos lo que cambia tu peso en energía (7,700 kcal por kg), como hace MacroFactor. Solo cuenta días terminados con 3 o más comidas.
+- **Adherencia antes que recorte:** si comes 300 kcal o más fuera de tu meta, cambiar la meta no arregla nada; primero se pide cumplirla.
+- **Peso suavizado (EWMA):** un pico de agua de dos días ya no dispara un ajuste.
+- **Menú:** vaciar el refri, comidas libres y conservar recetas si cambian las calorías a media semana.
+
+**Reloj:** HRV contra tu propia banda de 28 días (Plews et al. 2013: lo que informa es salirte de tu variación normal, no un valor fijo), pulso en reposo como respaldo y deporte. Límite: Salud da la HRV como SDNN y aquí se promedia el día entero, menos fino que la medición en ayunas de ese estudio; por eso solo cuenta una caída clara.
+
+**App:** sesión de 45 o 30 min, día suave que de verdad baja la carga, back-off con la misma curva que el motor, tramos extra, aproximación con un toque, y los días que mueves llegan a Nutri y al recordatorio.
+
+**Verificación:** `test_motor` §63–67, `test_menu` (refri, comidas libres, menú rehecho), `app/tests/sesion-hoy.test.ts`, y las pantallas en el navegador a 375 px en modo demo. No se pudo probar con datos reales del reloj ni de Nutri: todavía no hay.
+
 ## Referencias principales
 
 - Refalo MC et al. (2023). *Influence of resistance training proximity-to-failure on skeletal muscle hypertrophy: systematic review with meta-analysis.* Sports Med.
@@ -3309,6 +3335,9 @@ Volver a guardar duplicaba series, porque el servidor solo insertaba.
 - Bosquet L et al. (2013). *Effect of training cessation on muscular performance: a meta-analysis.* Scand J Med Sci Sports (la fuerza se mantiene ~3 semanas sin entrenar).
 - Barakat C et al. (2020). *Body recomposition: can trained individuals build muscle and lose fat at the same time?* Strength Cond J.
 - Buchheit M (2014). *Monitoring training status with HR measures: do all roads lead to Rome?* Front Physiol (pulso en reposo sobre la base individual).
+- Prestes J et al. (2019). *Strength and muscular adaptations after 6 weeks of rest-pause vs. traditional multiple-sets resistance training in trained subjects.* J Strength Cond Res.
+- Enes A et al. (2021). *Rest-pause and drop-set training elicit similar strength and hypertrophy adaptations compared with traditional sets in resistance-trained males.* Appl Physiol Nutr Metab.
+- Plews DJ et al. (2013). *Training adaptation and heart rate variability in elite endurance athletes: opening the door to effective monitoring.* Sports Med.
 - Radin JM et al. (2020). *Harnessing wearable device data to improve state-level real-time surveillance of influenza-like illness in the USA.* Lancet Digit Health (pulso en reposo elevado de los relojes).
 - Saw AE, Main LC, Gastin PB (2016). *Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures.* Br J Sports Med.
 - Watson NF et al. (2015). *Recommended amount of sleep for a healthy adult: a joint consensus statement of the AASM and SRS.* Sleep (7 h o más).

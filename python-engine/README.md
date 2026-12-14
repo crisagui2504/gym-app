@@ -31,10 +31,10 @@ Doble clic en `GymTracker.bat` (o `python dashboard.py`) y se abre http://127.0.
 | Resumen | Tonelaje y frecuencia semanal, volumen por bloque, RPE |
 | Progresión | Peso máximo, 1RM estimado y tonelaje de cada ejercicio |
 | Récords | Tu mejor 1RM estimado por ejercicio y la serie que lo logró |
-| Fatiga (RPE) | RPE semanal, zona de descarga y qué tan bien calibras tu RPE |
+| Fatiga (RPE) | Recuperación según tu reloj, RPE semanal, zona de descarga y qué tan bien calibras tu RPE |
 | Volumen | Series por músculo contra los rangos productivos, y lo que cambió la encuesta |
-| Peso corporal | Peso y cintura, calorías adaptativas con **Aplicar**, proteína y "¿grasa o músculo?" |
-| 🍽️ Menú | Los 7 días, lista del súper, dieta, "No como" y tus precios |
+| Peso corporal | Peso y cintura, tu gasto real, calorías adaptativas con **Aplicar**, proteína y "¿grasa o músculo?" |
+| 🍽️ Menú | Los 7 días, lista del súper, dieta, "No como", vaciar mi refri, comidas libres y tus precios |
 | Logbook | Todas las series, con filtros |
 | ⚙ Configuración | Enfoque, split, prioridades, duración, equipo y peso |
 | Plan semana · Mesociclo | La semana y el ciclo completo; se pueden recalcular y subir |
@@ -58,7 +58,7 @@ python exportar_demo.py        # regenera app/src/app/demo.generado.ts
 
 | Área | Módulos |
 |---|---|
-| Plan de entreno | `planificar.py` (la semana) · `generador.py` (qué ejercicios) · `entrenador.py` (cuánto peso) · `volumen.py` (cuántas series) · `feedback.py` (encuesta, dolor, preferencias) · `reloj.py` (sueño, pulso, duración real, pasos) · `ejercicios_db.py` (98 ejercicios) · `enfoques.py` (5 enfoques, 4 splits) |
+| Plan de entreno | `planificar.py` (la semana) · `generador.py` (qué ejercicios) · `entrenador.py` (cuánto peso) · `volumen.py` (cuántas series) · `feedback.py` (encuesta, dolor, preferencias) · `reloj.py` (sueño, pulso, HRV, duración real, pasos, deporte) · `ejercicios_db.py` (98 ejercicios) · `enfoques.py` (5 enfoques, 4 splits) |
 | Nutrición | `nutricion.py` (metas y calorías adaptativas) · `menu.py` (menú semanal) · `recetas_mx.py` y `pasos_mx.py` (339 recetas) · `alimentos_mx.py` (95 alimentos) · `productos_mx.py` (precios por tienda) |
 | Correr solo | `nube.py` (GitHub Actions) · `respaldo_semanal.py` y `motor_semanal.py` (la semana, solo si falta) · `exportar_local.py` (datos) · `config_nube.py` (la config en MySQL) · `avisos.py` y `recordatorio.py` (avisos push) |
 | Dashboard y demo | `dashboard.py` · `demo_motor.py` · `simulador.py` (atleta virtual) · `exportar_demo.py` · `exportar_catalogo.py` |

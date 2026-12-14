@@ -59,6 +59,7 @@ instancias/*/
 infinityfree/api/config.php
 app/tests/.semana.js
 app/tests/.salud.js
+app/tests/.hoy.js
 
 # Token de la app de nutricion (se copia a un secreto de GitHub; no se sube)
 NUTRI_TOKEN.txt

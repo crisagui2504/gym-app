@@ -174,8 +174,9 @@ H += [tabla([
      "Menú de 7 días que cumple tus calorías y proteína al menor costo, y la lista del súper.", "Cada semana"],
     ["<b>7. Reloj</b><br/><font size=7.5 color='#5b6475'>reloj.py</font>",
      "Qué noches cuentan como malas, cuánto duran de verdad tus sesiones y si te mueves menos.", "Cada semana y en el check-in"],
-    ["<b>8. Acomodo de la semana</b><br/><font size=7.5 color='#5b6475'>app: semana-plan.ts</font>",
-     "Si mueves un día, cómo reacomodar el resto para que cada músculo se recupere.", "Al momento, en tu teléfono"],
+    ["<b>8. Tu semana y tu sesión de hoy</b><br/><font size=7.5 color='#5b6475'>app: semana-plan.ts, sesion-hoy.ts</font>",
+     "Cómo reacomodar la semana si mueves un día, y cómo ajustar la sesión si tienes prisa o llegas sin energía.",
+     "Al momento, en tu teléfono"],
 ], [4.6 * cm, 9.3 * cm, 3.5 * cm])]
 
 RPE_CAJA = caja(
@@ -270,7 +271,9 @@ H += [P("3. El motor de fuerza: el entrenador", "h1"),
       lista([
           "<b>Corrige tu RPE:</b> la gente suele dejarse ~1 rep más de las que cree; el motor asume 0.5 (conservador).",
           "<b>Suaviza:</b> cada sesión nueva pesa la mitad. Un mal día no hunde el plan y uno bueno no lo dispara.",
-          "<b>Desentrenamiento:</b> si un ejercicio lleva más de 4 semanas sin hacerse, descuenta 1 % por semana.",
+          "<b>Desentrenamiento:</b> si un ejercicio lleva más de 4 semanas sin hacerse, descuenta 1 % por semana. "
+          "Si entrenaste el mismo movimiento con otra variante, casi nada.",
+          "<b>Con lastre</b> (fondos, dominadas) cuenta tu cuerpo más el disco, que es lo que de verdad levantas.",
           "<b>Si tu RPE no informa</b> (siempre el mismo número), no lo usa y vuelve a la doble progresión clásica, con aviso.",
       ]),
       P("Paso 2. El peso para tu siguiente sesión", "h2"),
@@ -344,11 +347,12 @@ H += [P("4. El motor de volumen: cuántas series por músculo", "h1"),
           "<b>Recorte:</b> si la sesión pasa de tu duración o del tope de ejercicios (9 para 80 min), quita primero el "
           "aislamiento que menos vale por minuto. La superserie de brazos se respeta. Y quita un aislamiento que "
           "solo suma a músculos ya pasados de su MRV, aunque sobre tiempo.",
-          "<b>Relleno:</b> si sobra tiempo, suma series de aislamiento a los músculos que van cortos. Nunca lleva un "
-          "músculo arriba de su MAV alto; como mucho +3 series por sesión, +2 por ejercicio y 4 series en total. No "
+          "<b>Relleno:</b> si sobra tiempo, suma series de aislamiento: primero a lo que no llega a su MEV y luego a tus "
+          "prioridades. Nunca pasa del MAV alto; como mucho +3 series por sesión, +2 por ejercicio y 4 en total. No "
           "rellena en la descarga ni en la primera semana de vuelta.",
           "<b>Tu ritmo real:</b> con 3 o más entrenos de Fuerza en tu reloj, el motor deja de usar el tiempo estimado y "
           "usa el tuyo. Si tardas más, la sesión trae menos series; si tardas menos, caben más.",
+          "<b>Rest-Pause y Drop Set:</b> esa última serie cuenta como 1.5.",
       ]),
       P("La encuesta de cada sesión", "h2"),
       P("Al empezar la app te pregunta por las agujetas de la vez anterior, y al terminar por el bombeo y la carga, "
@@ -385,6 +389,8 @@ H += [P("5. El motor de nutrición", "h1"),
           "<b>Báscula quieta y cintura bajando = recomposición:</b> no toca nada, vas bien.",
           "<b>Báscula quieta porque te mueves menos:</b> si tus pasos cayeron 15 % o más, te pide recuperarlos antes "
           "de quitarte comida. 3-4 mil pasos valen lo mismo que el ajuste más chico.",
+          "<b>Tu gasto real:</b> con 5 días bien anotados de cada 14, cruza lo que comes con lo que cambia tu peso. Si la "
+          "báscula no se mueve porque comes 300 kcal o más fuera de tu meta, te pide cumplirla en vez de cambiarla.",
       ]),
       P("¿Grasa o músculo?", "h2"),
       P("Cruza tu peso y tu cintura con tu fuerza de las últimas 3 semanas y tu proteína de las últimas 2:", "junto"),
@@ -407,6 +413,8 @@ H += [P("5. El motor de nutrición", "h1"),
       P("La variedad se cuida con \"costos virtuales\": repetir una receta en la semana cuesta de más, cada receta tiene "
         "un tope de veces y un ingrediente nuevo cuesta un poco (así la lista del súper no crece de más). La comida se "
         "cocina para 2 días, y la lista sale por tienda con paquetes reales (Chedraui, Walmart, Sam's, 3B, mercado)."),
+      P("Puedes pedirle que use primero lo que ya tienes en el refri y reservar comidas libres: lo demás de ese día se ajusta. "
+        "Si aceptas un cambio de calorías a media semana, conserva tus recetas y solo cambia las porciones."),
       P("7. El reloj", "h1"),
       P("Cada 1-2 semanas exportas tus datos de Apple Salud y los importas en la app (Historial, Tu reloj). El archivo se "
         "lee en tu teléfono y solo suben totales por día: nunca el pulso minuto a minuto. El motor los usa así:"),
@@ -415,6 +423,7 @@ H += [P("5. El motor de nutrición", "h1"),
           ["<b>Sueño</b>", "Noche mala: suma a los días malos que adelantan la descarga.", "Menos de 5 h en una noche completa"],
           ["<b>Pulso al dormir</b>", "Noche mala: la señal clásica de fatiga o de que te estás enfermando.",
            "5 o más latidos sobre tu base de las últimas 4 semanas"],
+          ["<b>HRV</b>", "Noche mala: los latidos varían menos cuando aún no te recuperas.", "Por debajo de tu rango de 4 semanas"],
           ["<b>Entrenos de Fuerza</b>", "Cuánto duran de verdad tus sesiones, y los días que entrenaste sin anotarlo.",
            "3 o más sesiones para calibrar el tiempo"],
           ["<b>Pasos</b>", "Explican por qué se frena la báscula, antes de bajar calorías.", "Caída de 15 % contra las 3 semanas previas"],
@@ -422,7 +431,7 @@ H += [P("5. El motor de nutrición", "h1"),
       ], [3.4 * cm, 8.4 * cm, 5.6 * cm]), Spacer(1, 4),
       P("Las noches de menos de 3 h no cuentan: casi siempre es que no traías el reloj puesto. Las calorías del reloj no se "
         "usan, porque se equivocan 20-40 %.", "pequeno"),
-      P("8. El acomodo de la semana (en tu teléfono)", "h1"),
+      P("8. Tu semana y tu sesión de hoy (en tu teléfono)", "h1"),
       P("Cuando mueves un día (o usas \"Con mañana\"), la app reacomoda el resto para que ningún músculo se "
         "vuelva a cargar antes de recuperarse:"),
       lista([
@@ -431,6 +440,14 @@ H += [P("5. El motor de nutrición", "h1"),
           "si es chico. Volver a cargarlo antes suma un \"choque\", que pesa el doble si es al día siguiente.",
           "Prueba <b>todos</b> los órdenes posibles de las sesiones que quedan (hasta 120) y elige el de menos "
           "choque. Mover una sesión cuesta un poco, para no revolverte la semana sin necesidad.",
+          "Nutri cambia las calorías de esos días y el recordatorio sigue tu nuevo orden.",
+      ]),
+      P("Y al empezar la sesión puedes ajustarla sin tocar tu plan:", "junto"),
+      lista([
+          "<b>¿Tienes 45 o 30 min?</b> Quita el cardio, junta músculos contrarios en superserie y luego quita el accesorio que "
+          "menos aporta por minuto. Lo pesado (Bloque A) se queda.",
+          "<b>¿Sin energía o dormiste mal?</b> ~5 % menos de peso y nada al fallo.",
+          "<b>Back-off:</b> al terminar tu Top Set, calcula su peso con las reps y el RPE que de verdad hiciste.",
       ])]
 
 # ── 9. Seguridad y dónde corre ─────────────────────────────────────────────────
@@ -439,7 +456,7 @@ H += [P("9. Lo que nunca se rompe", "h1"),
         "no se publica:", "junto"),
       tabla([
           ["Prueba", "Qué revisa"],
-          ["Motor", "Las reglas una por una (62 secciones): ciclo, reingreso, pesos, volumen, nutrición, reloj, nube..."],
+          ["Motor", "Las reglas una por una (67 secciones): ciclo, reingreso, pesos, volumen, nutrición, reloj, nube..."],
           ["Menú", "Calorías, proteína, dietas, variedad y presupuesto."],
           ["Funcional", "El dashboard, la demo y los estilos de las apps."],
           ["Calidad del plan", "35 casos: generación del plan, progresión, ciclo, descargas y casos límite."],

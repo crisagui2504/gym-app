@@ -64,6 +64,25 @@ export function claveEleccion(d: MenuDia, c: MenuComida): string {
   return `${c.sobras?.de ?? d.fecha}|${c.tiempo}`;
 }
 
+/** Si el motor rehizo el menu de ESTA semana (aceptaste un ajuste de calorias), "la opcion 2"
+ *  ya puede ser otra receta: se busca la que habias elegido y, si ya no esta, se suelta. */
+export function conservarEleccion(viejo: MenuSemana | null, nuevo: MenuSemana, eleccion: Record<string, number>): Record<string, number> {
+  if (!viejo || viejo.semana_inicio !== nuevo.semana_inicio) return eleccion;
+  const out = { ...eleccion };
+  for (const d of nuevo.dias) {
+    for (const c of d.comidas) {
+      const clave = claveEleccion(d, c);
+      const antes = viejo.dias.find((x) => x.fecha === d.fecha)?.comidas.find((x) => x.tiempo === c.tiempo);
+      if (c.sobras || !eleccion[clave] || !antes) continue;
+      const receta = elegida(antes, eleccion[clave]).receta;
+      const idx = [c, ...(c.alternativas ?? [])].findIndex((x) => x.receta === receta);
+      if (idx > 0) out[clave] = idx;
+      else delete out[clave];
+    }
+  }
+  return out;
+}
+
 export function comidasDelDia(d: MenuDia, eleccion: Record<string, number>): MenuComida[] {
   return d.comidas.map((c) => elegida(c, eleccion[claveEleccion(d, c)] ?? 0));
 }

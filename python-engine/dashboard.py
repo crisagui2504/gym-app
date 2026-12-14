@@ -680,9 +680,10 @@ def _card_calorias(cfg: dict, dfp: pd.DataFrame, tc: float | None) -> html.Div:
     tendencia real del peso (nutricion.evaluar)."""
     enf = ENFOQUES.get(cfg.get("enfoque"), ENFOQUES["recomposicion"])
     m = nutricion.metas(cfg)
-    ev = nutricion.evaluar(cfg, dfp, tc, pasos=nutricion.pasos_reloj(CSV_PATH.parent))
+    ev = nutricion.evaluar(cfg, dfp, tc, pasos=nutricion.pasos_reloj(CSV_PATH.parent),
+                           dfn=nutricion.leer_nutricion_csv(CSV_PATH.parent))      # lo mismo que ve Nutri
     lo, hi = ev["objetivo"]
-    t = ev["tendencia"]
+    t = None if ev["tendencia"] is None else round(ev["tendencia"], 2) + 0.0      # nunca "-0.00"
     rango = f"{lo:+.2f}% a {hi:+.2f}%"
     estado = ev["estado"]
     boton = []
@@ -709,6 +710,10 @@ def _card_calorias(cfg: dict, dfp: pd.DataFrame, tc: float | None) -> html.Div:
         msg = (f"Tendencia {t:+.2f}%/semana, por ENCIMA del objetivo ({rango}), pero tus pasos bajaron "
                f"de {p['antes']:,} a {p['semana']:,} al día (reloj). Recupéralos antes de comer menos: "
                "3-4 mil pasos valen lo mismo que el ajuste mínimo de calorías.")
+    elif estado == "adherencia":
+        color = WARN
+        consejo = nutricion.consejo_calorias(ev)
+        msg = f"Tendencia {t:+.2f}%/semana, fuera del objetivo ({rango}). {consejo[0].upper()}{consejo[1:]}."
     else:
         color = WARN
         d = ev["kcal_delta"]
@@ -733,11 +738,92 @@ def _card_calorias(cfg: dict, dfp: pd.DataFrame, tc: float | None) -> html.Div:
                  + ". Misma suma en la semana: se come más los días que se gasta más.",
                  style={"color": MUTED, "fontSize": "12px", "marginBottom": "8px"}),
         html.P(msg, style={"color": TEXT, "fontSize": "13px", "margin": "0"}),
+        *_gasto_real(ev),
         *boton,
         html.P("Se ajusta de a poco (100-300 kcal) y se reevalúa cada 2 semanas: el peso de un día "
                "varía 1-2 kg por agua y comida; lo que cuenta es la tendencia.",
                style={"color": MUTED, "fontSize": "11px", "margin": "10px 0 0"}),
     ])
+
+
+def _gasto_real(ev: dict) -> list:
+    """Tu gasto real (TDEE) y el peso sin el ruido del agua, si hay datos para calcularlos."""
+    out = []
+    if ev.get("peso_ewma") is not None:
+        out.append(("⚖️ Peso sin el ruido del agua", f"{ev['peso_ewma']:.1f} kg"))
+    td = ev.get("tdee")
+    if td:
+        out += [("🔥 Tu gasto real", f"~{td['tdee']:,} kcal/día"),
+                ("🍽️ Lo que anotas", f"~{td['ingesta_media']:,} kcal ({td['desvio_meta']:+,} vs tu meta)"),
+                ("📋 Días completos", f"{td['dias_completos']} de {td['ventana_dias']}")]
+    if not out:
+        return []
+    pie = ("El gasto real sale de cruzar lo que anotas en Nutri con cómo cambia tu peso (solo días con 3 o más comidas)."
+           if td else f"Para calcular tu gasto real, anota las comidas completas en Nutri al menos "
+                      f"{nutricion.DIAS_TDEE_MIN} días de cada 14.")
+    return [html.Div([html.Div([html.Div(k, style={"color": MUTED, "fontSize": "12px"}),
+                                html.Div(v, style={"color": TEXT, "fontWeight": "700", "fontSize": "14px"})],
+                               style={"minWidth": "150px"}) for k, v in out],
+                     style={"display": "flex", "flexWrap": "wrap", "gap": "12px 20px", "marginTop": "12px"}),
+            html.P(pie, style={"color": MUTED, "fontSize": "11px", "margin": "6px 0 0"})]
+
+
+def _card_reloj() -> html.Div | None:
+    """Lo que vio el reloj los ultimos 7 dias contra tu propia base: es lo que usa el
+    motor para adelantar la descarga (reloj.dias_malos)."""
+    if _es_demo():
+        return None
+    import reloj as rlj
+    dias, entrenos = rlj.leer_csv(CSV_PATH.parent)
+    r = rlj.resumen_reloj(dias, entrenos)
+    if not r["tiene_datos"]:
+        return _card([
+            html.Div("⌚ Tu reloj", style={"color": TEXT, "fontWeight": "700", "fontSize": "15px", "marginBottom": "6px"}),
+            html.P("Todavía no hay datos. En la app: Historial → Tu reloj → Importar de Salud.",
+                   style={"color": MUTED, "fontSize": "13px", "margin": "0"})], {"marginBottom": "16px"})
+    ultimo = max([x for x in (dias["fecha"].max() if not dias.empty else None,
+                              entrenos["inicio"].max() if not entrenos.empty else None) if x is not None])
+    viejo = (pd.Timestamp(date.today()) - ultimo.normalize()).days
+
+    def dato(nombre: str, valor: str, pie: str, alerta: bool = False) -> html.Div:
+        return html.Div([html.Div(nombre, style={"color": MUTED, "fontSize": "12px"}),
+                         html.Div(valor, style={"color": WARN if alerta else TEXT, "fontWeight": "800", "fontSize": "18px"}),
+                         html.Div(pie, style={"color": MUTED, "fontSize": "11px"})], style={"minWidth": "140px"})
+
+    sh, ps, pb, hs, hb, hu = (r[k] for k in ("sueno_h", "pulso_sem", "pulso_base", "hrv_sem", "hrv_base", "hrv_umbral"))
+    datos = [
+        dato("😴 Sueño", f"{sh:.1f} h" if sh is not None else "—",
+             f"{r['sueno_noches']} noches · meta {rlj.SUENO_META_H:g} h" if sh is not None else "sin noches completas",
+             sh is not None and sh < rlj.SUENO_META_H),
+        dato("❤️ Pulso al dormir", f"{ps:.0f} lpm" if ps is not None else "—",
+             f"tu base: {pb:.0f}" if pb is not None else f"tu base necesita {rlj.BASE_NOCHES_MIN} noches",
+             ps is not None and pb is not None and ps >= pb + rlj.PULSO_ALTO_LPM),
+        dato("📈 HRV", f"{hs:.0f} ms" if hs is not None else "—",
+             f"tu base: {hb:.0f} · baja si cae a {hu:.0f}" if hb is not None else "sin base todavía",
+             hs is not None and hu is not None and hs <= hu),
+        dato("👟 Pasos", f"{r['pasos']['semana']:,}" if r["pasos"] else "—",
+             f"{r['pasos']['cambio'] * 100:+.0f} % vs 3 semanas previas" if r["pasos"] else "faltan días",
+             bool(r["pasos"]) and r["pasos"]["cambio"] <= -nutricion.PASOS_CAIDA_CHECKIN),
+    ]
+    malos, n = r["dias_malos"], len(r["dias_malos"])
+    from feedback import DIAS_MALOS_DELOAD
+    nombres = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+    lineas = [(f"{n} noche{'s' if n != 1 else ''} mala{'s' if n != 1 else ''} esta semana (con {DIAS_MALOS_DELOAD} se "
+               "adelanta la descarga): " + "; ".join(f"{nombres[f.weekday()]} {f.day}, {m}" for f, m in sorted(malos.items())) + ".")
+              if n else "Ninguna noche mala esta semana: la recuperación va bien."]
+    if r["deportes"]:
+        lineas.append("Deporte: " + " · ".join(
+            f"{nombres[x['fecha'].weekday()]} {x['fecha'].day}, {x['nombre']} {x['minutos']} min"
+            + (f" a {x['pulso_prom']} lpm" if x["pulso_prom"] else "") for x in r["deportes"]) + ".")
+    if viejo >= 8:
+        lineas.append(f"Tus datos son de hace {viejo} días: vuelve a importar desde Salud para que cuenten esta semana.")
+    return _card([
+        html.Div("⌚ Recuperación según tu reloj (últimos 7 días)",
+                 style={"color": TEXT, "fontWeight": "700", "fontSize": "15px", "marginBottom": "10px"}),
+        html.Div(datos, style={"display": "flex", "flexWrap": "wrap", "gap": "14px 24px"}),
+        *[html.P(x, style={"color": WARN if (i == 0 and n >= 2) or x.startswith("Tus datos son") else TEXT,
+                           "fontSize": "13px", "margin": "10px 0 0"}) for i, x in enumerate(lineas)],
+    ], {"marginBottom": "16px"})
 
 
 def _card_proteina(cfg: dict) -> html.Div:
@@ -993,11 +1079,14 @@ def _tabla_plan(df: pd.DataFrame) -> dash_table.DataTable | html.Div:
         # la encuesta (series por musculo + bienestar) igual que en el motor
         import feedback as _fbk
         import reloj as _rlj
+        from generador import obtener_plan as _obtener_plan
         _enc = _fbk.leer_csv(CSV_PATH.parent)
         _rdias, _rentr = _rlj.leer_csv(CSV_PATH.parent)     # el reloj, como en el motor
         semana, reingreso, _avisos = decidir_semana(df, objetivo, inicio, _enc, reloj=_rdias)
-        ajustes, dolor = _fbk.ajustes_para(_enc, objetivo, inicio)
-        filas = generar_filas(df, objetivo.isoformat(), semana, reingreso=reingreso,
+        ajustes, dolor = _fbk.ajustes_para(_enc, objetivo, inicio, historial=df)
+        filas = generar_filas(df, objetivo.isoformat(), semana,
+                              plan=_obtener_plan(objetivo, historial=df, inicio=inicio),
+                              reingreso=reingreso,
                               ajustes=ajustes, dolor=dolor,
                               preferencias=_fbk.leer_preferencias_csv(CSV_PATH.parent),
                               ritmo=_rlj.ritmo_sesiones(_rentr, df, objetivo)[0])
@@ -1054,8 +1143,7 @@ def _tabla_mesociclo(df: pd.DataFrame):
     con tu rendimiento real."""
     try:
         from datetime import timedelta
-        from planificar import generar_filas, lunes_objetivo
-        from generador import ciclo_mesociclo
+        from planificar import estado_ciclo, generar_filas, lunes_objetivo
         from dotenv import load_dotenv
 
         load_dotenv()
@@ -1065,19 +1153,29 @@ def _tabla_mesociclo(df: pd.DataFrame):
             if os.getenv("SEMANA_SIGUIENTE") else lunes_objetivo()
         )
         inicio = date.fromisoformat(inicio_env) if inicio_env else objetivo
-        ciclo = ciclo_mesociclo(objetivo)
-        cycle_start = inicio + timedelta(days=ciclo * 35)
+        _, ciclo, cycle_start, _ = estado_ciclo(df, objetivo, inicio)
         demo_semanas = None
         if _es_demo():
             # demo: las 5 semanas del escenario (tipo de entreno elegido en la demo)
             import demo_motor
             demo_semanas = demo_motor.escenario(_demo_cfg())["semanas"]
+        else:
+            import feedback as _fbk
+            import reloj as _rlj
+            _enc = _fbk.leer_csv(CSV_PATH.parent)
+            _, _rentr = _rlj.leer_csv(CSV_PATH.parent)
+            _ajustes, _dolor = _fbk.ajustes_para(_enc, objetivo, inicio, historial=df)
+            _prefs = _fbk.leer_preferencias_csv(CSV_PATH.parent)
+            _ritmo = _rlj.ritmo_sesiones(_rentr, df, objetivo)[0]
+            _plan_ciclo = generar_plan(cargar_config(), ciclo=ciclo)
 
         filas_all: list[dict] = []
         for sem in (1, 2, 3, 4, 5):
             fecha = cycle_start + timedelta(days=(sem - 1) * 7)
             filas_sem = ([f for d in range(1, 8) for f in demo_semanas[sem][d]] if demo_semanas
-                         else generar_filas(df, fecha.isoformat(), sem))
+                         else generar_filas(df, fecha.isoformat(), sem, plan=_plan_ciclo,
+                                            ajustes=_ajustes, dolor=_dolor,
+                                            preferencias=_prefs, ritmo=_ritmo))
             for f in filas_sem:
                 if not f.get("tecnica"):
                     continue
@@ -1347,17 +1445,20 @@ def _subir_config() -> None:
 
 def _menu_actual(forzar: bool = False):
     """El menu de la semana objetivo: el guardado si sigue vigente (misma semana y
-    misma meta); si no, uno nuevo. En demo nunca se guarda nada."""
+    misma meta). Si solo cambiaron tus calorias, el mismo con otras porciones; si no,
+    uno nuevo. En demo nunca se guarda nada."""
     import menu as mnu
     from planificar import lunes_objetivo
     cfg = _menu_cfg()
     lunes = lunes_objetivo()
     meta = nutricion.metas(cfg)
+    conservar = None
     if not _es_demo() and not forzar:
         m = mnu.leer_local()
         if (m and m.get("semana_inicio") == lunes.isoformat()
-                and m.get("meta", {}).get("kcal") == meta["kcal"]
-                and m.get("meta", {}).get("proteina_min") == meta["proteina_min"]
+                and (m.get("refrigerador") or []) == sorted(set(cfg.get("menu_refrigerador") or []) - mnu.excluidos(cfg))
+                and sorted((x["dia"], x["tiempo"]) for x in m.get("comidas_libres") or [])
+                == sorted((d, x["tiempo"]) for d, x in mnu.comidas_libres_de(cfg).items())
                 and (m.get("hogar") or {}).get("factor", 1) == mnu.factor_hogar(cfg)
                 and (m.get("dieta") or {}).get("id") == mnu.dieta_de(cfg)[0]
                 and (m.get("dieta") or {}).get("nombre") == mnu.dieta_de(cfg)[1]["nombre"]
@@ -1370,9 +1471,12 @@ def _menu_actual(forzar: bool = False):
                 and m.get("sobras") == bool(cfg.get("menu_sobras", True))
                 and m.get("tiendas_usadas") == sorted(mnu.tiendas_de(cfg) or [t for t, _ in _TIENDAS_OPC],
                                                       key=[t for t, _ in _TIENDAS_OPC].index)):
-            return m
+            if (m.get("meta", {}).get("kcal") == meta["kcal"]
+                    and m.get("meta", {}).get("proteina_min") == meta["proteina_min"]):
+                return m
+            conservar = mnu.recetas_de(m)
     try:
-        m = mnu.generar_menu(cfg, lunes)
+        m = mnu.generar_menu(cfg, lunes, conservar=conservar)
     except ValueError as e:
         return str(e)
     if not _es_demo():
@@ -1420,6 +1524,10 @@ def _menu_vista(m) -> html.Div:
                             style={"color": ACCENT, "fontSize": "12px", "marginTop": "2px"})] if c.get("sobras") else []),
                 *([html.Div("🍳 Cocina el doble: rinde para hoy y mañana.",
                             style={"color": ACCENT, "fontSize": "12px", "marginTop": "2px"})] if c.get("rinde") else []),
+                *([html.Div("🧊 De tu refri: " + ", ".join(i["nombre"].lower() for i in c["ingredientes"]
+                                                         if i["id"] in (m.get("refrigerador") or [])) + ".",
+                            style={"color": ACCENT2, "fontSize": "12px", "marginTop": "2px"})]
+                  if any(i["id"] in (m.get("refrigerador") or []) for i in c["ingredientes"]) else []),
                 html.Div(", ".join(i["texto"] for i in c["ingredientes"]),
                          style={"color": MUTED, "fontSize": "12px", "marginTop": "2px"}),
                 *([html.Div(c["como"], style={"color": MUTED, "fontSize": "11px", "fontStyle": "italic",
@@ -1557,7 +1665,7 @@ def _tab_menu_children() -> html.Div:
         style_data_conditional=[{"if": {"column_id": "precio"}, "fontWeight": "700", "color": ACCENT}],
     )
     controles = _card([
-        html.Div("Comida mexicana de diario (≈ 50 opciones por tiempo) que llega a tus calorías y a tu proteína "
+        html.Div("Comida mexicana de diario (339 recetas) que llega a tus calorías y a tu proteína "
                  "al menor costo, con el tipo de dieta que sigas. Si algo no te gusta o no lo comes, quítalo y "
                  "genera otro.",
                  style={"color": MUTED, "fontSize": "13px", "marginBottom": "12px"}),
@@ -1600,6 +1708,27 @@ def _tab_menu_children() -> html.Div:
             html.P("También se marcan con 👎 en la app. Cuentan desde el siguiente menú que generes.",
                    style={"color": MUTED, "fontSize": "11px", "margin": "6px 0 0"}),
         ], style={"marginTop": "14px"}),
+        html.Div([
+            html.Div([
+                html.Label("🧊 Vaciar mi refri", style=_LABEL_STYLE),
+                dcc.Dropdown(id="menu-refri", multi=True, className="dash-dropdown", style=_DD_STYLE,
+                             placeholder="Lo que ya tienes abierto…",
+                             options=[{"label": a.nombre, "value": a.id}
+                                      for a in sorted(alx.ALIMENTOS.values(), key=lambda a: a.nombre)],
+                             value=[x for x in (cfg.get("menu_refrigerador") or []) if x in alx.ALIMENTOS]),
+                html.P("El menú usa eso primero. Quítalo de aquí cuando se acabe.",
+                       style={"color": MUTED, "fontSize": "11px", "margin": "6px 0 0"})]),
+            html.Div([
+                html.Label("🎉 Comidas libres", style=_LABEL_STYLE),
+                dcc.Dropdown(id="menu-libres", multi=True, className="dash-dropdown", style=_DD_STYLE,
+                             placeholder="Cuándo comes fuera…",
+                             options=[{"label": f"{mnu.NOMBRES_DIA[d - 1]} · {_ETIQ_TIEMPO[t]}", "value": f"{d}:{t}"}
+                                      for d in range(1, 8) for t in ("desayuno", "comida", "cena")],
+                             value=[f"{d}:{x['tiempo']}" for d, x in mnu.comidas_libres_de(cfg).items()]),
+                html.P("Una por día. Las otras comidas de ese día bajan para que te quepa, y no se compra nada para ella.",
+                       style={"color": MUTED, "fontSize": "11px", "margin": "6px 0 0"})]),
+        ], style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(240px, 1fr))", "gap": "14px",
+                  "marginTop": "14px"}),
         dcc.Checklist(id="menu-supl", options=[{"label": " Permitir proteína en polvo (solo si con comida no llego)",
                                                 "value": "si"}],
                       value=["si"] if cfg.get("menu_suplementos") else [],
@@ -1756,6 +1885,7 @@ def _build_layout(df: pd.DataFrame, estado: str) -> html.Div:
                     html.P(_cal[1], style={"color": TEXT, "fontSize": "13px", "margin": "0"}),
                   ], {"marginBottom": "16px", "border": f"1px solid {_cal[0]}"})]
                   if (_cal := _mensaje_calibracion(df)) else []),
+                *([_cr] if (_cr := _card_reloj()) else []),
                 _card(dcc.Graph(figure=_fig_rpe(df), config={"displayModeBar": False})),
                 html.Div([
                     _card([
@@ -2325,6 +2455,7 @@ def _aplicar_kcal(n_clicks, delta):
     nutricion.aplicar_ajuste_kcal(int(delta))
     _subir_config()
     nutricion.subir_meta_en_segundo_plano()
+    _en_segundo_plano(nutricion.regenerar_menu_activo)
     return _panel_peso()
 
 
@@ -2343,12 +2474,16 @@ def _aplicar_kcal(n_clicks, delta):
     State("menu-estrategia", "value"),
     State("menu-sobras", "value"),
     State("menu-tiendas", "value"),
+    State("menu-refri", "value"),
+    State("menu-libres", "value"),
     prevent_initial_call=True,
 )
 def _generar_menu_cb(n_clicks, excluir, supl, presupuesto=None, adultos=1, ninos=0, dieta=None, enfasis=None,
-                     no_recetas=None, no_alimentos=None, estrategia=None, sobras=("si",), tiendas=None):
+                     no_recetas=None, no_alimentos=None, estrategia=None, sobras=("si",), tiendas=None,
+                     refri=None, libres=None):
     """Otro menu (otra semilla) con lo que no comes. En demo no se guarda nada."""
     import random
+    import alimentos_mx as alx
     import menu as mnu
     from planificar import lunes_objetivo
     def entero(v, lo, hi, defecto):
@@ -2364,6 +2499,10 @@ def _generar_menu_cb(n_clicks, excluir, supl, presupuesto=None, adultos=1, ninos
              "menu_enfasis": enfasis if enfasis in mnu.ENFASIS else "equilibrado",
              "menu_estrategia": estrategia if estrategia in (*mnu.ESTRATEGIAS, "auto") else "auto",
              "menu_sobras": bool(sobras),
+             "menu_refrigerador": sorted({x for x in refri or [] if x in alx.ALIMENTOS}),
+             # una comida libre por dia (la primera que elegiste de cada uno)
+             "menu_comidas_libres": [f"{d}:{x['tiempo']}" for d, x in sorted(
+                 mnu.comidas_libres_de({"menu_comidas_libres": libres or []}).items())],
              # todas marcadas (o ninguna) = todas las tiendas
              "menu_tiendas": [] if not tiendas or len(set(tiendas)) >= len(_TIENDAS_OPC) else sorted(set(tiendas))}
     if not _es_demo():
