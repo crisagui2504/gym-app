@@ -31,7 +31,8 @@ import pandas as pd
 
 import ejercicios_db as db
 
-AJUSTE_MIN, AJUSTE_MAX = -2, 3      # series por musculo y semana respecto al plan base
+AJUSTE_MIN, AJUSTE_MAX = -2, 3      # series por musculo y semana respecto al plan base (encuesta)
+TOTAL_MIN, TOTAL_MAX = -4, 5        # encuesta + lo aprendido de tus ciclos
 SERIES_MAX_FILA = 5                 # nunca mas de 5 series en un mismo ejercicio
 SERIES_MIN_FILA = 2                 # quitar series no deja un ejercicio en 1
 EXTRA_MAX_DIA = 3                   # una sesion no crece mas de 3 series (cabe en el tiempo)
@@ -150,11 +151,19 @@ def sustituir_por_dolor(plan: list, dolor: dict[str, int]) -> tuple[list, list[s
     return nuevo, avisos
 
 
-def aplicar_ajustes(filas: list[dict], ajustes: dict[str, int], dolor: dict[str, int]) -> list[str]:
+def aplicar_ajustes(filas: list[dict], ajustes: dict[str, int], dolor: dict[str, int],
+                    personal: dict[str, int] | None = None) -> list[str]:
     """Suma/quita series (en sitio) a los ejercicios de VOLUMEN de cada musculo,
-    repartidas por turnos entre sus ejercicios de la semana. Devuelve avisos."""
-    if not ajustes and not dolor:
+    repartidas por turnos entre sus ejercicios de la semana. Devuelve avisos.
+    personal: lo que el motor aprendio de tus ciclos (aprendizaje.py); se suma a la
+    encuesta, con los mismos limites por ejercicio y por sesion."""
+    personal = personal or {}
+    if not ajustes and not dolor and not personal:
         return []
+    encuesta = ajustes
+    ajustes = {m: max(TOTAL_MIN, min(TOTAL_MAX, encuesta.get(m, 0) + personal.get(m, 0)))
+               for m in {*encuesta, *personal}}
+    ajustes = {m: k for m, k in ajustes.items() if k}
     cat = _por_nombre()
     avisos: list[str] = []
     extra_dia: dict[int, int] = {}
@@ -197,12 +206,17 @@ def aplicar_ajustes(filas: list[dict], ajustes: dict[str, int], dolor: dict[str,
             signo = "+" if k > 0 else "-"
             motivo = ("te recuperas de sobra" if k > 0
                       else "dolor muscular que no se va o carga excesiva")
+            origen = "por tu encuesta"
+            if personal.get(musculo) and not encuesta.get(musculo):
+                origen, motivo = "por tus ciclos anteriores", "es lo que mejor recuperas"
+            elif personal.get(musculo):
+                origen, motivo = "por tu encuesta y tus ciclos anteriores", "se suman las dos"
             avisos.append(f"{musculo}: {signo}{hechos} series ({motivo})")
             for f in cand:
                 if f.get("_marcado"):
                     continue
                 f["_marcado"] = True
-                f["notas"] = (f"Volumen {musculo} {signo}{hechos} por tu encuesta ({motivo}). "
+                f["notas"] = (f"Volumen {musculo} {signo}{hechos} {origen} ({motivo}). "
                               f"{f['notas'] or ''}").strip()[:255]
     for f in filas:
         f.pop("_marcado", None)

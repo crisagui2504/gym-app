@@ -74,6 +74,7 @@ class Perfil:
     estres: dict = field(default_factory=dict)  # semana -> factor de rendimiento (0.9 = -10%)
     adherencia: float = 1.0          # probabilidad de ir a cada dia de gym
     arranque: float = 0.65           # sin peso sugerido, elige esta fraccion de su 1RM
+    ideal: float | None = None       # series duras por musculo y semana con las que MAS gana (None: no depende)
 
 
 def _fuerza_inicial(e: db.Ejercicio, rng: random.Random, nivel: float) -> float:
@@ -220,10 +221,48 @@ class Atleta:
         self._adaptar(getattr(self, "_duras", None) or {}, getattr(self, "_total_duras", 0), semana_idx)
         self._duras, self._total_duras = {}, 0
 
+    def _musculo(self, nombre: str) -> str | None:
+        e = {x.nombre: x for x in db.EJERCICIOS}.get(nombre)
+        return e.musculo if e else None
+
+    def _por_musculo(self, duras: dict[str, int]) -> dict[str, float]:
+        """Series duras de la semana por musculo, con el mismo conteo que el motor."""
+        import volumen as vol
+        from aprendizaje import MUSCULO_A_GRUPO
+        tot: dict[str, float] = {}
+        for nombre, h in duras.items():
+            for grupo, v in vol.aporte_por_grupo(nombre, float(h)).items():
+                tot[grupo] = tot.get(grupo, 0.0) + v
+        return {m: tot.get(g, 0.0) for m, g in MUSCULO_A_GRUPO.items()}
+
+    def respuesta(self, series: float) -> float:
+        """Su curva personal: sube hasta `ideal`, aguanta un 30 % mas y luego se pasa."""
+        x = series / self.p.ideal
+        if x <= 1.0:
+            return (1 - math.exp(-3 * x)) / (1 - math.exp(-3)) if x > 0.5 else max(0.0, 1.6 * x)
+        return 1.0 if x <= 1.3 else max(-0.5, 1 - 2.0 * (x - 1.3))
+
+    def encuesta(self, lunes: date, series: dict[str, float]) -> list[dict]:
+        """Lo que contestaria: agujetas que no se van si se paso, recuperado de sobra si hizo poco."""
+        out = []
+        for m, h in series.items():
+            if not h or not self.p.ideal:
+                continue
+            x = h / self.p.ideal
+            agujetas = 3 if x > 1.3 else 1 if x < 0.7 else 2
+            if self.rng.random() < 0.2:               # uno no contesta perfecto
+                agujetas = self.rng.choice([1, 2, 3])
+            out.append({"fecha": lunes + timedelta(days=5), "tipo": "musculo", "clave": m, "bombeo": 2, "carga": 2,
+                        "agujetas": agujetas, "dolor": None})
+        return out
+
     def _adaptar(self, duras: dict[str, int], total_duras: int, semana_idx: int) -> None:
         g = self.p.ganancia
+        por_musculo = self._por_musculo(duras)
         for nombre, h in duras.items():
             dosis = 1 - math.exp(-h / 3)
+            if self.p.ideal:
+                dosis *= self.respuesta(por_musculo.get(self._musculo(nombre), 0.0))
             if nombre in self.fuerza:
                 # 1 al empezar, 0 al llegar al techo (rendimientos decrecientes)
                 margen = max(0.0, 1 - (self.fuerza[nombre] / self.inicial[nombre] - 1) / (self.p.techo - 1))
@@ -244,8 +283,11 @@ class Atleta:
 
 def simular(perfil: Perfil, semanas: int = 20, semilla: int = 1, config: dict | None = None,
             inicio: date = date(2026, 1, 5), diario: bool = False,
-            devolver_historial: bool = False) -> dict:
-    """Corre el motor contra el atleta. Devuelve metricas de entrenador."""
+            devolver_historial: bool = False, aprender: bool = False, encuesta: bool = False) -> dict:
+    """Corre el motor contra el atleta. Devuelve metricas de entrenador.
+    aprender: usa aprendizaje.py (series segun sus propios ciclos). encuesta: el atleta contesta la encuesta."""
+    import aprendizaje as apr
+    import feedback as fbk
     import planificar as pl
     from generador import generar_plan
 
@@ -255,12 +297,23 @@ def simular(perfil: Perfil, semanas: int = 20, semilla: int = 1, config: dict | 
     hist = pd.DataFrame()
     semanas_info = []
     saltos_reales: list[float] = []
+    respuestas: list[dict] = []
+    aprendido: dict = {}
+    ajuste_semanal: list[dict] = []
+    from enfoques import SPLITS
+    dias_gym = len(SPLITS[cfg["split"]].dias_pesas)
     for w in range(semanas):
         lunes = inicio + timedelta(weeks=w)
         semana, reingreso, avisos = pl.decidir_semana(hist, lunes, inicio)
         plan = generar_plan(cfg, ciclo=w // 5)
+        fb = fbk.normalizar(pd.DataFrame(respuestas)) if encuesta and respuestas else pd.DataFrame()
+        extra = {"ajustes": fbk.ajustes_para(fb, lunes, inicio, historial=hist, dias_gym=dias_gym)[0]} if len(fb) else {}
+        if aprender:
+            aprendido = pl.volumen_aprendido(hist, lunes, inicio, fb, cfg)
+            extra["personal"] = apr.ajustes(aprendido)
+        ajuste_semanal.append(dict(extra.get("personal") or {}))
         filas = pl.generar_filas(hist, lunes.isoformat(), semana, plan=plan, reingreso=reingreso,
-                                 duracion_min=cfg.get("duracion_min", 90))
+                                 duracion_min=cfg.get("duracion_min", 90), **extra)
         # lo que se LEVANTO la ultima vez por ejercicio y tecnica (la app puede
         # haberlo subido o bajado dentro de la sesion)
         levantado = {}
@@ -290,12 +343,16 @@ def simular(perfil: Perfil, semanas: int = 20, semilla: int = 1, config: dict | 
                 nuevas += atleta.entrenar_semana(del_dia, lunes, w, adaptar=False)
             atleta.cerrar_semana(w)
         else:
-            nuevas = atleta.entrenar_semana(filas, lunes, w)
+            nuevas = atleta.entrenar_semana(filas, lunes, w, adaptar=False)
+            if encuesta:
+                respuestas += atleta.encuesta(lunes, atleta._por_musculo(getattr(atleta, "_duras", None) or {}))
+            atleta.cerrar_semana(w)
         semanas_info.append({"semana": w, "meso": semana, "reingreso": reingreso,
                              "avisos": avisos, "fatiga": atleta.fatiga, "sesiones": len({r["fecha_entreno"] for r in nuevas})})
         if nuevas:
             hist = pd.DataFrame(nuevas) if hist.empty else pd.concat([hist, pd.DataFrame(nuevas)], ignore_index=True)
     res = evaluar(atleta, semanas_info, saltos_reales)
+    res["aprendido"], res["ajuste_semanal"] = aprendido, ajuste_semanal
     if devolver_historial:
         res["historial"] = hist      # para la demo (exportar_demo.py)
     return res

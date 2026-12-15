@@ -137,15 +137,13 @@ def _ondular_reps(rango: tuple[int, int], ciclo: int) -> tuple[int, int]:
 
 
 def ciclo_mesociclo(fecha=None, historial=None, inicio=None, dias_gym: int | None = None) -> int:
-    """Numero de mesociclo (0, 1, 2...) transcurrido desde MES_INICIO.
+    """Numero de mesociclo (0, 1, 2...) transcurrido desde el inicio configurado.
 
     Cada ciclo dura 5 semanas ENTRENADAS (o 35 dias de calendario si no hay
     historial). Se usa para ROTAR la seleccion de ejercicios entre mesociclos:
     mismo algoritmo y mismos patrones, pero el siguiente ejercicio preferido de
     cada grupo (variacion con intencion, Fonseca 2014) sin rotar a mitad de
     mesociclo cuando hubo semanas sin entrenar."""
-    import os
-
     from datetime import date as _date
     try:
         from dotenv import load_dotenv
@@ -153,12 +151,9 @@ def ciclo_mesociclo(fecha=None, historial=None, inicio=None, dias_gym: int | Non
     except ImportError:
         pass
     if inicio is None:
-        ini = os.getenv("MES_INICIO")
-        if not ini:
-            return 0
-        try:
-            inicio = _date.fromisoformat(ini)
-        except ValueError:
+        from planificar import inicio_configurado
+        inicio = inicio_configurado()
+        if inicio is None:
             return 0
     hoy = fecha or _date.today()
     if historial is not None and not getattr(historial, "empty", True):

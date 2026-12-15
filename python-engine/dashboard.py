@@ -507,9 +507,10 @@ def _panel_encuesta() -> html.Div | None:
         from planificar import lunes_objetivo
         from dotenv import load_dotenv
         load_dotenv()
+        from planificar import inicio_configurado
         objetivo = lunes_objetivo()
-        inicio = date.fromisoformat(os.getenv("MES_INICIO") or objetivo.isoformat())
-        ajustes, dolor = fbk.ajustes_para(fbk.leer_csv(CSV_PATH.parent), objetivo, inicio)
+        inicio = inicio_configurado() or objetivo
+        ajustes, dolor = fbk.ajustes_para(fbk.leer_csv(CSV_PATH.parent), objetivo, inicio, historial=_cargar_df()[0])
     except Exception:  # noqa: BLE001
         return None
     if not ajustes and not dolor:
@@ -528,6 +529,60 @@ def _panel_encuesta() -> html.Div | None:
     return _card([html.Div("🧭 Ajustes por tu encuesta (próxima semana)", style={
         "color": ACCENT, "fontWeight": "700", "fontSize": "14px", "marginBottom": "6px"}), *texto],
         {"marginBottom": "16px"})
+
+
+def _ajuste_aprendido(df: pd.DataFrame, objetivo: date, inicio: date, encuesta) -> dict[str, int]:
+    """Series por musculo que el motor aprendio de tus ciclos (lo mismo que sube al telefono)."""
+    import aprendizaje
+    from planificar import volumen_aprendido
+    return aprendizaje.ajustes(volumen_aprendido(df, objetivo, inicio, encuesta))
+
+
+def _panel_aprendido(df: pd.DataFrame) -> html.Div | None:
+    """Cuantas series te funcionan a ti: cada ciclo completo es un experimento (aprendizaje.py)."""
+    if _es_demo():
+        return None
+    try:
+        import aprendizaje as apr
+        import feedback as fbk
+        from planificar import dias_gym_plan, inicio_configurado, lunes_objetivo, volumen_aprendido, semana_por_entrenos
+        from planificar import inicio_tras_pausa
+        objetivo = lunes_objetivo()
+        inicio = inicio_configurado() or objetivo
+        ap = volumen_aprendido(df, objetivo, inicio, fbk.leer_csv(CSV_PATH.parent))
+        sem, _ = semana_por_entrenos(df, objetivo, inicio_tras_pausa(df, objetivo, inicio), dias_gym_plan())
+    except Exception as e:  # noqa: BLE001
+        print(f"Panel de lo aprendido no disponible ({e.__class__.__name__}).")
+        return None
+    titulo = html.Div("🧪 Cuántas series te funcionan a ti", style={
+        "color": ACCENT, "fontWeight": "700", "fontSize": "14px", "marginBottom": "6px"})
+    if not ap:
+        return _card([titulo, html.P(
+            f"Todavía no hay un ciclo completo tuyo para aprender: vas en la semana {sem} de 5. Al cerrarlo, el motor "
+            "mira cómo te recuperaste de cada músculo según tu encuesta: si te sobra, prueba 2 series más; si no te "
+            "recuperas, 2 menos. Si una subida te deja sin recuperar o ese músculo se queda atrás en fuerza, la "
+            "deshace. Contesta la encuesta al empezar y al terminar cada entreno: sin ella no aprende nada.",
+            style={"color": MUTED, "fontSize": "13px", "margin": "0"})], {"marginBottom": "16px"})
+    filas = []
+    for m, a in ap.items():
+        u = a.medidas[-1]
+        av = "sin medir" if u.avance is None else f"{u.avance:+.1f} % por semana (± {u.error:.1f})"
+        color = ACCENT if a.ajuste > 0 else WARN if a.ajuste < 0 else TEXT
+        filas.append(html.Tr([
+            html.Td(apr.NOMBRE[m], style={"fontWeight": "700", "padding": "6px 10px 6px 0"}),
+            html.Td(f"{u.series:g}", style={"padding": "6px 10px"}), html.Td(av, style={"padding": "6px 10px"}),
+            html.Td(f"{a.ajuste:+d}" if a.ajuste else "0", style={"padding": "6px 10px", "color": color, "fontWeight": "800"}),
+            html.Td(a.causa[0].upper() + a.causa[1:] + ".", style={"padding": "6px 0 6px 10px", "color": MUTED})]))
+    n = max(len(a.medidas) for a in ap.values())
+    cab = [html.Th(x, style={"textAlign": "left", "padding": "4px 10px 4px 0", "color": MUTED, "fontSize": "11.5px"})
+           for x in ("Músculo", "Series/sem", "Fuerza vs. tus otros músculos", "Ajuste", "Qué decidió")]
+    return _card([titulo,
+                  html.Div(html.Table([html.Thead(html.Tr(cab)), html.Tbody(filas)],
+                                      style={"color": TEXT, "fontSize": "13px", "borderCollapse": "collapse"}),
+                           style={"overflowX": "auto"}),
+                  html.P(f"Con {n} ciclo{'s' if n != 1 else ''} tuyo{'s' if n != 1 else ''}. El ajuste es contra el plan base "
+                         "y se suma a tu encuesta. La fuerza es contra tus demás músculos: así no cuenta la fatiga que baja a todos.",
+                         style={"color": MUTED, "fontSize": "11px", "margin": "8px 0 0"})], {"marginBottom": "16px"})
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1064,13 +1119,13 @@ def _tabla_plan(df: pd.DataFrame) -> dash_table.DataTable | html.Div:
         from dotenv import load_dotenv
 
         load_dotenv()
-        inicio_env = os.getenv("MES_INICIO")
+        from planificar import inicio_configurado
         objetivo = (
             date.fromisoformat(os.environ["SEMANA_SIGUIENTE"])
             if os.getenv("SEMANA_SIGUIENTE")
             else lunes_objetivo()
         )
-        inicio = date.fromisoformat(inicio_env) if inicio_env else objetivo
+        inicio = inicio_configurado() or objetivo
         if _es_demo():
             return _tabla_plan_demo(df, objetivo)
         # misma decision que planificar.py (rampa de reingreso + deload reactivo):
@@ -1089,7 +1144,8 @@ def _tabla_plan(df: pd.DataFrame) -> dash_table.DataTable | html.Div:
                               reingreso=reingreso,
                               ajustes=ajustes, dolor=dolor,
                               preferencias=_fbk.leer_preferencias_csv(CSV_PATH.parent),
-                              ritmo=_rlj.ritmo_sesiones(_rentr, df, objetivo)[0])
+                              ritmo=_rlj.ritmo_sesiones(_rentr, df, objetivo)[0],
+                              personal=_ajuste_aprendido(df, objetivo, inicio, _enc))
     except Exception as exc:
         return html.Div([
             html.P(f"No se pudo calcular el plan: {exc}",
@@ -1147,12 +1203,12 @@ def _tabla_mesociclo(df: pd.DataFrame):
         from dotenv import load_dotenv
 
         load_dotenv()
-        inicio_env = os.getenv("MES_INICIO")
+        from planificar import inicio_configurado
         objetivo = (
             date.fromisoformat(os.environ["SEMANA_SIGUIENTE"])
             if os.getenv("SEMANA_SIGUIENTE") else lunes_objetivo()
         )
-        inicio = date.fromisoformat(inicio_env) if inicio_env else objetivo
+        inicio = inicio_configurado() or objetivo
         _, ciclo, cycle_start, _ = estado_ciclo(df, objetivo, inicio)
         demo_semanas = None
         if _es_demo():
@@ -1168,6 +1224,7 @@ def _tabla_mesociclo(df: pd.DataFrame):
             _prefs = _fbk.leer_preferencias_csv(CSV_PATH.parent)
             _ritmo = _rlj.ritmo_sesiones(_rentr, df, objetivo)[0]
             _plan_ciclo = generar_plan(cargar_config(), ciclo=ciclo)
+            _personal = _ajuste_aprendido(df, objetivo, inicio, _enc)
 
         filas_all: list[dict] = []
         for sem in (1, 2, 3, 4, 5):
@@ -1175,7 +1232,7 @@ def _tabla_mesociclo(df: pd.DataFrame):
             filas_sem = ([f for d in range(1, 8) for f in demo_semanas[sem][d]] if demo_semanas
                          else generar_filas(df, fecha.isoformat(), sem, plan=_plan_ciclo,
                                             ajustes=_ajustes, dolor=_dolor,
-                                            preferencias=_prefs, ritmo=_ritmo))
+                                            preferencias=_prefs, ritmo=_ritmo, personal=_personal))
             for f in filas_sem:
                 if not f.get("tecnica"):
                     continue
@@ -1914,6 +1971,7 @@ def _build_layout(df: pd.DataFrame, estado: str) -> html.Div:
         dcc.Tab(label="Volumen", style=_TAB_STYLE, selected_style=_TAB_SELECTED_STYLE,
             children=html.Div([
                 *([_pe] if (_pe := _panel_encuesta()) else []),
+                *([_pa] if (_pa := _panel_aprendido(df)) else []),
                 _card(dcc.Graph(figure=_fig_volumen_musculo(df), config={"displayModeBar": False})),
                 _card([
                     html.Div("Cómo leerlo", style={"color": ACCENT, "fontWeight": "600", "marginBottom": "6px"}),
@@ -1999,6 +2057,12 @@ def _build_layout(df: pd.DataFrame, estado: str) -> html.Div:
                             html.Button("⬆ Recalcular y subir plan al servidor",
                                         id="btn-subir-plan", n_clicks=0, className="gym-btn",
                                         style={"marginBottom": "8px", "marginRight": "10px"}),
+                            dcc.ConfirmDialogProvider(
+                                html.Button("🔄 Reiniciar mesociclo", className="gym-btn-ghost",
+                                            style={"marginBottom": "8px", "marginRight": "10px"}),
+                                id="confirmar-reinicio",
+                                message="El ciclo vuelve a la S1 desde esta semana y se sube el plan nuevo a tu teléfono, "
+                                        "en lugar del que tienes. Tu historial y tus pesos no se borran. ¿Reiniciar?"),
                             html.Button("📋 Copiar tabla",
                                         id="btn-copiar-plan", n_clicks=0, className="gym-btn-ghost",
                                         style={"marginBottom": "8px"}),
@@ -2324,6 +2388,29 @@ def _subir_plan(n_clicks):
     """Corre el motor completo (planificar.main) sin salir del dashboard."""
     if _es_demo():
         return _aviso_demo("Modo demo: no se sube ningún plan a tu app.")
+    return _correr_motor()
+
+
+@callback(
+    Output("subir-plan-status", "children", allow_duplicate=True),
+    Input("confirmar-reinicio", "submit_n_clicks"),
+    prevent_initial_call=True,
+)
+def _reiniciar_mesociclo(n):
+    """La S1 pasa a ser la semana que se planea. Va en la config para que la nube siga el mismo ciclo."""
+    from dash import no_update
+    if not n:
+        return no_update
+    if _es_demo():
+        return _aviso_demo("Modo demo: no se reinicia nada.")
+    from planificar import lunes_objetivo
+    guardar_config({"mes_inicio": lunes_objetivo().isoformat()})
+    _subir_config()
+    return _correr_motor()
+
+
+def _correr_motor() -> html.Div:
+    """Corre planificar.main() y ensena el resultado."""
     import contextlib
     import io
     try:

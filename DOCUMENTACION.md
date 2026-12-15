@@ -47,6 +47,7 @@ Si solo quieres entender o usar el sistema, empieza por el [`README.md`](README.
   - el dolor articular cambia el ejercicio;
   - con 3 o más días malos (energía, sueño, pulso alto o HRV baja, por encuesta o por reloj) se adelanta la descarga;
   - la duración real de tus sesiones, medida por el reloj, ajusta cuántas series caben.
+- **Volumen que aprende** (`aprendizaje.py`): al cerrar cada ciclo, la encuesta de recuperación decide ±2 series por músculo (hasta ±4); la fuerza comparada con tus demás músculos deshace una subida que no sirvió.
 - **Selección de ejercicios** por estímulo de submúsculo, con topes por región, protección lumbar y rotación.
 - **Configuración:**
   - 5 enfoques: Recomposición, Volumen, Definición, Powerbuilding y Fuerza;
@@ -216,7 +217,7 @@ copy .env.example .env
 |---|---|
 | `API_BASE_URL`, `API_TOKEN` | La API de entreno y el token de su `config.php` |
 | `NUTRI_API_BASE_URL`, `NUTRI_API_TOKEN` | La API de Nutri. Sin ellas, la comida se guarda en la de entreno |
-| `MES_INICIO` | Lunes de la S1 del mesociclo, por ejemplo `2026-11-23` |
+| `MES_INICIO` | Lunes de la S1 del mesociclo, por ejemplo `2026-11-23`. Si lo reinicias desde el dashboard, manda `mes_inicio` de la config |
 | `VAPID_PRIVADA`, `VAPID_PUBLICA` | Claves de los avisos push (la pública va también en la app) |
 | `SEMANA_SIGUIENTE` | Opcional: forzar la semana que se genera |
 | `DRY_RUN=1` | Opcional: calcula sin subir |
@@ -323,7 +324,8 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | `reloj.py` | El reloj (Amazfit → Zepp → Apple Salud): noches malas, pulso (nocturno o en reposo) y HRV contra tu base para la recuperación, ritmo real de la sesión para el recorte y el relleno, entrenos de fuerza sin anotar, deporte, pasos para el check-in y peso de Zepp a Nutri. La app lee el .zip de Salud en el teléfono (`app/src/app/salud.ts`) y solo sube totales por día. |
 | `volumen.py` | Series efectivas por músculo (las indirectas cuentan la mitad) contra MEV/MAV/MRV. Una serie final de Rest-Pause o Drop Set cuenta 1.5. |
 | `simulador.py` | Atleta virtual: 9 perfiles para medir al motor como entrenador. |
-| `config_usuario.py` | `config_usuario.json` con sus valores por defecto. |
+| `aprendizaje.py` | Cuántas series te funcionan a ti: repasa tus ciclos completos (sin guardar nada) y decide ±2 series por músculo con tu encuesta. La fuerza, comparada contra tus demás músculos para descontar la fatiga, solo frena. |
+| `config_usuario.py` | `config_usuario.json` con sus valores por defecto. `mes_inicio` es el reinicio del mesociclo desde el dashboard y manda sobre `MES_INICIO`. |
 
 ### Nutrición
 
@@ -410,7 +412,7 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | Endpoint | Método | Entrada | Respuesta |
 |---|---|---|---|
 | `guardar_feedback.php` | POST | `{fecha, items: [{tipo, clave, bombeo?, carga?, agujetas?, dolor?}]}`, ver la tabla de abajo | `{ok, guardadas}`. Upsert por (fecha, tipo, clave): completar la misma fila en dos momentos no pisa lo previo. |
-| `get_feedback.php` | GET | `dias` (1–120, defecto 42) | `{ok, dias, feedback: [...]}` |
+| `get_feedback.php` | GET | `dias` (1–730, defecto 42) | `{ok, dias, feedback: [...]}` |
 | `guardar_preferencia.php` | POST | `{original, reemplazo}` o `{original, baja: true}` | `{ok}`. "Usar siempre" un reemplazo; con `baja` se vuelve al original. |
 | `get_preferencias.php` | GET | — | `{ok, preferencias: [{original, reemplazo}]}` |
 | `guardar_suscripcion.php` | POST | PushSubscription `{endpoint, keys: {p256dh, auth}}`, o `{endpoint, baja: true}` | `{ok}` |
@@ -496,12 +498,12 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
 
    | Suite | Qué comprueba |
    |---|---|
-   | `test_motor.py` | Las reglas del motor una por una (67 secciones): ciclo, cargas, lastre, volumen, prioridades, reingreso, nutrición, gasto real, reloj, horario, nube y sincronización de la config. |
+   | `test_motor.py` | Las reglas del motor una por una (68 secciones): ciclo, cargas, lastre, volumen aprendido, volumen, prioridades, reingreso, nutrición, gasto real, reloj, horario, nube y sincronización de la config. |
    | `test_menu.py` | El menú: reglas DASH (con la sal de cocinar) y mediterránea, énfasis, estrategias (músculo, saciedad), variedad, lista corta, "no me gusta", refri, comidas libres, menú rehecho a media semana y barrido de 108 perfiles. |
    | `test_funcional.py` | Dashboard y helpers, aislamiento del modo demo y su API, menú en demo, **selectores CSS duplicados** en `app/src/styles.css`. |
    | `test_plan_qa.py` | 35 criterios de calidad del plan. |
    | `test_barrido.py` | 19 200 semanas sin violar topes. |
-   | `test_simulacion.py` | 9 atletas virtuales progresan con cargas realistas. |
+   | `test_simulacion.py` | 9 atletas virtuales progresan con cargas realistas, y el motor descubre si uno necesita pocas o muchas series. |
    | `app/tests/salud.test.ts` | Lector de la exportación de Salud con un `.zip` sintético: etapas de sueño sin contar doble, reloj contra teléfono, percentil del pulso, pasos sin sumar fuentes, libras a kg, entrenos, `export_cda.xml` ignorado y errores claros. |
    | `app/tests/semana-plan.test.ts` | Acomodo de la semana con la semana real del 19 oct 2026: nunca torso ni pierna dos días seguidos, no toca días pasados ni el deporte, no mueve nada si el plan ya estaba bien. Corre con esbuild + Node después de compilar. |
    | `app/tests/sesion-hoy.test.ts` | Lo que se ajusta en el teléfono: sesión de 30 o 45 min con una semana real del motor, día suave, back-off contra 7 casos de `entrenador.py`, tramos extra, días movidos y elecciones del menú rehecho. |

@@ -9,7 +9,7 @@ cada regla por separado siga "bien".
 Referencia, motor anterior -> motor con el entrenador (intermedio):
   series en zona 67% -> 82%, imposibles 7% -> 3%, demasiado faciles 21% -> 12%.
 
-Uso:  python tests/test_simulacion.py   (~2-3 min)
+Uso:  python tests/test_simulacion.py   (~4-5 min)
 """
 import pathlib
 import sys
@@ -67,6 +67,18 @@ check("vacaciones de 3 semanas: vuelta en rampa (reingreso)",
       any("REINGRESO" in a for x in R["vacaciones"]["semanas"] for a in x["avisos"]))
 check("RPE siempre en 8: el motor lo detecta y lo avisa",
       any(a.startswith("RPE:") for x in R["rpe_siempre_8"]["semanas"] for a in x["avisos"]))
+
+print("\n== Aprender cuantas series te funcionan (aprendizaje.py) ==")
+# un atleta que necesita poco volumen y otro que necesita mucho, que contestan la encuesta:
+# el motor no lo sabe y tiene que irlo descubriendo ciclo a ciclo
+_cfg = {"enfoque": "recomposicion", "split": "ppl", "prioridades": [], "duracion_min": 90}
+_poco = s.simular(s.Perfil("poco", ideal=9, ganancia=0.010, techo=1.6), semanas=25, semilla=1, config=_cfg, aprender=True, encuesta=True)
+_mucho = s.simular(s.Perfil("mucho", ideal=22, ganancia=0.010, techo=1.6), semanas=25, semilla=1, config=_cfg, aprender=True, encuesta=True)
+_aj = lambda r: [a.ajuste for a in r["aprendido"].values()]
+check("al que necesita poco le quita series y al que necesita mucho le suma",
+      sum(_aj(_poco)) < 0 < sum(_aj(_mucho)), f"{_aj(_poco)} | {_aj(_mucho)}")
+check("aprender no cuesta calidad: 60%+ en zona y <=8% imposibles en los dos",
+      all(r["series_en_zona"] >= 0.60 and r["series_imposibles"] <= 0.08 for r in (_poco, _mucho)), fmt(_poco) + " | " + fmt(_mucho))
 
 print()
 if FALLOS:

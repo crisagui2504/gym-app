@@ -53,7 +53,7 @@ def main() -> None:
     # encuesta de la sesion: el dashboard la lee de aqui para mostrar el MISMO
     # plan que el motor sube (sin pedirla a InfinityFree en cada visita)
     import feedback
-    fb = feedback.descargar_feedback(sesion, base_url, token, dias=120)
+    fb = feedback.descargar_feedback(sesion, base_url, token, dias=730)
     fb.to_csv(destino.parent / feedback.CSV_FEEDBACK, index=False)
     print(f"{feedback.CSV_FEEDBACK} actualizado ({len(fb)} respuestas)")
     # reloj (Amazfit via Salud): copia local para el dashboard y para los pasos

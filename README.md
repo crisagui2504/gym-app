@@ -43,6 +43,7 @@ Si la nube falla un domingo, la laptop genera la rutina a las 23:30 o al encende
 | Quiero… | Cómo |
 |---|---|
 | Cambiar enfoque, días, duración o prioridades | Dashboard → **⚙ Configuración** → guardar. Se usa en la siguiente semana que se genere |
+| Empezar el ciclo de cero (S1) | Dashboard → **Plan semana** → **🔄 Reiniciar mesociclo** |
 | Que el cambio aplique desde esta semana | Dashboard → **Plan semana** → **Recalcular y subir plan** |
 | Ver si la nube corrió bien | GitHub → **Actions** → **Motor en la nube**: debe decir "auto: OK" |
 | Generar la rutina a mano | Doble clic en `python-engine/generar_rutina_manual.bat` |
@@ -62,6 +63,7 @@ Trabaja como lo haría un entrenador con tu libreta:
 - **Estima tu fuerza** en cada ejercicio con el peso, las reps y el RPE de cada serie, y de ahí sale el peso exacto de la próxima.
 - **Organiza el mes en 5 semanas:** base, rotación, superar la base, pico y descarga. El ciclo avanza con las semanas que de verdad entrenaste.
 - **Reparte el volumen** por músculo dentro de los rangos que funcionan, con tus prioridades primero, y ajusta la sesión a tu tiempo.
+- **Aprende cuántas series te funcionan a ti:** al cerrar cada ciclo mira cómo te recuperaste de cada músculo y mueve 2 series; si no te sirvió, lo deshace.
 - **Se adapta a ti:** la encuesta, el dolor, la energía, el sueño, el pulso y la HRV de tu reloj cambian series, ejercicios o adelantan la descarga.
 - **Y al día que tienes:** con poco tiempo recorta la sesión sin tocar lo pesado; si llegas sin energía, baja los pesos y quita el fallo.
 - **Solo pide pesos que existen** en tu gym: discos, mancuernas y máquinas asistidas.
@@ -126,12 +128,12 @@ Corren en cada push. Si una falla, no se publica nada.
 
 | Prueba | Qué comprueba |
 |---|---|
-| `test_motor.py` | Las reglas del motor, una por una (67 secciones) |
+| `test_motor.py` | Las reglas del motor, una por una (68 secciones) |
 | `test_menu.py` | El menú: calorías, proteína, las 7 dietas, variedad y presupuesto |
 | `test_funcional.py` | El dashboard, la demo y los estilos de las apps |
 | `test_plan_qa.py` | Calidad del plan (35 casos) |
 | `test_barrido.py` | 19 200 semanas: todas las combinaciones sin violar ningún tope |
-| `test_simulacion.py` | 9 atletas virtuales entrenan con el motor y progresan |
+| `test_simulacion.py` | 9 atletas virtuales entrenan con el motor y progresan; y el motor descubre si uno necesita pocas o muchas series |
 | `semana-plan.test.ts` | Mover días: lo demás se acomoda para que cada músculo descanse |
 | `sesion-hoy.test.ts` | Sesión de 30 o 45 min, día suave, back-off, tramos extra y días movidos |
 | `salud.test.ts` | El lector de la exportación de Apple Salud, con datos sintéticos |

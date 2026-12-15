@@ -53,7 +53,7 @@ La nube **nunca reescribe** una rutina que ya está. Para rehacerla: dashboard �
 
 ### Cambiar tu configuración
 
-Desde el dashboard de la laptop. Al guardar se sube a MySQL, y la nube la usa en su siguiente corrida.
+Desde el dashboard de la laptop. Al guardar se sube a MySQL, y la nube la usa en su siguiente corrida. Lo mismo con **🔄 Reiniciar mesociclo**: queda en la config (`mes_inicio`), así que no hace falta tocar el secreto `MOTOR_ENV`.
 
 ### El despertador
 

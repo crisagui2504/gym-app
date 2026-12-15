@@ -8,9 +8,9 @@ Cada cambio del proyecto, con el problema que resolvió, los estudios en que se 
 
 | Tema | Secciones |
 |---|---|
-| Ciclo, descargas y regreso tras una pausa | [B](#b-deload-reactivo-global-planificarpy--fatiga_global) · [AQ](#aq-periodización-ondulante-entre-mesociclos) · [AT](#at-deload-de-reingreso-tras-interrupción-el-más-útil) · [BG](#bg-descanso-real-en-el-calendario--reinicio-de-mesociclo-2026-09-23) · [BI](#bi-el-reingreso-era-un-acantilado-no-una-rampa-2026-09-23) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
+| Ciclo, descargas y regreso tras una pausa | [B](#b-deload-reactivo-global-planificarpy--fatiga_global) · [AQ](#aq-periodización-ondulante-entre-mesociclos) · [AT](#at-deload-de-reingreso-tras-interrupción-el-más-útil) · [BG](#bg-descanso-real-en-el-calendario--reinicio-de-mesociclo-2026-09-23) · [BI](#bi-el-reingreso-era-un-acantilado-no-una-rampa-2026-09-23) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) · [CY](#cy-el-motor-aprende-cuántas-series-te-funcionan-y-el-mesociclo-se-reinicia-desde-el-dashboard-2026-12-14) |
 | Cuánto peso: RPE, 1RM estimado y progresión | [BJ](#bj-la-prescripción-contradecía-al-filtro-de-progresión-2026-09-23) · [BO](#bo-peso-de-partida-estimado-para-ejercicios-sin-historial-2026-10-08) · [BT](#bt-el-entrenador-modelo-de-fuerza-por-ejercicio-y-atleta-virtual-2026-10-09) · [CJ](#cj-auditoría-científica-del-plan-y-correcciones-del-motor-2026-10-19) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
-| Qué ejercicios y cuántas series | [AB](#ab-taxonomía-de-submúsculos-con-ponderación-ejercicios_dbpy) · [AC](#ac-selección-por-ganancia-marginal-anti-redundancia) · [AH](#ah-tope-de-ejercicios-compuestos-por-región-y-sesión) · [AY](#ay-top-3-por-submúsculo-y-el-criterio-de-selección-posición-elongada) · [BE](#be-el-bloque-c-no-tenía-ninguna-protección-de-sobrecarga) · [BL](#bl-split-de-5-dias-y-el-tope-semanal-de-repeticion-2026-10-08) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
+| Qué ejercicios y cuántas series | [AB](#ab-taxonomía-de-submúsculos-con-ponderación-ejercicios_dbpy) · [AC](#ac-selección-por-ganancia-marginal-anti-redundancia) · [AH](#ah-tope-de-ejercicios-compuestos-por-región-y-sesión) · [AY](#ay-top-3-por-submúsculo-y-el-criterio-de-selección-posición-elongada) · [BE](#be-el-bloque-c-no-tenía-ninguna-protección-de-sobrecarga) · [BL](#bl-split-de-5-dias-y-el-tope-semanal-de-repeticion-2026-10-08) · [CS](#cs-ppl-de-6-días-sin-básquet-sesiones-de-80-min-y-reingreso-con-todas-las-series-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) · [CY](#cy-el-motor-aprende-cuántas-series-te-funcionan-y-el-mesociclo-se-reinicia-desde-el-dashboard-2026-12-14) |
 | Reloj Amazfit y bienestar | [BU](#bu-resumen-entreno-a-prueba-de-cierres-bienestar-usar-siempre-y-despliegue-automático-2026-10-09) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
 | Nutrición y menú | [BX](#bx-nutrición-fase-1-proteína-del-día-y-calorías-adaptativas-2026-10-10) · [BY](#by-nutrición-fase-2-menú-semanal-barato-con-comida-mexicana-2026-10-10) · [BZ](#bz-nutrición-fase-3-calorías-según-el-día-y-lo-comí-2026-10-10) · [CB](#cb-nutrición-fase-5-presupuesto-familia-y-nutrientes-clave-2026-10-10) · [CD](#cd-menú-de-50-opciones-por-tiempo-dietas-dash-y-mediterránea-más-proteína-o-carbohidratos-2026-10-10) · [CF](#cf-estrategias-para-ganar-músculo-recomposición-o-perder-grasa-2026-10-10) · [CP](#cp-nutri-lista-del-súper-con-productos-reales-comida-para-2-días-y-70-colaciones-2026-11-02) · [CR](#cr-paso-a-paso-65-recetas-nuevas-y-4-dietas-más-2026-11-02) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
 | Nutri | [CL](#cl-app-hermana-de-nutrición-crisrodrigoinfinityfreeio-2026-11-02) · [CM](#cm-nutri-fase-2-la-app-de-nutrición-es-la-fuente-única-2026-11-02) · [CN](#cn-nutri-fase-3-diseño-nuevo-y-calorías-y-macros-por-comida-2026-11-02) · [CO](#co-nutri-fase-4-check-in-semanal-con-aplicar-desde-la-app-2026-11-02) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
@@ -3322,6 +3322,23 @@ Bitácora con hora y archivos: [`actualizaciones_2026-12-14.md`](../actualizacio
 
 **Verificación:** `test_motor` §63–67, `test_menu` (refri, comidas libres, menú rehecho), `app/tests/sesion-hoy.test.ts`, y las pantallas en el navegador a 375 px en modo demo. No se pudo probar con datos reales del reloj ni de Nutri: todavía no hay.
 
+## CY. El motor aprende cuántas series te funcionan, y el mesociclo se reinicia desde el dashboard (2026-12-14)
+
+**Problema.** Los rangos de volumen (MEV, MAV, MRV) son de población, y la respuesta es muy individual. La encuesta ya movía series dentro del ciclo, pero todo se borraba al empezar el siguiente.
+
+**Evidencia.** En gente entrenada, ajustar el volumen al que cada quien ya hacía dio más músculo que un volumen estándar (Scarpelli et al. 2022). Pero subirlo 30 o 60 % no fue mejor que mantenerlo (seguimiento de 2025). La conclusión práctica: cambios chicos, comparados contra ti mismo, y deshacer lo que no ayuda.
+
+**Lo que se probó primero y no funcionó.** Decidir por la fuerza de cada músculo dentro del ciclo. En el simulador, con atletas que necesitan 9, 14 o 22 series, acertaba como un volado: en 4 semanas la fatiga baja la fuerza de todos a la vez, y el ruido (~0.3 %/semana) tapa el efecto de 2 series. La encuesta sí los separaba: −0.6, +1.6 y +3.2 de media.
+
+**Arreglo** (`aprendizaje.py`):
+- **Decide la encuesta:** te recuperas de sobra → +2 series; no te recuperas → −2. Hasta ±4, sin bajar del MEV ni pasar del MRV, y nunca suma en definición.
+- **La fuerza solo frena:** si tras subir, ese músculo se queda atrás de los demás (así se descuenta la fatiga general), se deshace y no se repite en 2 ciclos.
+- **No guarda nada:** repasa todos tus ciclos cada vez. `get_feedback.php` ahora da hasta 730 días para eso.
+
+**Reiniciar el mesociclo:** botón en el dashboard. Queda en la config (`mes_inicio`), que también lee la nube.
+
+**Verificación:** `test_motor` §68 y `test_simulacion`. En 25 semanas, a quien necesita poco le quitó series (17 bajas y 3 subidas) y a quien necesita mucho le sumó (+3.2 de media). La fuerza mejoró un poco en los tres: +0.10, +0.14 y +0.25 puntos. Es poco, pero va en la dirección correcta.
+
 ## Referencias principales
 
 - Refalo MC et al. (2023). *Influence of resistance training proximity-to-failure on skeletal muscle hypertrophy: systematic review with meta-analysis.* Sports Med.
@@ -3335,6 +3352,7 @@ Bitácora con hora y archivos: [`actualizaciones_2026-12-14.md`](../actualizacio
 - Bosquet L et al. (2013). *Effect of training cessation on muscular performance: a meta-analysis.* Scand J Med Sci Sports (la fuerza se mantiene ~3 semanas sin entrenar).
 - Barakat C et al. (2020). *Body recomposition: can trained individuals build muscle and lose fat at the same time?* Strength Cond J.
 - Buchheit M (2014). *Monitoring training status with HR measures: do all roads lead to Rome?* Front Physiol (pulso en reposo sobre la base individual).
+- Scarpelli MC et al. (2022). *Muscle hypertrophy response is affected by previous resistance training volume in trained individuals.* J Strength Cond Res.
 - Prestes J et al. (2019). *Strength and muscular adaptations after 6 weeks of rest-pause vs. traditional multiple-sets resistance training in trained subjects.* J Strength Cond Res.
 - Enes A et al. (2021). *Rest-pause and drop-set training elicit similar strength and hypertrophy adaptations compared with traditional sets in resistance-trained males.* Appl Physiol Nutr Metab.
 - Plews DJ et al. (2013). *Training adaptation and heart rate variability in elite endurance athletes: opening the door to effective monitoring.* Sports Med.

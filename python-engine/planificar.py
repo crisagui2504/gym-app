@@ -107,6 +107,7 @@ def semana_mesociclo(objetivo: date, inicio: date) -> int:
 # entrenos hechos, no con el calendario: sin esto, tras 3 semanas de examenes
 # con 1 sesion cada una, el motor pedia la S4 "pico: supera tus Top Sets".
 FRACCION_SEMANA_HECHA = 0.5
+DIAS_ENCUESTA = 730                  # tus ciclos se repasan completos cada semana: hace falta la encuesta de todos
 
 
 def dias_gym_plan(cfg: dict | None = None) -> int:
@@ -815,12 +816,14 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
                   avisos: list[str] | None = None,
                   hoy: date | None = None,
                   preferencias: dict[str, str] | None = None,
-                  ritmo: float = 1.0) -> list[dict]:
+                  ritmo: float = 1.0,
+                  personal: dict[str, int] | None = None) -> list[dict]:
     """reingreso: 0/False normal, 1 = primera semana de vuelta (todas las
     series, el peso que tocaria -10%, sin fallo), 2 = segunda (-5%, sin
     fallo). Ver fase_reingreso().
     ajustes/dolor: la encuesta de la sesion (feedback.py): series por musculo y
-    sesiones con dolor articular por ejercicio. Los avisos se anaden a `avisos`."""
+    sesiones con dolor articular por ejercicio. Los avisos se anaden a `avisos`.
+    personal: series por musculo que el motor aprendio de tus ciclos (aprendizaje.py)."""
     import feedback as _fb
     _avisos = avisos if avisos is not None else []
     # MAQUINA ASISTIDA: el historial guarda la AYUDA; el motor trabaja con la
@@ -1083,7 +1086,8 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
     # Volumen autorregulado por la encuesta. En deload y reingreso no se suman
     # ni quitan series (ahi manda la seguridad), pero el aviso de dolor si va.
     _ajustes = ajustes if (semana != 5 and not _fase) else {}
-    _avisos.extend(_fb.aplicar_ajustes(filas, _ajustes or {}, dolor or {}))
+    _personal = personal if (semana != 5 and not _fase) else {}
+    _avisos.extend(_fb.aplicar_ajustes(filas, _ajustes or {}, dolor or {}, _personal))
 
     # Recortar volumen para que la sesion entre en la duracion objetivo
     # La duracion viaja con el plan. Si no se pasa, se lee de la config (el caso
@@ -1097,14 +1101,14 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         a_ayuda(filas, _asist, _pc)
     # ritmo: cuanto duran tus sesiones REALES contra el estimado (reloj.py); 1.0
     # sin reloj. 1.2 = tardas 20 % mas: se recorta como si tuvieras 80/1.2 min
-    filas = _recortar_duracion(filas, int(duracion_min), ritmo=ritmo)
+    filas = _recortar_duracion(filas, int(duracion_min), ritmo=ritmo, personal=_personal)
     # ...y el tiempo que SOBRA va a los grupos cortos de volumen. No en la
     # descarga (bajar volumen es su objetivo) ni en la 1a semana de vuelta, ni
     # si tu RPE no informa (siempre el mismo numero): sin esa senal el motor no
     # sabe si te recuperas del volumen extra (simulador: con RPE fijo en 8 las
     # series imposibles subian de 6 % a 10 %).
     if semana != 5 and _fase != 1 and modelo.rpe_ok:
-        _rellenar_duracion(filas, int(duracion_min), ajustes=_ajustes, dolor=dolor, ritmo=ritmo)
+        _rellenar_duracion(filas, int(duracion_min), ajustes=_ajustes, dolor=dolor, ritmo=ritmo, personal=_personal)
     return filas
 
 
@@ -1139,7 +1143,7 @@ def _minutos_dia(fdia: list[dict], quitar: set[str]) -> float:
 
 def _recortar_duracion(filas: list[dict], duracion_min: int,
                        prioridades: list[str] | None = None,
-                       ritmo: float = 1.0) -> list[dict]:
+                       ritmo: float = 1.0, personal: dict[str, int] | None = None) -> list[dict]:
     """Ajusta cada dia a la duracion objetivo quitando Bloque C (aislamiento).
 
     Antes se cortaba "desde el final de la lista" con un tope de ejercicios, sin
@@ -1157,6 +1161,8 @@ def _recortar_duracion(filas: list[dict], duracion_min: int,
         from config_usuario import cargar_config
         prioridades = cargar_config().get("prioridades") or []
     pri = {g for p in prioridades for g in vol.PRIORIDAD_A_GRUPOS.get(p, [])}
+    import aprendizaje as _apr
+    tuyo = _apr.por_grupo(personal)          # tus rangos, corridos lo que aprendio de ti
     cap = _CAP_MOVIMIENTOS.get(duracion_min, 10)
     por_dia: dict[int, list[dict]] = {}
     for f in filas:
@@ -1191,7 +1197,7 @@ def _recortar_duracion(filas: list[dict], duracion_min: int,
 
     def valor_por_minuto(dia: int, unidad: list[str]) -> float:
         ap = aporte(dia, unidad)
-        valor = sum(v * (2.0 if g in pri else 1.0) * vol.valor_marginal(g, semana[g] - v) for g, v in ap.items())
+        valor = sum(v * (2.0 if g in pri else 1.0) * vol.valor_marginal(g, semana[g] - v - tuyo.get(g, 0)) for g, v in ap.items())
         minutos = sum(_minutos_serie(f) for f in por_dia[dia] if f["ejercicio"] in unidad) + CAMBIO_MIN * len(unidad)
         return valor / max(minutos, 0.5)
 
@@ -1237,7 +1243,7 @@ def _rellenar_duracion(filas: list[dict], duracion_min: int,
                        prioridades: list[str] | None = None,
                        ajustes: dict[str, int] | None = None,
                        dolor: dict[str, int] | None = None,
-                       ritmo: float = 1.0) -> None:
+                       ritmo: float = 1.0, personal: dict[str, int] | None = None) -> None:
     """El espejo de _recortar_duracion: si la sesion sale mas corta que tu
     duracion, el tiempo que sobra va a series de AISLAMIENTO (Bloque C) de los
     grupos que van cortos de volumen. Modifica `filas` en sitio.
@@ -1264,7 +1270,10 @@ def _rellenar_duracion(filas: list[dict], duracion_min: int,
         prioridades = cargar_config().get("prioridades") or []
     pri = {g for p in prioridades for g in vol.PRIORIDAD_A_GRUPOS.get(p, [])}
     cat = {_norm(e.nombre): e for e in _db.EJERCICIOS}
-    no_recupera = {m for m, k in (ajustes or {}).items() if k < 0}
+    # ni lo que no recuperas ni lo que en tus ciclos anteriores iba mejor con menos
+    no_recupera = {m for m, k in [*(ajustes or {}).items(), *(personal or {}).items()] if k < 0}
+    import aprendizaje as _apr
+    tuyo = _apr.por_grupo(personal)
     duele = {m for m, k in (dolor or {}).items() if k > 0}
 
     por_dia: dict[int, list[dict]] = {}
@@ -1297,9 +1306,9 @@ def _rellenar_duracion(filas: list[dict], duracion_min: int,
 
     def valor(f: dict) -> float:
         ap = vol.aporte_por_grupo(f["ejercicio"], 1.0)
-        if not ap or any(semana[g] + v > vol.LANDMARKS[g][2] + 1e-9 for g, v in ap.items()):
+        if not ap or any(semana[g] + v > vol.LANDMARKS[g][2] + tuyo.get(g, 0) + 1e-9 for g, v in ap.items()):
             return 0.0
-        return sum(v * (2.0 if g in pri else 1.0) * vol.valor_marginal(g, semana[g]) for g, v in ap.items())
+        return sum(v * (2.0 if g in pri else 1.0) * vol.valor_marginal(g, semana[g] - tuyo.get(g, 0)) for g, v in ap.items())
 
     def bajo_mev(f: dict) -> bool:
         """El musculo principal del ejercicio aun no llega a su minimo semanal."""
@@ -1444,6 +1453,37 @@ def decidir_semana(historial: pd.DataFrame, objetivo: date, inicio: date,
     return semana, reingreso, avisos
 
 
+def inicio_configurado(cfg: dict | None = None) -> date | None:
+    """Lunes de la S1 del mesociclo: el que reiniciaste desde el dashboard
+    (`mes_inicio` en la config, que tambien ve la nube) o MES_INICIO del .env."""
+    if cfg is None:
+        from config_usuario import cargar_config
+        cfg = cargar_config()
+    for v in (cfg.get("mes_inicio"), os.getenv("MES_INICIO")):
+        try:
+            return date.fromisoformat(str(v))
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def volumen_aprendido(historial: pd.DataFrame, objetivo: date, inicio: date | None,
+                      encuesta: pd.DataFrame | None = None, cfg: dict | None = None) -> dict:
+    """aprendizaje.aprender con el historial tal como lo baja el servidor."""
+    import aprendizaje as _apr
+    import entrenador as _ent
+    if cfg is None:
+        from config_usuario import cargar_config
+        cfg = cargar_config()
+    h = sanear_historial(historial)
+    if h is None or h.empty:
+        return {}
+    asist, pc = asistidas()
+    h = a_carga_real(h, asist, pc)
+    return _apr.aprender(h, _ent.ModeloFuerza(h, objetivo, peso_corporal=pc), objetivo, inicio=inicio,
+                         dias_gym=dias_gym_plan(cfg), encuesta=encuesta, enfoque=cfg.get("enfoque"))
+
+
 def main() -> None:
     base_url, token = api_config()
     objetivo = (
@@ -1451,7 +1491,7 @@ def main() -> None:
         if os.getenv("SEMANA_SIGUIENTE")
         else lunes_objetivo()
     )
-    inicio = date.fromisoformat(os.environ["MES_INICIO"]) if os.getenv("MES_INICIO") else objetivo
+    inicio = inicio_configurado() or objetivo
     semana = semana_mesociclo(objetivo, inicio)
     semana_inicio = objetivo.isoformat()
 
@@ -1460,7 +1500,7 @@ def main() -> None:
 
     # encuesta de la sesion (volumen por musculo) y bienestar diario
     import feedback as fbk
-    encuesta = fbk.descargar_feedback(sesion, base_url, token)
+    encuesta = fbk.descargar_feedback(sesion, base_url, token, dias=DIAS_ENCUESTA)
 
     # el reloj (Amazfit via Salud, reloj.py): noches malas para la recuperacion,
     # duracion real de la sesion y entrenos sin anotar. Sin datos: plan igual
@@ -1480,13 +1520,19 @@ def main() -> None:
 
     ajustes, dolor = fbk.ajustes_para(encuesta, objetivo, inicio, historial=historial)
 
+    # cuantas series te funcionan a ti, segun tus ciclos completos (aprendizaje.py)
+    import aprendizaje as apr
+    aprendido = volumen_aprendido(historial, objetivo, inicio, encuesta)
+    for a in apr.avisos(aprendido):
+        print(a)
+
     # el mesociclo ENTRENADO de la semana objetivo define la rotacion de ejercicios
     avisos_fb: list[str] = []
     preferencias = fbk.descargar_preferencias(sesion, base_url, token)
     filas = generar_filas(historial, semana_inicio, semana,
                           plan=obtener_plan(objetivo, historial=historial, inicio=inicio), reingreso=reingreso,
                           ajustes=ajustes, dolor=dolor, avisos=avisos_fb,
-                          preferencias=preferencias, ritmo=ritmo)
+                          preferencias=preferencias, ritmo=ritmo, personal=apr.ajustes(aprendido))
     for a in avisos_fb:
         print(f"ENCUESTA: {a}")
 
@@ -1517,8 +1563,14 @@ def main() -> None:
     # menu barato de la semana (menu.py); un error aqui nunca tumba la rutina
     try:
         import menu
-        m = menu.generar_y_publicar(semana_inicio=objetivo)
-        print(f"Menu de la semana: ${m['costo_semana']:.0f} (${m['costo_dia']:.0f}/dia).")
+        meta = nutricion.metas(_cfg())
+        ya = menu.descargar_menu(objetivo)
+        if ya and (ya["meta"].get("kcal"), ya["meta"].get("proteina_min")) == (meta["kcal"], meta["proteina_min"]):
+            # rehacer el plan a media semana no te cambia el menu: el super ya esta comprado
+            print("Menu de la semana: sigue el que ya tenias.")
+        else:
+            m = menu.generar_y_publicar(semana_inicio=objetivo, conservar=menu.recetas_de(ya))
+            print(f"Menu de la semana: ${m['costo_semana']:.0f} (${m['costo_dia']:.0f}/dia).")
     except Exception as e:  # noqa: BLE001
         print(f"Menu no generado ({e.__class__.__name__}: {e}).")
 

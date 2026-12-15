@@ -356,10 +356,11 @@ except Exception as ex:
 import os
 os.environ["MES_INICIO"] = "2026-06-22"
 mi0 = date(2026, 6, 22)
-c0 = ciclo_mesociclo(mi0)
-c34 = ciclo_mesociclo(mi0 + timedelta(days=34))
-c35 = ciclo_mesociclo(mi0 + timedelta(days=35))
-c70 = ciclo_mesociclo(mi0 + timedelta(days=70))
+# el inicio va explicito: si no, lo leeria de tu config real (mes_inicio del dashboard)
+c0 = ciclo_mesociclo(mi0, inicio=mi0)
+c34 = ciclo_mesociclo(mi0 + timedelta(days=34), inicio=mi0)
+c35 = ciclo_mesociclo(mi0 + timedelta(days=35), inicio=mi0)
+c70 = ciclo_mesociclo(mi0 + timedelta(days=70), inicio=mi0)
 caso("MESO-06", (c0, c34, c35, c70) == (0, 0, 1, 2), f"ciclos: d0={c0} d34={c34} d35={c35} d70={c70}")
 
 # MESO-07 lunes_objetivo

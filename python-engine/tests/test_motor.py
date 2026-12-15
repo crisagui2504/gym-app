@@ -9,6 +9,7 @@ from datetime import date, timedelta
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+import os
 import pandas as pd
 
 import ejercicios_db as db
@@ -2338,6 +2339,83 @@ check("el domingo copia la que acaba y la que empieza (si no la moviste, la rest
       [g["semana_inicio"] for g in _nut67b.guardado] == ["2026-12-14", "2026-12-21"] and _nut67b.guardado[1].get("restaurar") is True, str(_nut67b.guardado))
 check("servidor caido: no truena ni borra nada en Nutri",
       _exp62.espejar_horario(_Horario67(caido=True), "https://g", "t", (_n67 := _Horario67()), "https://n", "t", hoy=_jue67) is None and _n67.guardado == [])
+
+print()
+print("== 68. Cuantas series te funcionan a ti (aprendizaje.py) y reiniciar el mesociclo ==")
+import aprendizaje as apr
+_l68 = date(2026, 1, 5)                                             # lunes de la S1
+def _hist68(ciclos=2, dias=(0, 2, 4), pausa_tras=None, series=3):
+    """Ciclos completos: 4 semanas de press con 3 dias + la descarga."""
+    filas, w = [], 0
+    for c in range(ciclos):
+        for s in range(5):
+            lunes = _l68 + timedelta(weeks=w)
+            n = 3 if s < 4 else 1
+            for d in dias[:n]:
+                for k in range(1, series + 1):
+                    filas.append(((lunes + timedelta(days=d)).isoformat(), _PB, "Tradicional", k, 60 + w, 10, 8))
+            w += 1
+        if pausa_tras == c:
+            w += 3
+    return _h45(filas)
+def _enc68(musculo, valor, ciclos=2):
+    """Encuesta de 4 semanas por ciclo: agujetas 1 = te sobra, 3 = no te recuperas."""
+    return _fb42([((_l68 + timedelta(weeks=c * 5 + s, days=2)).isoformat(), "musculo", musculo, 2, 2, valor, None)
+                  for c in range(ciclos) for s in range(4)])
+_h68 = _hist68()
+_c68 = apr.ciclos_completos(_h68, _l68 + timedelta(weeks=10), None, 6)
+check("ciclos: 2 completos, cada uno con sus 4 semanas de trabajo",
+      [(c.inicio, len(c.semanas)) for c in _c68] == [(_l68, 4), (_l68 + timedelta(weeks=5), 4)], str(_c68))
+check("ciclos: el que va a la mitad no cuenta", len(apr.ciclos_completos(_h68, _l68 + timedelta(weeks=8), None, 6)) == 1)
+check("ciclos: una pausa larga empieza de cero (el que acabo antes si cuenta)",
+      [len(c.semanas) for c in apr.ciclos_completos(_hist68(pausa_tras=0), _l68 + timedelta(weeks=13), None, 6)] == [4, 4])
+_r68 = apr.ciclos_completos(_h68, _l68 + timedelta(weeks=10), _l68 + timedelta(weeks=4), 6)
+check("ciclos: reiniciar en la descarga no borra el ciclo que ya hiciste (y el nuevo empieza ahi)",
+      len(_r68) == 2 and _r68[0].fin == _l68 + timedelta(weeks=4) and _r68[1].inicio == _l68 + timedelta(weeks=4), str(_r68))
+_m68 = ent.ModeloFuerza(_h68, _l68 + timedelta(weeks=10))
+def _ap68(enc, enfoque="recomposicion", ciclos=None):
+    return apr.aprender(_h68, _m68, _l68 + timedelta(weeks=10), dias_gym=6, encuesta=enc, enfoque=enfoque)
+_sobra = _ap68(_enc68("pecho", 1))["pecho"]
+check("te sobra recuperacion dos ciclos: +2 y luego +4", _sobra.ajuste == 4 and [m.decision for m in _sobra.medidas][0].endswith("2 series más"),
+      str([(m.recuperacion, m.decision) for m in _sobra.medidas]))
+check("no te recuperas pero ya haces tu minimo (9 de pecho, MEV 8): no se baja de ahi",
+      _ap68(_enc68("pecho", 3))["pecho"].ajuste == 0)
+_h68b = _hist68(series=5)
+_mal = apr.aprender(_h68b, ent.ModeloFuerza(_h68b, _l68 + timedelta(weeks=10)), _l68 + timedelta(weeks=10), dias_gym=6,
+                    encuesta=_enc68("pecho", 3), enfoque="recomposicion")["pecho"]
+check("no te recuperas con 15 series: -2 y luego -4", _mal.ajuste == -4 and "menos" in _mal.medidas[0].decision,
+      str([(m.series, m.decision) for m in _mal.medidas]))
+check("te recuperas justo: no se toca", _ap68(_enc68("pecho", 2))["pecho"].ajuste == 0)
+check("sin encuesta no se adivina nada", all(a.ajuste == 0 for a in _ap68(pd.DataFrame()).values())
+      and "encuesta" in _ap68(pd.DataFrame())["pecho"].causa)
+check("en definicion no se suman series aunque te sobre", _ap68(_enc68("pecho", 1), "definicion")["pecho"].ajuste == 0)
+_mix = _fb42([((_l68 + timedelta(weeks=s, days=2)).isoformat(), "musculo", "pecho", 2, 2, 1, None) for s in range(4)]
+             + [((_l68 + timedelta(weeks=5 + s, days=2)).isoformat(), "musculo", "pecho", 2, 2, 3, None) for s in range(4)])
+_dh = _ap68(_mix)["pecho"]
+check("si la subida te deja sin recuperar, se deshace", _dh.ajuste == 0 and "deshace" in _dh.causa, str([m.decision for m in _dh.medidas]))
+_mem = {"cambio": 2, "fuerza": (0.4, 0.2)}
+check("si tras subir ese musculo se queda atras de los demas, tambien se deshace y espera 2 ciclos",
+      apr._decidir("Pecho", 2, _mem, (-0.8, 0.2), 12, 0.0, False)[0] == 0 and _mem["espera"] == 2
+      and apr._decidir("Pecho", 0, _mem, None, 12, 1.0, False)[0] == 0)
+check("nunca mas de 4 series lejos del plan", apr._decidir("Pecho", 4, {}, None, 12, 1.0, False)[0] == 4
+      and apr._decidir("Pecho", -4, {}, None, 16, -1.0, False)[0] == -4)
+_rel = apr._relativo({"a": (-1.0, 0.2, 9), "b": (-1.0, 0.2, 9), "c": (-1.0, 0.2, 9), "d": (0.0, 0.2, 9), "e": None})
+check("la fuerza se compara contra tus otros musculos (la fatiga general no cuenta)",
+      abs(_rel["a"][0]) < 0.4 and _rel["d"][0] > 0.6 and _rel["e"] is None, str(_rel))
+_pl68 = generar_plan({"enfoque": "recomposicion", "split": "ppl", "prioridades": [], "duracion_min": 90}, ciclo=0)
+_sin = pl.generar_filas(pd.DataFrame(), "2026-03-09", 2, plan=_pl68, duracion_min=90)
+_con = pl.generar_filas(pd.DataFrame(), "2026-03-09", 2, plan=_pl68, duracion_min=90, personal={"triceps": 2})
+check("lo aprendido llega al plan: +2 series de triceps", _series(_con, "triceps") == _series(_sin, "triceps") + 2,
+      f"{_series(_sin, 'triceps')} -> {_series(_con, 'triceps')}")
+check("...con su motivo en la nota", any("tus ciclos" in (f["notas"] or "") for f in _con))
+check("...pero no en la descarga ni al volver de una pausa",
+      pl.generar_filas(pd.DataFrame(), "2026-03-09", 5, plan=_pl68, duracion_min=90, personal={"triceps": 2})
+      == pl.generar_filas(pd.DataFrame(), "2026-03-09", 5, plan=_pl68, duracion_min=90))
+check("encuesta + lo aprendido: con tope total", feedback_tope := (fbk.TOTAL_MIN, fbk.TOTAL_MAX) == (-4, 5))
+check("reiniciar el mesociclo: la config manda sobre el .env",
+      pl.inicio_configurado({"mes_inicio": "2026-12-14"}) == date(2026, 12, 14)
+      and pl.inicio_configurado({"mes_inicio": None}) == (date.fromisoformat(os.environ["MES_INICIO"]) if os.getenv("MES_INICIO") else None)
+      and pl.inicio_configurado({"mes_inicio": "basura"}) == (date.fromisoformat(os.environ["MES_INICIO"]) if os.getenv("MES_INICIO") else None))
 
 print()
 if FALLOS:

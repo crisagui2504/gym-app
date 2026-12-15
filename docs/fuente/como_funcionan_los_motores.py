@@ -353,6 +353,8 @@ H += [P("4. El motor de volumen: cuántas series por músculo", "h1"),
           "<b>Tu ritmo real:</b> con 3 o más entrenos de Fuerza en tu reloj, el motor deja de usar el tiempo estimado y "
           "usa el tuyo. Si tardas más, la sesión trae menos series; si tardas menos, caben más.",
           "<b>Rest-Pause y Drop Set:</b> esa última serie cuenta como 1.5.",
+          "<b>Aprende de ti:</b> al cerrar cada ciclo mira tu encuesta de cada músculo. Si te recuperas de sobra, prueba 2 "
+          "series más; si no, 2 menos (hasta 4). Si una subida no te sirvió, la deshace y espera 2 ciclos.",
       ]),
       P("La encuesta de cada sesión", "h2"),
       P("Al empezar la app te pregunta por las agujetas de la vez anterior, y al terminar por el bombeo y la carga, "
@@ -456,7 +458,7 @@ H += [P("9. Lo que nunca se rompe", "h1"),
         "no se publica:", "junto"),
       tabla([
           ["Prueba", "Qué revisa"],
-          ["Motor", "Las reglas una por una (67 secciones): ciclo, reingreso, pesos, volumen, nutrición, reloj, nube..."],
+          ["Motor", "Las reglas una por una (68 secciones): ciclo, reingreso, pesos, volumen, nutrición, reloj, nube..."],
           ["Menú", "Calorías, proteína, dietas, variedad y presupuesto."],
           ["Funcional", "El dashboard, la demo y los estilos de las apps."],
           ["Calidad del plan", "35 casos: generación del plan, progresión, ciclo, descargas y casos límite."],

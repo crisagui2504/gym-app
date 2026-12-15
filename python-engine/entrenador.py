@@ -34,7 +34,7 @@ La autorregulacion por RPE supera a la carga fija en fuerza maxima (Zhang et al.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 import pandas as pd
@@ -130,6 +130,7 @@ class Estado:
     estancado: bool
     ultima_exigente: bool = True  # la ultima sesion tuvo series a RPE >= 8
     es_lastre: bool = False     # peso corporal libre con lastre: tendencia = masa total (cuerpo + lastre)
+    serie: list[tuple[date, float, bool]] = field(default_factory=list)   # (fecha, e1RM, exigente) por sesion
 
 
 def ejercicios_sin_rpe() -> tuple[set[str], set[str]]:
@@ -320,7 +321,8 @@ class ModeloFuerza:
         return Estado(tendencia=tendencia, ultima=sesiones[-1][1], sesiones=len(sesiones),
                       ultima_fecha=ultima_fecha, residuos=residuos,
                       rir_ultima=sesiones[-1][2], estancado=estancado,
-                      ultima_exigente=sesiones[-1][3], es_lastre=es_lastre)
+                      ultima_exigente=sesiones[-1][3], es_lastre=es_lastre,
+                      serie=[(f, v, ex) for f, v, _, ex in sesiones])
 
     def necesita_calibrar(self, ejercicio: str) -> bool:
         """El modelo no sabe bien tu fuerza aqui: nunca lo hiciste, o la ultima

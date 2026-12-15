@@ -167,3 +167,10 @@ Corrí las suites sobre lo que ya estaba escrito y revisé el código línea por
 | 13 | Tramos extra y aproximación | ✅ |
 
 **Para que el motor lo aproveche:** anotar tus series y tus comidas completas, e importar el reloj cada 1–2 semanas.
+
+### [2026-12-14 18:18] El motor aprende cuántas series te funcionan, y mesociclo reiniciado
+- **Mesociclo reiniciado** (pedido hoy): la S1 empieza el lunes 14 de diciembre. Queda en tu config (`mes_inicio`), que también lee la nube; desde ahora se puede repetir con el botón **🔄 Reiniciar mesociclo** (dashboard → Plan semana). El plan de la semana se volvió a subir: tu sesión de hoy quedó idéntica, el menú no cambió y no había series guardadas. Como llevabas 19 días sin entrenar, esta semana va con 10 % menos de carga y la siguiente con 5 % menos.
+- **`aprendizaje.py`** (nuevo): al cerrar cada ciclo mira tu encuesta de cada músculo. Si te recuperas de sobra, +2 series; si no te recuperas, −2 (hasta ±4). La fuerza, comparada con tus demás músculos, deshace una subida que no te sirvió. Lo ves en el dashboard, pestaña Volumen.
+- **Lo que se probó primero y no funcionó:** decidir por la fuerza de cada músculo. En el simulador acertaba como un volado, porque la fatiga del ciclo tapa el efecto de 2 series. Se rediseñó y se volvió a medir: a quien necesita poco le quita series, a quien necesita mucho le suma, y la fuerza mejora un poco en los tres.
+- **Necesita:** un ciclo completo (5 semanas) y contestar la encuesta al menos 3 semanas de ese ciclo. Con tu historial actual todavía no hay ninguno: empezará a ajustar hacia el 18 de enero.
+- **Otros:** `get_feedback.php` da hasta 730 días; `test_plan_qa` ya no lee tu configuración real; rehacer el plan a media semana no te cambia el menú.
