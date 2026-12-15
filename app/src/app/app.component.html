@@ -97,8 +97,16 @@
     <p class="status" *ngIf="cargando()">Cargando rutina...</p>
 
     <!-- ===== READINESS: como llegas hoy ===== -->
-    <section class="readiness panel" *ngIf="!cargando() && ejercicios().length > 0 && !esDiaDescanso() && !esDiaDeporte()">
-      <p class="readiness-q">¿Cómo te sientes hoy?</p>
+    <button type="button" class="readiness-resumen panel" *ngIf="!cargando() && ejercicios().length > 0 && !esDiaDescanso() && !esDiaDeporte() && !readinessAbierta()"
+            (click)="abrirReadiness(true)" aria-label="Cambiar cómo te sientes hoy">
+      <span class="rr-txt">{{ resumenReadiness() }}</span>
+      <span class="rr-cambiar">Cambiar</span>
+    </button>
+    <section class="readiness panel" *ngIf="!cargando() && ejercicios().length > 0 && !esDiaDescanso() && !esDiaDeporte() && readinessAbierta()">
+      <div class="readiness-cab">
+        <p class="readiness-q">¿Cómo te sientes hoy?</p>
+        <button type="button" class="readiness-listo" (click)="abrirReadiness(false)">{{ readinessCompleta() ? 'Listo' : 'Saltar' }}</button>
+      </div>
       <div class="readiness-opts">
         <button type="button" [class.active]="readiness() === 'bien'" (click)="setReadiness('bien')">😃 Bien</button>
         <button type="button" [class.active]="readiness() === 'normal'" (click)="setReadiness('normal')">😐 Normal</button>
@@ -289,34 +297,28 @@
 
     <!-- ===== EJERCICIOS ===== -->
     <section class="exercise-list" *ngIf="!cargando() && !esDiaDescanso() && !esDiaDeporte()">
-      <article class="exercise-card panel-strong" *ngFor="let ej of ejercicios()" [class.done]="ejercicioHecho(ej)">
-        <div class="card-head">
+      <article class="exercise-card panel-strong" *ngFor="let ej of ejercicios(); let n = index" [class.done]="ejercicioHecho(ej)"
+               [class.cerrada]="!cartaAbierta(ej)" [attr.id]="'ej-' + n">
+        <!-- cerrada: una linea (lo hecho, o lo que viene); se abre con un toque -->
+        <button type="button" class="card-mini" *ngIf="!cartaAbierta(ej)" (click)="alternarCarta(ej)"
+                [attr.aria-label]="'Abrir ' + ej.ejercicio">
+          <span class="cm-num" [class.ok]="ejercicioHecho(ej)">{{ ejercicioHecho(ej) ? '✓' : n + 1 }}</span>
+          <span class="cm-txt"><b>{{ ej.ejercicio | acentos }}</b><small>{{ resumenCarta(ej) | acentos }}</small></span>
+          <span class="chevron">▾</span>
+        </button>
+        <ng-container *ngIf="cartaAbierta(ej)">
+        <div class="card-head" (click)="alternarCarta(ej)">
           <div class="card-title">
             <p class="meta">
               <span class="block">{{ bloqueCorto(ej.bloque) }}</span>
-              <button class="chip tecnica" type="button" (click)="abrirTecnica(t)" *ngFor="let t of ej.tecnicas">
+              <button class="chip tecnica" type="button" (click)="abrirTecnica(t); $event.stopPropagation()" *ngFor="let t of ej.tecnicas">
                 {{ t }} <span class="info">?</span>
               </button>
             </p>
             <h2>{{ ej.ejercicio | acentos }}</h2>
             <p class="pareja" *ngIf="ej.pareja as p">🔗 Superserie con {{ p.nombre | acentos }}{{ p.primero ? ': sin descanso, pasa directo' : ': descansa al terminar las dos' }}</p>
           </div>
-          <div class="bodymap-wrap" *ngIf="!ej.medida.cardio">
-            <app-muscle-map [muscles]="ej.musculos"></app-muscle-map>
-          </div>
-        </div>
-
-        <!-- HERO: la siguiente serie pendiente, en grande ("una serie a la vez") -->
-        <div class="hero" *ngIf="serieActiva(ej) as sa; else heroHecho">
-          <span class="hero-grupo" *ngIf="ej.medida.peso && sa.peso > 0">
-            <span class="hero-num">{{ sa.peso }}</span><span class="hero-u">{{ unidadPeso(ej) }}</span>
-          </span>
-          <!-- "× reps" va junto: si no cabe, baja entero y el × no se queda colgado -->
-          <span class="hero-grupo" *ngIf="sa.repsObjetivo">
-            <span class="hero-x" *ngIf="ej.medida.peso && sa.peso > 0">×</span>
-            <span class="hero-reps">{{ sa.repsObjetivo }}</span>
-          </span>
-          <span class="hero-tag fallo" *ngIf="sa.alFallo">{{ sa.etiqueta }}</span>
+          <span class="chevron open" aria-hidden="true">▾</span>
         </div>
         <!-- Calculadora de discos (barra) / peso por mancuerna -->
         <ng-container *ngIf="serieActiva(ej) as sa">
@@ -338,9 +340,6 @@
           <span class="coach-lbl">Coach</span>
           <span class="coach-txt" *ngFor="let n of ej.notasMotor">{{ n | acentos }}</span>
         </button>
-        <ng-template #heroHecho>
-          <div class="hero hero-hecho"><span class="hero-ok">✓</span> Ejercicio completado</div>
-        </ng-template>
         <div class="segments" *ngIf="ej.series.length > 1" aria-hidden="true">
           <span class="seg" *ngFor="let s of ej.series" [class.on]="s.hecho" [class.now]="s === serieActiva(ej)"></span>
         </div>
@@ -389,7 +388,8 @@
             </div>
 
             <ng-container *ngIf="serieAbierta(ej, s)">
-            <div class="serie-campos" [class.una-col]="!ej.medida.peso || !ej.medida.cuenta">
+            <!-- la serie que toca es la grande ("una serie a la vez") y se edita ahi mismo -->
+            <div class="serie-campos" [class.una-col]="!ej.medida.peso || !ej.medida.cuenta" [class.serie-grande]="s === serieActiva(ej)">
               <div class="campo" *ngIf="ej.medida.peso">
                 <label>Peso ({{ unidadPeso(ej) }})</label>
                 <div class="stepper">
@@ -442,6 +442,7 @@
           <input type="text" maxlength="200" [(ngModel)]="ej.miNota"
                  placeholder="Tu nota: asiento, agarre, molestias…" aria-label="Tu nota para este ejercicio" />
         </label>
+        </ng-container>
       </article>
     </section>
   </div>

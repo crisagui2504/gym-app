@@ -111,6 +111,8 @@ interface EjercicioVM {
   aviso: { texto: string; sube: boolean } | null; // ajuste automatico de las series siguientes
   /** Modo 30/45 min: con quien va en superserie, y si va primero (pasa al otro sin descansar). */
   pareja: { nombre: string; primero: boolean } | null;
+  /** Abierta o cerrada a mano; null = solo la que toca (y su pareja de superserie). */
+  abierto: boolean | null;
 }
 
 @Component({
@@ -515,6 +517,8 @@ export class AppComponent implements OnInit, OnDestroy {
     setTimeout(() => void this.revisarVersion(), 5000);
 
     // readiness del dia (persiste si recargas la app en el gym)
+    const ui = localStorage.getItem('readiness-ui-' + this.fecha);
+    if (ui === '0' || ui === '1') this.readinessManual.set(ui === '1');
     const tm = Number(localStorage.getItem('tiempo-' + this.fecha));
     if (tm === 30 || tm === 45) this.tiempoHoy.set(tm);
     this.aproxHechas.set(this.leerAprox());
@@ -1089,7 +1093,8 @@ export class AppComponent implements OnInit, OnDestroy {
           verNotas: false,
           miNota: this.notasUsuario[norm(ej.ejercicio)] ?? '',
           aviso: null,
-          pareja: null
+          pareja: null,
+          abierto: null
         });
       }
       this.agregarSegmento(cards[cards.length - 1], ej);
@@ -1248,6 +1253,84 @@ export class AppComponent implements OnInit, OnDestroy {
     s.tramos = s.tramos.map((r, k) => (k === i ? r + delta : r)).filter((r) => r > 0);
     this.guardarEnCurso();
   }
+
+  // ----- Una tarjeta a la vez: la que toca abierta, lo demas en una linea -----
+  /** La primera sin terminar es la que toca; con ella, su pareja de superserie. */
+  private tocaAhora(): EjercicioVM[] {
+    const todas = this.ejercicios();
+    const i = todas.findIndex((e) => !this.ejercicioHecho(e));
+    if (i < 0) return [];
+    const ej = todas[i];
+    const out = [ej];
+    const otra = ej.pareja ? todas.find((x) => x.ejercicio === ej.pareja?.nombre)
+      : ej.tecnicas.some((t) => /super/i.test(t))
+        ? [todas[i + 1], todas[i - 1]].find((x) => x && x.tecnicas.some((t) => /super/i.test(t)) && !this.ejercicioHecho(x))
+        : undefined;
+    if (otra) out.push(otra);
+    return out;
+  }
+
+  cartaAbierta(ej: EjercicioVM): boolean {
+    return ej.abierto ?? this.tocaAhora().includes(ej);
+  }
+
+  alternarCarta(ej: EjercicioVM): void {
+    ej.abierto = !this.cartaAbierta(ej);
+  }
+
+  /** "3 × 8-10 · 37.5 kg" lo que viene; "✓ 3 series · 37.5 kg" lo hecho. */
+  resumenCarta(ej: EjercicioVM): string {
+    const hechas = ej.series.filter((s) => s.hecho);
+    const total = ej.series.length;
+    const peso = (ss: SerieVM[]) => Math.max(0, ...ss.map((s) => s.peso));
+    if (ej.medida.cardio) return hechas.length ? `${hechas[0].reps} ${ej.medida.cuenta?.unidad ?? 'min'}` : ej.series[0]?.repsObjetivo ?? '';
+    const kg = (p: number) => (ej.medida.peso && p > 0 ? ` · ${p} ${this.unidadPeso(ej)}` : '');
+    if (hechas.length === total) return `${total} serie${total !== 1 ? 's' : ''}${kg(peso(hechas))}`;
+    if (hechas.length) return `${hechas.length} de ${total} series${kg(peso(hechas))}`;
+    const s0 = ej.series[0];
+    return `${total} × ${s0?.repsObjetivo ?? ''}${kg(s0?.peso ?? 0)}`.replace(/ +/g, ' ').trim();
+  }
+
+  /** Al terminar un ejercicio se cierra solo y se lleva la pantalla al siguiente. */
+  private alSiguiente(ej: EjercicioVM): void {
+    if (!this.ejercicioHecho(ej)) return;
+    ej.abierto = null;
+    const sig = this.tocaAhora()[0];
+    if (!sig) return;
+    sig.abierto = null;
+    const i = this.ejercicios().indexOf(sig);
+    setTimeout(() => document.getElementById('ej-' + i)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+  }
+
+  // ----- "¿Como te sientes hoy?": se cierra al contestarlo -----
+  /** null = abierto hasta que contestes todo; true/false = lo abriste o cerraste tu. */
+  private readonly readinessManual = signal<boolean | null>(null);
+  readonly readinessCompleta = computed(() =>
+    this.readiness() !== null && this.sueno() !== null && this.musculosHoy().every((m) => this.agujetas()[m] != null));
+  readonly readinessAbierta = computed(() => this.readinessManual() ?? !this.readinessCompleta());
+
+  abrirReadiness(abierta: boolean): void {
+    this.readinessManual.set(abierta);
+    try {
+      localStorage.setItem('readiness-ui-' + this.fecha, abierta ? '1' : '0');
+    } catch {
+      /* noop */
+    }
+  }
+
+  /** "😃 Bien · durmiste bien · ⏱ 45 min · sin dolor" */
+  readonly resumenReadiness = computed(() => {
+    const r = this.readiness();
+    const partes = [r === 'bien' ? '😃 Bien' : r === 'normal' ? '😐 Normal' : r === 'baja' ? '😫 Sin energía' : '¿Cómo te sientes?'];
+    const s = this.sueno();
+    if (s) partes.push(s === 1 ? 'dormiste bien' : s === 2 ? 'dormiste regular' : 'dormiste mal');
+    if (this.tiempoHoy()) partes.push(`⏱ ${this.tiempoHoy()} min`);
+    if (this.diaSuave()) partes.push('día suave');
+    const duele = this.musculosHoy().filter((m) => this.agujetas()[m] === 3).map((m) => MUSCLE_LABEL[m]);
+    if (duele.length) partes.push('aún duele: ' + duele.join(', '));
+    else if (this.musculosHoy().some((m) => this.agujetas()[m] != null)) partes.push('sin dolor');
+    return partes.join(' · ');
+  });
 
   // ----- Calentamiento / tecnicas -----
   toggleCalentamiento(): void {
@@ -1895,6 +1978,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.marcarInicioSesion();
       this.autorregular(ej, serie);
       almacen.pedirPersistencia();
+      this.alSiguiente(ej);
     }
     this.guardarEnCurso();
   }

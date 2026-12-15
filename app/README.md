@@ -6,7 +6,8 @@ Qué hace cada archivo: [`../DOCUMENTACION.md`, sección 6](../DOCUMENTACION.md#
 
 ## App de entreno
 
-- **Rutina del día** en tarjetas por ejercicio, con tu marca anterior y el RPE que toca.
+- **Rutina del día, un ejercicio a la vez:** el que toca está abierto, con la serie actual en grande y editable ahí mismo; lo hecho y lo que viene quedan en una línea. Al terminar uno, pasa solo al siguiente.
+- **¿Cómo te sientes hoy?** se cierra en una línea al contestarlo (o con **Saltar**) y se puede cambiar cuando quieras.
 - **Cada ejercicio pide lo suyo:** peso, reps y RPE; minutos en el cardio; segundos en la plancha; metros en las caminatas con carga.
 - **A prueba de cierres:** lo que llevas se guarda en el teléfono. Lo que no se pudo subir queda en cola y se reenvía.
 - **Cronómetro de descanso** que sigue contando con la pantalla bloqueada.

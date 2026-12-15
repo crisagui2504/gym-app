@@ -843,6 +843,7 @@ button:disabled {
 }
 
 .exercise-card {
+  scroll-margin-top: 84px;          /* al pasar al siguiente, que no quede bajo la barra de arriba */
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 22px;
@@ -902,102 +903,7 @@ button:disabled {
   letter-spacing: 0.01em;
 }
 
-.bodymap-wrap {
-  flex-shrink: 0;
-  width: 62px;
-}
-
 /* HERO: la siguiente serie en grande, legible a un metro */
-.hero {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 6px;
-  row-gap: 4px;
-  margin: 14px 0 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-grupo {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.hero-num {
-  font-size: 72px;
-  line-height: 0.95;
-  font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-}
-
-.hero-u {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.hero-x {
-  margin: 0 2px;
-  font-size: 24px;
-  color: var(--muted);
-}
-
-.hero-reps {
-  font-size: 40px;
-  font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-}
-
-.hero-tag {
-  flex-basis: 100%;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.hero-tag.fallo {
-  color: var(--danger);
-}
-
-.exercise-card:has(.serie.activa) .hero:not(.hero-hecho) {
-  margin: 14px -4px 12px;
-  padding: 18px 18px 16px;
-  border-radius: 18px;
-  background: var(--aurora);
-  color: #ffffff;
-}
-
-.exercise-card:has(.serie.activa) .hero:not(.hero-hecho) .hero-u,
-.exercise-card:has(.serie.activa) .hero:not(.hero-hecho) .hero-x {
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.hero-hecho {
-  align-items: center;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--accent-ink);
-}
-
-.hero-ok {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 14px;
-}
-
 .segments {
   display: flex;
   gap: 5px;
@@ -2821,4 +2727,143 @@ button.menu-li.tengo span {
   background: var(--card);
   font-size: 13px;
   font-weight: 800;
+}
+
+/* ── Una tarjeta a la vez y "¿Como te sientes?" que se cierra ── */
+.exercise-card.cerrada {
+  padding: 0;
+}
+
+.card-mini {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 16px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cm-num {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--card-2);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.cm-num.ok {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.cm-txt {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cm-txt b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cm-txt small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.card-head .chevron {
+  align-self: flex-start;
+  padding: 4px 2px;
+}
+
+.serie-grande {
+  grid-template-columns: 1fr;       /* peso y reps uno arriba del otro: el numero grande cabe entero */
+  margin: 6px -4px 4px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--aurora);
+  color: #ffffff;
+}
+
+.serie-grande .campo label {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.serie-grande .stepper {
+  grid-template-columns: 56px 1fr 56px;
+  height: 64px;
+  border: 0;
+  background: rgba(20, 20, 20, 0.28);
+}
+
+.serie-grande .stepper button {
+  color: #ffffff;
+}
+
+.serie-grande .stepper input {
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 400;
+}
+
+.serie-grande .repetir-btn {
+  color: #ffffff;
+}
+
+.readiness-cab {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.readiness-listo {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--card-2);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.readiness-resumen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.rr-txt {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.rr-cambiar {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent-ink);
 }

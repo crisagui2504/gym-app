@@ -174,3 +174,12 @@ Corrí las suites sobre lo que ya estaba escrito y revisé el código línea por
 - **Lo que se probó primero y no funcionó:** decidir por la fuerza de cada músculo. En el simulador acertaba como un volado, porque la fatiga del ciclo tapa el efecto de 2 series. Se rediseñó y se volvió a medir: a quien necesita poco le quita series, a quien necesita mucho le suma, y la fuerza mejora un poco en los tres.
 - **Necesita:** un ciclo completo (5 semanas) y contestar la encuesta al menos 3 semanas de ese ciclo. Con tu historial actual todavía no hay ninguno: empezará a ajustar hacia el 18 de enero.
 - **Otros:** `get_feedback.php` da hasta 730 días; `test_plan_qa` ya no lee tu configuración real; rehacer el plan a media semana no te cambia el menú.
+
+### [2026-12-14 19:00] GymTracker más corta y más clara en el teléfono
+Medido a 375 px con un día de 8 ejercicios: la página medía **9,047 px (11 pantallas)** y el primer ejercicio empezaba debajo de la primera pantalla.
+- **Un ejercicio a la vez:** solo está abierto el que toca (y su pareja si es superserie). Lo hecho queda en una línea ("✓ 3 series · 37.5 kg") y lo que viene también ("3 × 8-12 reps · 35 kg total"). Al terminar uno se cierra solo y la pantalla baja al siguiente. Cualquiera se abre con un toque.
+- **"¿Cómo te sientes hoy?" se cierra** al contestarlo, o con **Saltar**, y queda en una línea ("😃 Bien · dormiste bien · sin dolor · Cambiar").
+- **Sin el número grande repetido:** la serie actual es la grande, en el degradado, y se edita ahí mismo. Peso y reps van uno arriba del otro, para que el número quepa entero (en una primera versión "37.5" se cortaba).
+- **Sin el mapa de músculos chico** de cada tarjeta, que casi no se veía; quedan las etiquetas. El mapa grande sigue en los días de descanso.
+- **Resultado:** la página baja a 2,413 px con todo abierto y a 1,941 px tras contestar. El primer ejercicio empieza en 494 px, dentro de la primera pantalla. Revisado en tema oscuro y claro, y con la superserie del plan.
+- Solo cambia la presentación: no se tocó el motor, tus datos ni lo que se guarda.
