@@ -1321,7 +1321,7 @@ export class AppComponent implements OnInit, OnDestroy {
   /** "😃 Bien · durmiste bien · ⏱ 45 min · sin dolor" */
   readonly resumenReadiness = computed(() => {
     const r = this.readiness();
-    const partes = [r === 'bien' ? '😃 Bien' : r === 'normal' ? '😐 Normal' : r === 'baja' ? '😫 Sin energía' : '¿Cómo te sientes?'];
+    const partes = [r === 'bien' ? '😃 Bien' : r === 'normal' ? '😐 Normal' : r === 'baja' ? '😫 Sin energía' : 'Hoy sin contestar cómo te sientes'];
     const s = this.sueno();
     if (s) partes.push(s === 1 ? 'dormiste bien' : s === 2 ? 'dormiste regular' : 'dormiste mal');
     if (this.tiempoHoy()) partes.push(`⏱ ${this.tiempoHoy()} min`);
