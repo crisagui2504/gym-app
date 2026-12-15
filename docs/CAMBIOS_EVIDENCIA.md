@@ -3339,6 +3339,14 @@ Bitácora con hora y archivos: [`actualizaciones_2026-12-14.md`](../actualizacio
 
 **Verificación:** `test_motor` §68 y `test_simulacion`. En 25 semanas, a quien necesita poco le quitó series (17 bajas y 3 subidas) y a quien necesita mucho le sumó (+3.2 de media). La fuerza mejoró un poco en los tres: +0.10, +0.14 y +0.25 puntos. Es poco, pero va en la dirección correcta.
 
+## CZ. Máquinas de tríceps y el lastre, sin confusiones (2026-12-14)
+
+Un entreno real quedó mal leído: el usuario hizo fondos sentado en una máquina ("triceps press") y, como el catálogo no la tenía, lo anotó como **Fondos en Banco**. Ese ejercicio es de peso corporal: el motor lee el número como lastre y le suma el cuerpo, así que la semana siguiente habría planeado un peso imposible.
+
+- **Nuevo ejercicio `Press Triceps en Maquina`** (aislamiento de tríceps, máquina, bloque C, preferencia 7, así que el motor no lo elige solo). Sale en "Máquina ocupada" junto a los demás de tríceps. En una máquina sentado el peso es el de la pila y el cuerpo no cuenta.
+- **En los ejercicios de peso corporal el campo dice "Lastre (kg)"**, no "Peso". Al cambiar a uno de ellos desde otro ejercicio, las series que faltan empiezan en 0: el peso del original no sirve como lastre.
+- **El entreno se corrigió** reenviándolo igual que la app al tocar "Actualizar": las mismas series y la misma nota, solo con el nombre correcto. Se comparó antes y después: sin otras diferencias.
+
 ## Referencias principales
 
 - Refalo MC et al. (2023). *Influence of resistance training proximity-to-failure on skeletal muscle hypertrophy: systematic review with meta-analysis.* Sports Med.

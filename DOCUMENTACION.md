@@ -315,7 +315,7 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 
 | Módulo | Qué hace |
 |---|---|
-| `ejercicios_db.py` | 98 ejercicios con patrón, músculo, equipo, bloque y estímulo por submúsculo. |
+| `ejercicios_db.py` | 99 ejercicios con patrón, músculo, equipo, bloque y estímulo por submúsculo. |
 | `enfoques.py` | 5 enfoques (reps, técnicas, macros en g/kg, tendencia de peso objetivo) y 4 splits. |
 | `generador.py` | Arma el plan: ganancia marginal por submúsculo, topes por región, bisagras axiales, rotación, deporte y duración. |
 | `planificar.py` | Motor semanal: semana del mesociclo (por semanas entrenadas; tras una pausa vuelve a S1), recorte por tiempo según volumen y prioridades y relleno del tiempo que sobra, descargas (rendimiento, bienestar), reingreso tras pausas (todas las series, carga −10 % y −5 %), progresión por ejercicio, redondeo a pesos reales, preferencias y encuesta. Sube el plan, la meta de nutrición y el menú. Incluye helpers de API y antibot. |

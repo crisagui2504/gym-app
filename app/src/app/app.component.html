@@ -391,7 +391,7 @@
             <!-- la serie que toca es la grande ("una serie a la vez") y se edita ahi mismo -->
             <div class="serie-campos" [class.una-col]="!ej.medida.peso || !ej.medida.cuenta" [class.serie-grande]="s === serieActiva(ej)">
               <div class="campo" *ngIf="ej.medida.peso">
-                <label>Peso ({{ unidadPeso(ej) }})</label>
+                <label>{{ esLastre(ej) ? 'Lastre' : 'Peso' }} ({{ unidadPeso(ej) }})</label>
                 <div class="stepper">
                   <button type="button" (click)="ajustar(s, 'peso', -1, ej)">−</button>
                   <input type="number" inputmode="decimal" [attr.step]="ej.barra ? 2.5 : 1.25" min="0" [(ngModel)]="s.peso"

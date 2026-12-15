@@ -1807,6 +1807,8 @@ export class AppComponent implements OnInit, OnDestroy {
     ej.ejercicio = alt.nombre;            // cambia TODA la tarjeta (todas sus series)
     ej.musculos = alt.musculos;
     ej.barra = barraDe(alt.nombre);
+    // el peso del original no sirve de lastre: un ejercicio con tu cuerpo empieza sin peso extra
+    if (this.esLastre(ej)) ej.series.filter((s) => !s.hecho).forEach((s) => ((s.peso = 0), (s.manual = false)));
     ej.miNota = this.notasUsuario[norm(alt.nombre)] ?? '';
     // las notas del motor hablaban del ejercicio original (su peso anterior...)
     ej.notasMotor = [];
@@ -2008,6 +2010,12 @@ export class AppComponent implements OnInit, OnDestroy {
   unidadPeso(ej: EjercicioVM): string {
     if (this.esAsistida(ej)) return 'kg ayuda';
     return ej.ejercicio.toLowerCase().includes('mancuerna') ? 'kg total' : 'kg';
+  }
+
+  /** Dominadas, fondos en banco...: lo que se anota es solo el peso EXTRA (el motor
+   *  suma tu cuerpo). En una maquina sentado va en "Peso": ahi tu cuerpo no cuenta. */
+  esLastre(ej: EjercicioVM): boolean {
+    return esPesoCorporal(ej.ejercicio) && !this.esAsistida(ej);
   }
 
   /** Maquina asistida (el motor la marca "(Asistida)"): el peso es la AYUDA,

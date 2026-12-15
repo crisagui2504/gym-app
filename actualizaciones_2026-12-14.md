@@ -183,3 +183,10 @@ Medido a 375 px con un día de 8 ejercicios: la página medía **9,047 px (11 pa
 - **Sin el mapa de músculos chico** de cada tarjeta, que casi no se veía; quedan las etiquetas. El mapa grande sigue en los días de descanso.
 - **Resultado:** la página baja a 2,413 px con todo abierto y a 1,941 px tras contestar. El primer ejercicio empieza en 494 px, dentro de la primera pantalla. Revisado en tema oscuro y claro, y con la superserie del plan.
 - Solo cambia la presentación: no se tocó el motor, tus datos ni lo que se guarda.
+
+### [2026-12-14 20:59] Una máquina de tríceps que el motor iba a leer mal
+Al revisar el entreno de hoy, unas series quedaron como **Fondos en Banco** (peso corporal), pero eran fondos sentado en una máquina de tríceps. El motor habría tomado ese peso como lastre más el cuerpo.
+- Nuevo ejercicio **Press Triceps en Maquina** en el catálogo (motor y app); sale en "Máquina ocupada" con los demás de tríceps.
+- En los ejercicios de peso corporal, el campo ahora dice **"Lastre (kg)"** y, al cambiar a uno de ellos, las series que faltan empiezan en 0.
+- Las series de hoy se renombraron reenviando el día como lo hace la app al tocar "Actualizar". Comparado antes y después: mismas series, misma nota, solo cambia el nombre.
+- Pruebas: las 6 suites del motor, las de la app y las dos compilaciones pasan. Revisado en la app de prueba a 375 px.

@@ -74,6 +74,7 @@ export const CATALOGO_MOTOR: EjercicioMotor[] = [
   {"nombre": "Extension Triceps Polea Barra", "patron": "aislamiento_triceps", "musculo": "triceps", "equipo": "polea", "bloques": "C", "pref": 4},
   {"nombre": "Press Cerrado con Barra", "patron": "aislamiento_triceps", "musculo": "triceps", "equipo": "barra", "bloques": "C", "pref": 5},
   {"nombre": "Fondos en Banco", "patron": "aislamiento_triceps", "musculo": "triceps", "equipo": "peso_corporal", "bloques": "C", "pref": 6},
+  {"nombre": "Press Triceps en Maquina", "patron": "aislamiento_triceps", "musculo": "triceps", "equipo": "maquina", "bloques": "C", "pref": 7},
   {"nombre": "Abduccion de Cadera en Maquina", "patron": "aislamiento_abductor", "musculo": "gluteos", "equipo": "maquina", "bloques": "C", "pref": 1},
   {"nombre": "Abduccion de Cadera en Polea", "patron": "aislamiento_abductor", "musculo": "gluteos", "equipo": "polea", "bloques": "C", "pref": 2},
   {"nombre": "Caminata Lateral con Banda", "patron": "aislamiento_abductor", "musculo": "gluteos", "equipo": "peso_corporal", "bloques": "C", "pref": 3},

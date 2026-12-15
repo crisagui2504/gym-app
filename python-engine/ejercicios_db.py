@@ -155,6 +155,8 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Extension Triceps Polea Barra",     AISL_TRICEPS, "triceps", "polea",     ("C",), None, 4),
     Ejercicio("Press Cerrado con Barra",           AISL_TRICEPS, "triceps", "barra",     ("C",), None, 5),
     Ejercicio("Fondos en Banco",                   AISL_TRICEPS, "triceps", "peso_corporal", ("C",), None, 6),
+    # fondos sentado en maquina ("triceps press"): el peso es la pila, tu cuerpo no cuenta
+    Ejercicio("Press Triceps en Maquina",          AISL_TRICEPS, "triceps", "maquina",   ("C",), None, 7),
 
     # ===================== ABDUCTOR / GLUTEO MEDIO ===========================
     # El gluteo medio no lo entrena ningun compuesto (sentadilla y peso muerto
@@ -370,6 +372,7 @@ ESTIMULOS: dict[str, dict[str, float]] = {
     "Extension Triceps sobre Cabeza":     {"triceps": 1.0},
     "Press Cerrado con Barra":            {"triceps": 1.0, "pecho_inf": 0.5, "delt_ant": 0.25},
     "Fondos en Banco":                    {"triceps": 1.0, "pecho_inf": 0.25, "delt_ant": 0.25},
+    "Press Triceps en Maquina":           {"triceps": 1.0, "pecho_inf": 0.25, "delt_ant": 0.25},
     # ── Pantorrilla ──────────────────────────────────────────────────────────
     "Elevaciones de Pantorrilla De Pie":  {"gemelo": 1.0},
     "Elevaciones de Pantorrilla Sentado": {"gemelo": 1.0},
