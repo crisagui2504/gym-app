@@ -14,7 +14,7 @@ Qué hace cada archivo: [`../DOCUMENTACION.md`, sección 6](../DOCUMENTACION.md#
 - **A prueba de cierres:** lo que llevas se guarda en el teléfono. Lo que no se pudo subir queda en cola y se reenvía.
 - **Cronómetro de descanso** que sigue contando con la pantalla bloqueada.
 - **Máquina ocupada:** alternativas del mismo movimiento. Con "Usar siempre", el cambio se queda.
-- **Mover días:** lo demás se acomoda para que cada músculo descanse, y se avisa a Nutri y al recordatorio.
+- **Mover días:** los demás días y sus accesorios se acomodan para que cada músculo descanse, y se avisa a Nutri y al recordatorio. En rojo solo sale un músculo grande sin 48 h de descanso.
 - **¿Cómo te sientes hoy?** y encuesta por músculo: alimentan al motor. Sin energía o con mal sueño, la sesión se hace **suave**: ~5 % menos de peso y nada al fallo.
 - **¿Cuánto tiempo tienes?** Con 45 o 30 min recorta los accesorios y arma superseries, sin tocar lo pesado.
 - **Back-off en vivo:** el peso sale del Top Set que de verdad hiciste.

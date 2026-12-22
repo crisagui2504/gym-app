@@ -135,6 +135,7 @@ Corren en cada push. Si una falla, no se publica nada.
 | `test_barrido.py` | 19 200 semanas: todas las combinaciones sin violar ningún tope |
 | `test_simulacion.py` | 9 atletas virtuales entrenan con el motor y progresan; y el motor descubre si uno necesita pocas o muchas series |
 | `semana-plan.test.ts` | Mover días: lo demás se acomoda para que cada músculo descanse |
+| `accesorios.test.ts` y `ajustes_plan.test.php` | Los accesorios que cambian de día al mover la semana, en la app y en la API |
 | `sesion-hoy.test.ts` | Sesión de 30 o 45 min, día suave, back-off, tramos extra y días movidos |
 | `salud.test.ts` | El lector de la exportación de Apple Salud, con datos sintéticos |
 

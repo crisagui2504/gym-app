@@ -303,7 +303,8 @@ No se versionan:
 | `muscle-map.component.ts` | Mapa muscular en SVG. |
 | `acentos.ts` | Pipe que pone acentos a los nombres que vienen del motor. |
 | `nutricion.ts` | `NutricionService`. Proteína del día por porciones (17 de casa y 20 de "Comí fuera"), meta del motor, creatina con racha, "Lo comí" del menú, menú de la semana, elección de comidas y "ya tengo en casa", peso de hoy (y cintura) con su tendencia. Guardado offline con reenvío. |
-| `semana-plan.ts` | Funciones puras del acomodo de la semana: carga por músculo de cada sesión (series; el básquet = gemelos, cuádriceps y glúteos), choque de recuperación (72 h músculos grandes, 48 h los demás, doble si es al día siguiente), y `acomodar`, que prueba todos los órdenes de los días de gym libres y se queda con el que menos choca. Pruebas en `app/tests/semana-plan.test.ts`. |
+| `semana-plan.ts` | Funciones puras del acomodo de la semana: carga por músculo de cada sesión (series; el básquet = gemelos, cuádriceps y glúteos; los sprints = isquios y el resto de la pierna), choque de recuperación (72 h músculos grandes, 48 h los demás, doble si es al día siguiente), y `acomodar`, que prueba todos los órdenes de los días de gym libres y se queda con el que menos choca, sin poner una sesión de gym en un día de casa. `avisosDelDia`: en rojo solo un músculo grande sin 48 h; uno chico, en gris. Pruebas en `app/tests/semana-plan.test.ts`. |
+| `accesorios.ts` | Funciones puras: al mover un día, pasa aislamientos de una sesión a otra para que un músculo no se repita sin descansar (sin quitar series ni tocar básicos, cardio, superseries o lo ya entrenado), recupera el plan original y dice qué filas cambiar en el servidor. Pruebas en `app/tests/accesorios.test.ts`. |
 | `sesion-hoy.ts` | Funciones puras de lo que se ajusta hoy sin tocar el plan: sesión de 30 o 45 min (`sesionCorta`), día suave, tramos extra de Rest-Pause y Drop Set, y ejercicios con lastre. |
 | `intervalos.ts` / `cronometro.component.ts` | Cronómetro de cardio: arma las fases desde la nota del motor ("Rondas 5 x 60/120 s", la escribe `cardio.py`) y las muestra a pantalla completa. |
 | `horario.ts` | Días movidos: valida el orden `[s1..s7]` y dice qué toca y cuántas kcal van cada día (`diaReal`). |
@@ -465,8 +466,8 @@ Reglas de `porciones` en `guardar_proteina.php`:
 
 | Endpoint | Método | Entrada | Respuesta |
 |---|---|---|---|
-| `get_horario.php` | GET | `semana_inicio` (cualquier día de la semana) | `{ok, semana_inicio, orden: [s1..s7] \| null}`: la sesión del plan que toca cada día; `null` = el orden original |
-| `guardar_horario.php` | POST | `{semana_inicio, orden: [s1..s7]}` o `{semana_inicio, restaurar: true}` | `{ok, orden}`. Solo acepta una permutación de 1..7. Lo manda la app al mover un día; `exportar_local.espejar_horario` lo copia a Nutri. |
+| `get_horario.php` | GET | `semana_inicio` (cualquier día de la semana) | `{ok, semana_inicio, orden: [s1..s7] \| null, originales: [filas] \| null}`: la sesión del plan que toca cada día (`null` = el orden original) y los accesorios que cambiaron de sesión, como los puso el motor (`null` en Nutri, que no tiene plan) |
+| `guardar_horario.php` | POST | `{semana_inicio, orden: [s1..s7]}` o `{semana_inicio, restaurar: true}`; opcional `cambios: [{id, dia, orden, nota}]` | `{ok, orden, aplicados}`. Solo acepta una permutación de 1..7. `cambios` trae **todos** los accesorios movidos de la semana: deshace los anteriores y aplica estos en la misma fila (`[]` = deshacer; sin el campo no toca el plan; una fila con series registradas no se mueve). Lo manda la app al mover un día; `exportar_local.espejar_horario` lo copia a Nutri. |
 | `guardar_reloj.php` | POST | `{dias: [{fecha, sueno_min, pulso_noche, pulso_reposo, hrv, pasos, peso}], entrenos: [{inicio, fin, tipo, minutos, pulso_prom}]}` (≤ 400 de cada uno) | `{ok, dias, entrenos}`. Upsert por fecha y por (inicio, tipo); un dato que falte conserva el anterior. Lo manda la app al importar la exportación de Salud. |
 | `get_reloj.php` | GET | `dias` (1–400, defecto 90) | `{ok, dias: [...], entrenos: [...]}`, del más viejo al más nuevo (`reloj.py` y `exportar_local.py`) |
 | `get_config_motor.php` | GET | — | `{ok, config \| null, actualizado_en}`: la config del motor guardada en MySQL (`config_nube.py`) |
@@ -493,6 +494,7 @@ Reglas de `porciones` en `guardar_proteina.php`:
 | `reloj_dias` *(auto)* | Un día por fila (`fecha`): `sueno_min`, `pulso_noche`, `pulso_reposo`, `hrv`, `pasos` y `peso`, ya resumidos en el teléfono. |
 | `reloj_entrenos` *(auto)* | Entrenos del reloj: llave (`inicio`, `tipo`), con `fin`, `minutos` y `pulso_prom`. |
 | `horario_semana` *(auto)* | Los días que moviste: `semana_inicio` (lunes) es la llave y `orden` un JSON `[s1..s7]`. Sin fila = la semana original. Está en las dos bases. |
+| `plan_ajuste` *(auto)* | Accesorios que cambiaron de sesión: `plan_id` es la llave, con el `dia_semana`, `nombre_dia`, `orden` y `notas` que puso el motor. Si el motor vuelve a subir la semana, se borran con sus filas. Solo en GymTracker. |
 | `config_motor` *(auto)* | Una sola fila (`id = 1`): `config_usuario.json` en JSON, para el motor en la nube. |
 
 Todas están también en `infinityfree/schema.sql`.
@@ -515,6 +517,8 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | `test_simulacion.py` | 9 atletas virtuales progresan con cargas realistas, y el motor descubre si uno necesita pocas o muchas series. |
    | `app/tests/salud.test.ts` | Lector de la exportación de Salud con un `.zip` sintético: etapas de sueño sin contar doble, reloj contra teléfono, percentil del pulso, pasos sin sumar fuentes, libras a kg, entrenos, `export_cda.xml` ignorado y errores claros. |
    | `app/tests/semana-plan.test.ts` | Acomodo de la semana con la semana real del 19 oct 2026: nunca torso ni pierna dos días seguidos, no toca días pasados ni el deporte, no mueve nada si el plan ya estaba bien. Corre con esbuild + Node después de compilar. |
+   | `app/tests/accesorios.test.ts` | Accesorios que siguen al día movido: el caso real del 22 dic 2026 y las 112 formas de mover un día en dos semanas (mismas series, nunca queda peor, equipo correcto y siempre reversible). |
+   | `infinityfree/tests/ajustes_plan.test.php` | El endpoint que mueve accesorios, contra una base SQLite en memoria: conserva los ids, vuelve al original, no acumula, no toca lo entrenado y rechaza entradas raras. |
    | `app/tests/sesion-hoy.test.ts` | Lo que se ajusta en el teléfono: sesión de 30 o 45 min con una semana real del motor, día suave, back-off contra 7 casos de `entrenador.py`, tramos extra, días movidos y elecciones del menú rehecho. |
 
 2. **Build y armado:** `ng build` y `servidor/armar_deploy.sh`, que arma `deploy/` sin `config.php`.

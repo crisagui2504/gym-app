@@ -14,7 +14,7 @@ Cada cambio del proyecto, con el problema que resolvió, los estudios en que se 
 | Reloj Amazfit y bienestar | [BU](#bu-resumen-entreno-a-prueba-de-cierres-bienestar-usar-siempre-y-despliegue-automático-2026-10-09) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
 | Nutrición y menú | [BX](#bx-nutrición-fase-1-proteína-del-día-y-calorías-adaptativas-2026-10-10) · [BY](#by-nutrición-fase-2-menú-semanal-barato-con-comida-mexicana-2026-10-10) · [BZ](#bz-nutrición-fase-3-calorías-según-el-día-y-lo-comí-2026-10-10) · [CB](#cb-nutrición-fase-5-presupuesto-familia-y-nutrientes-clave-2026-10-10) · [CD](#cd-menú-de-50-opciones-por-tiempo-dietas-dash-y-mediterránea-más-proteína-o-carbohidratos-2026-10-10) · [CF](#cf-estrategias-para-ganar-músculo-recomposición-o-perder-grasa-2026-10-10) · [CP](#cp-nutri-lista-del-súper-con-productos-reales-comida-para-2-días-y-70-colaciones-2026-11-02) · [CR](#cr-paso-a-paso-65-recetas-nuevas-y-4-dietas-más-2026-11-02) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
 | Nutri | [CL](#cl-app-hermana-de-nutrición-crisrodrigoinfinityfreeio-2026-11-02) · [CM](#cm-nutri-fase-2-la-app-de-nutrición-es-la-fuente-única-2026-11-02) · [CN](#cn-nutri-fase-3-diseño-nuevo-y-calorías-y-macros-por-comida-2026-11-02) · [CO](#co-nutri-fase-4-check-in-semanal-con-aplicar-desde-la-app-2026-11-02) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
-| App en el iPhone | [Q](#q-pwa--app-instalable) · [BV](#bv-modo-demo-oculto-app-y-dashboard-y-barra-flotante-en-ios-26-2026-10-09) · [CG](#cg-mi-semana-mover-cualquier-día-y-acomodar-lo-demás-por-recuperación-2026-10-19) · [CH](#ch-actualizar-la-app-instalada-en-inicio-2026-10-19) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
+| App en el iPhone | [Q](#q-pwa--app-instalable) · [BV](#bv-modo-demo-oculto-app-y-dashboard-y-barra-flotante-en-ios-26-2026-10-09) · [CG](#cg-mi-semana-mover-cualquier-día-y-acomodar-lo-demás-por-recuperación-2026-10-19) · [DD](#dd-mover-un-día-también-acomoda-los-accesorios-2026-12-22) · [CH](#ch-actualizar-la-app-instalada-en-inicio-2026-10-19) · [CT](#ct-el-reloj-entra-al-motor-y-la-barra-de-abajo-deja-de-trabarse-2026-11-25) · [CX](#cx-el-motor-más-preciso-y-la-sesión-y-el-menú-se-ajustan-a-tu-día-2026-12-14) |
 | Dónde corre: VM, nube y laptop | [BR](#br-servidor-dual-vm-de-azure-principal--pc-local-de-respaldo-2026-10-08) · [CU](#cu-el-motor-en-github-actions-mientras-no-hay-vm-2026-12-07) · [CV](#cv-la-nube-se-pone-al-corriente-aunque-github-llegue-tarde-2026-12-14) · [CW](#cw-la-laptop-y-la-nube-comparten-la-config-y-limpieza-de-la-documentación-2026-12-14) |
 
 Las secciones 1 a 9 son la primera revisión, de julio de 2026: contrastó los enfoques, los splits, la progresión, el ciclo y los descansos con la literatura de 2016 a 2025.
@@ -3392,7 +3392,37 @@ Objetivo del usuario: correr más rápido, aguantar más tiempo y bajar de peso.
 - **Medir:** el dashboard muestra tu trote más largo por semana ("Cuánto aguantas corriendo", pestaña Volumen). La velocidad punta aún no se registra en la app.
 - **Calentamiento:** uno propio para sprints, y versiones para casa. Antes pedían barra vacía, polea o elíptica.
 
+## DD. Mover un día también acomoda los accesorios (2026-12-22)
+
+**Problema (reportado con captura).** El usuario pasó el descanso al lunes y cuatro días salieron en rojo: "Hombros sin 48 h de descanso" tres veces y "Core" una. Pecho, espalda y pierna sí descansaban. Lo que chocaba eran aislamientos: el motor los reparte contando con el orden original, y al mover un día quedan pegados.
+
+**Cambio.**
+
+- **Los accesorios siguen al día** (`accesorios.ts`). Después de acomodar los días, se prueba pasar cada aislamiento a otra sesión, solo o intercambiado con otro, y se hace si un músculo deja de repetirse.
+  - No se quita ninguna serie. No se tocan los básicos (bloques A y B), el cardio, las superseries, lo ya entrenado ni la sesión que llevas a medias.
+  - Cada quien con su equipo: una polea no se va a un día de casa, ni una liga a uno de gym.
+  - Un día no recibe más de 3 series extra. Tampoco se amontona un músculo que ya pasa de 11 series en la sesión: de ahí en adelante, sumar no mejora de forma clara (Remmert 2026).
+  - Siempre se parte del plan del motor, así que mover dos veces no acumula cambios. Con el orden original, el plan queda como lo hizo el motor.
+- **Rojo solo para músculos grandes** (pecho, espalda, pierna). Si se repite uno chico (hombro, brazo, core) sale en gris: "Repite hombros · sin problema". En dos ensayos, entrenar tres días seguidos o alternos dio la misma fuerza y composición corporal (Yang 2018, 30 hombres, 12 semanas; Carvalho 2018, 21 hombres, 7 semanas). Son estudios chicos y con todo el cuerpo por sesión, así que el rojo se queda, por precaución, para los grandes.
+- **Los sprints cuentan como pierna** (isquios 4; cuádriceps, glúteos y gemelos 3). Antes valían cero: se podía dejar pierna el día anterior sin aviso.
+- **Semana partida entre gym y casa:** una sesión de gym ya no se acomoda sola en un día de casa. Si la pones tú, el mensaje lo dice.
+
+**En el servidor.** La fila del plan se mueve, no se recrea: conserva su id y las series no pierden el enlace. El original se guarda en `plan_ajuste` para "Restaurar". Una fila con series registradas no se toca.
+
+**Tu caso:** de 4 días con aviso a 1 en gris, moviendo dos accesorios y sin perder series.
+
+**Se descartó** recortar series para quitar el aviso, que fue la primera versión: si repetir un músculo chico no perjudica, quitarle volumen no se justifica.
+
+**Verificación.**
+
+- `accesorios.test.ts`: el caso real y las 112 formas de mover un día en dos semanas distintas (mismas series, nunca queda peor, equipo correcto, siempre reversible).
+- `ajustes_plan.test.php`: el endpoint contra una base temporal en memoria.
+- App compilada con la API de PHP real y una base de prueba, a 375 px: mover, mover otra vez, Restaurar sin conexión y reabrir, y mover con el entreno de hoy empezado.
+
 ## Referencias principales
+- Yang Y et al. (2018). *Effects of Consecutive Versus Non-consecutive Days of Resistance Training on Strength, Body Composition, and Red Blood Cells.* Front Physiol 9:725. doi:10.3389/fphys.2018.00725
+- da Silva Carvalho AD, Rodrigues Santos JA (2018). *Nonconsecutive versus consecutive-day resistance training in recreationally trained subjects.* J Sports Med Phys Fitness 58(3). doi:10.23736/S0022-4707.16.06660-3
+- Remmert JF et al. (2026). *Is There Too Much of a Good Thing? Meta-regressions of the Effect of Per-Session Volume on Hypertrophy and Strength: A Systematic Review.* Sports Med. doi:10.1007/s40279-026-02590-6
 - Haugen T, Seiler S, Sandbakk Ø, Tønnessen E (2019). *The Training and Development of Elite Sprint Performance: an Integration of Scientific and Best Practice Literature.* Sports Med Open. doi:10.1186/s40798-019-0221-0
 - van Dyk N, Behan FP, Whiteley R (2019). *Including the Nordic hamstring exercise in injury prevention programmes halves the rate of hamstring injuries: a systematic review and meta-analysis of 8459 athletes.* Br J Sports Med. doi:10.1136/bjsports-2018-100045
 - Litleskare S et al. (2020). *Sprint Interval Running and Continuous Running Produce Training Specific Adaptations, Despite a Similar Improvement of Aerobic Endurance Capacity.* Int J Environ Res Public Health 17(11). doi:10.3390/ijerph17113865
