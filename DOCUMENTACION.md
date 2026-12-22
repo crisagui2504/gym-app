@@ -227,7 +227,7 @@ copy .env.example .env
 `config_usuario.json` lo escribe el dashboard (pestaña Configuración). Contiene:
 
 - **Entreno:** enfoque, split, prioridades, peso, duración, equipo excluido, deporte, mancuernas, máquinas asistidas y tema.
-- **Casa y cardio:** `ligas_lb` (tus tubos en lb), `incluir_ligas`, `sin_estacion_gym` (sin barra fija, paralelas ni discos) `cardio_modo` (`auto`, `carrera_cuerda` o `maquinas`) y `cardio_nivel` (de dónde parte la carrera sin registros: `empezando`, `medio` o `corredor`).
+- **Casa y cardio:** `ligas_lb` (tus tubos en lb), `incluir_ligas`, `sin_estacion_gym` (sin barra fija, paralelas ni discos) `cardio_modo` (`auto`, `carrera_cuerda` o `maquinas`) `cardio_nivel` (de dónde parte la carrera sin registros: `empezando`, `medio` o `corredor`) y `cardio_objetivo` (`general` o `velocidad_resistencia`, que agrega sprints por etapas).
 - **Cambios programados:** `cambios_programados` (lista de `{id, desde, hasta, config}`) y `config_anterior` (lo que había antes del cambio). El cambio se guarda el día que entra, en la corrida diaria. Se pospone o se cancela desde la pestaña Configuración.
 - **Nutrición:** ajuste de kcal y su fecha, alimentos excluidos, suplementos en el menú, presupuesto, adultos y niños, dieta, énfasis, estrategia, sobras, tiendas, refri (`menu_refrigerador`) y comidas libres (`menu_comidas_libres`, por ejemplo `"6:cena"`).
 - **Avisos:** `recordatorio_hora` (18 por defecto) y la marca del último enviado.
@@ -321,7 +321,7 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 
 | Módulo | Qué hace |
 |---|---|
-| `ejercicios_db.py` | 157 ejercicios (53 con liga) con patrón, músculo, equipo, bloque y estímulo por submúsculo. `SOLO_CASA` y las ligas nunca entran a un plan de gym. |
+| `ejercicios_db.py` | 158 ejercicios (53 con liga) con patrón, músculo, equipo, bloque y estímulo por submúsculo. `SOLO_CASA` y las ligas nunca entran a un plan de gym. |
 | `enfoques.py` | 6 enfoques (reps, técnicas, macros en g/kg, tendencia de peso objetivo) y 4 splits. |
 | `generador.py` | Arma el plan: ganancia marginal por submúsculo, topes por región, bisagras axiales, rotación, deporte y duración. |
 | `planificar.py` | Motor semanal: semana del mesociclo (por semanas entrenadas; tras una pausa vuelve a S1), recorte por tiempo según volumen y prioridades y relleno del tiempo que sobra, descargas (rendimiento, bienestar), reingreso tras pausas (todas las series, carga −10 % y −5 %), progresión por ejercicio, redondeo a pesos reales, preferencias y encuesta. Sube el plan, la meta de nutrición y el menú. Incluye helpers de API y antibot. |
@@ -331,7 +331,7 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | `volumen.py` | Series efectivas por músculo (las indirectas cuentan la mitad) contra MEV/MAV/MRV. Una serie final de Rest-Pause o Drop Set cuenta 1.5. |
 | `simulador.py` | Atleta virtual: 9 perfiles para medir al motor como entrenador. |
 | `aprendizaje.py` | Cuántas series te funcionan a ti: repasa tus ciclos completos (sin guardar nada) y decide ±2 series por músculo con tu encuesta. La fuerza, comparada contra tus demás músculos para descontar la fatiga, solo frena. |
-| `cardio.py` | Minutos y rondas de carrera y cuerda por semana, según lo que ya registraste (máximo +10 % sobre tu trote más largo de 30 días). |
+| `cardio.py` | Minutos y rondas de carrera y cuerda por semana, según lo que ya registraste (máximo +10 % sobre tu trote más largo de 30 días). Con el objetivo de velocidad, también las etapas de los sprints. |
 | `prueba_ligas.py` | Compara la S1 y la S4 con el mismo tubo; la tabla sale en el dashboard, pestaña Volumen. |
 | `config_usuario.py` | `config_usuario.json` con sus valores por defecto. `mes_inicio` es el reinicio del mesociclo desde el dashboard y manda sobre `MES_INICIO`. Cambios por fecha: `config_para_fecha`, `aplicar_cambios_vencidos` y `vista` (planear una semana con su config sin escribirla). `cardio_de_carrera` es la regla única del cardio de carrera. |
 

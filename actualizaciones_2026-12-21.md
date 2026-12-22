@@ -87,3 +87,13 @@ El usuario aprobó todo lo propuesto, en este orden:
 - **Anclaje como etiqueta** y títulos cortos; lo que se guarda sigue siendo el nombre completo.
 - **Colores del kit:** "🎨 Mis colores" en la tarjeta. Se guardan en el teléfono.
 - Corregido al revisarlo en pantalla: el panel de colores salía sin fondo, el acento de RÁPIDO tocaba la línea de arriba, el HIIT decía "Sesión continua" y el tubo negro no se veía en tema oscuro.
+
+### [2026-12-21 22:49] Objetivo nuevo: velocidad punta, aguantar más y bajar de peso
+- El usuario definió su objetivo. El cardio no entrenaba velocidad punta, así que el **martes pasa a ser día de velocidad**: sprints por etapas (progresivos → 85 % → 90-95 % → a tope), con descanso casi completo, y después 4-6 intervalos. Sin cuerda ese día. El jueves sigue el trote que crece.
+- Las etapas avanzan por sesión hecha: saltarse semanas no lleva de golpe a un sprint a tope. En la descarga vuelven los progresivos.
+- El curl nórdico queda fijo cada semana mientras haya sprints.
+- Cronómetro adaptado (Sprint / Camina), calentamiento para sprints y calentamientos de casa sin barra, polea ni elíptica.
+- Dashboard: "Objetivo del cardio" en Configuración y la tabla "Cuánto aguantas corriendo" en Volumen.
+- El objetivo se agregó al cambio programado del 26-dic. Falta saber cuánto corre: sigue en el nivel más conservador.
+- El despliegue #57 (mejoras anteriores) terminó en verde.
+- [2026-12-21 23:02] Verificado: 6 suites del motor, 5 de la app y las dos compilaciones. El gym sigue intacto (0 de 1,000 combinaciones cambian). El objetivo ya está en la config de la nube.

@@ -3378,7 +3378,24 @@ Plan del usuario: del sábado 26-dic, un mesociclo en casa solo con ligas (tubos
 
 Contexto del plan: las ligas dan ganancias de fuerza similares a pesas y máquinas (Lopes 2019, 8 estudios); un déficit de unas 500 kcal/día frenó la ganancia de masa magra (Murphy y Koehler 2022; el plan usa unas 300); y el HIIT y el cardio continuo reducen grasa por igual, y poco por sí solos (Keating 2017).
 
+## DC. Velocidad punta y resistencia (2026-12-21)
+
+Objetivo del usuario: correr más rápido, aguantar más tiempo y bajar de peso. El plan de cardio entrenaba lo segundo y lo tercero, pero no la velocidad punta: los intervalos con descanso corto se hacen por debajo de la velocidad máxima.
+
+- **`cardio_objetivo: "velocidad_resistencia"`:** el martes empieza con **sprints** y sigue con 4-6 rondas de intervalos. Ese día no hay cuerda, por el impacto. El jueves sigue el trote continuo que crece.
+- **Sprints cortos con descanso casi completo.** La revisión de Haugen 2019 recoge 10-30 m a tope con 4-15 min de descanso, y para poco entrenados 20 m de impulso y 10 m lanzados con unos 4 min. Es sobre todo práctica de entrenadores: los autores avisan que faltan estudios.
+- **Entrada por etapas:** progresivos al 75 %, 85 %, 90-95 % y a tope. Avanza por sesión hecha, no por calendario. En velocistas, dos de cada tres lesiones de isquios cayeron en la fase en que sube la intensidad y baja el volumen (Haugen 2019).
+- **Piernas frescas:** los sprints van primero y sin pierna el día anterior ni el siguiente. La misma revisión pide 48-72 h entre sesiones intensas.
+- **Curl nórdico todas las semanas:** incluirlo en la prevención redujo a la mitad las lesiones de isquios (van Dyk 2019, 8,459 atletas). La rotación por ciclo podía dejarlo fuera.
+- **Por qué mezclar las dos cosas:** en 25 adultos sanos, 8 semanas de sprints de 30 s o de trote continuo mejoraron parecido el VO2máx y los 60 m; los sprints ayudaron más a repetir la velocidad, y solo el trote bajó el pulso a ritmo cómodo (Litleskare 2020). Las tres lesiones menores fueron en el grupo de sprints (una, ajena al entrenamiento).
+- **Peso:** lo mueve sobre todo la dieta (ver la tanda DB). El déficit no cambia.
+- **Medir:** el dashboard muestra tu trote más largo por semana ("Cuánto aguantas corriendo", pestaña Volumen). La velocidad punta aún no se registra en la app.
+- **Calentamiento:** uno propio para sprints, y versiones para casa. Antes pedían barra vacía, polea o elíptica.
+
 ## Referencias principales
+- Haugen T, Seiler S, Sandbakk Ø, Tønnessen E (2019). *The Training and Development of Elite Sprint Performance: an Integration of Scientific and Best Practice Literature.* Sports Med Open. doi:10.1186/s40798-019-0221-0
+- van Dyk N, Behan FP, Whiteley R (2019). *Including the Nordic hamstring exercise in injury prevention programmes halves the rate of hamstring injuries: a systematic review and meta-analysis of 8459 athletes.* Br J Sports Med. doi:10.1136/bjsports-2018-100045
+- Litleskare S et al. (2020). *Sprint Interval Running and Continuous Running Produce Training Specific Adaptations, Despite a Similar Improvement of Aerobic Endurance Capacity.* Int J Environ Res Public Health 17(11). doi:10.3390/ijerph17113865
 - Chaves TS et al. (2024). *Effects of Resistance Training Overload Progression Protocols on Strength and Muscle Mass.* Int J Sports Med 45(7). doi:10.1055/a-2256-5857
 - Lopez P et al. (2021). *Resistance Training Load Effects on Muscle Hypertrophy and Strength Gain: Systematic Review and Network Meta-analysis.* Med Sci Sports Exerc 53(6). doi:10.1249/MSS.0000000000002585
 - Lopes JSS et al. (2019). *Effects of training with elastic resistance versus conventional resistance on muscular strength: A systematic review and meta-analysis.* SAGE Open Med 7. doi:10.1177/2050312119831116

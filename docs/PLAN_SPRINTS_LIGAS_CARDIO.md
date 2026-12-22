@@ -22,7 +22,7 @@ A partir del **26 de diciembre**, entrenar **en casa solo con ligas de resistenc
 
 | Lun | Mar | Mié | Jue | Vie | Sáb | Dom |
 |---|---|---|---|---|---|---|
-| Torso A (ligas) | **HIIT**: intervalos de carrera + cuerda + core | Torso Bombeo + *finisher* de cuerda (4 rondas al empezar) | **Zona 2**: trote continuo (empieza en 15-20 min y crece según lo que registres) + core | Pierna A (ligas) | Descanso | Pierna Bombeo (ligas) |
+| Torso A (ligas) | **Velocidad**: sprints por etapas + 4-6 intervalos + core | Torso Bombeo + *finisher* de cuerda (4 rondas al empezar) | **Zona 2**: trote continuo (empieza en 15-20 min y crece según lo que registres) + core | Pierna A (ligas) | Descanso | Pierna Bombeo (ligas) |
 
 Lo que dicen los estudios: el cardio no frena la hipertrofia ni la fuerza máxima; solo baja la fuerza explosiva, y sobre todo cuando va en la misma sesión (con 3 h o más de separación, no) (Schumann 2022). A nivel de fibra hay un efecto negativo pequeño, mayor con carrera que con bici (Lundberg 2022). Por eso el cardio va en días propios, el HIIT lejos de pierna y la víspera de pierna toca Zona 2 suave. Ese reparto es criterio práctico apoyado en esos datos: ningún estudio lo probó tal cual.
 
