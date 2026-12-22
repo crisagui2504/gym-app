@@ -205,3 +205,15 @@ CREATE TABLE IF NOT EXISTS horario_semana (
   orden VARCHAR(64) NOT NULL,
   actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Accesorios que cambiaron de sesion al mover un dia: como los puso el motor (api/ajustes_plan.php).
+CREATE TABLE IF NOT EXISTS plan_ajuste (
+  plan_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  semana_inicio DATE NOT NULL,
+  dia_semana TINYINT UNSIGNED NOT NULL,
+  nombre_dia VARCHAR(80) NOT NULL,
+  orden INT UNSIGNED NOT NULL,
+  notas VARCHAR(255) NULL,
+  INDEX idx_ajuste_semana (semana_inicio),
+  CONSTRAINT fk_ajuste_plan FOREIGN KEY (plan_id) REFERENCES plan_rutina(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

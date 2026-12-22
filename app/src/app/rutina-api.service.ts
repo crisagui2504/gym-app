@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../environments/environment';
 import { fechaLocal } from './entreno-data';
+import type { CambioFila, FilaPlan } from './accesorios';
 import type { DiaReloj, EntrenoReloj } from './salud';
 
 export interface EjercicioPlan {
@@ -229,6 +230,10 @@ export interface HorarioResponse {
   semana_inicio: string;
   orden: number[] | null;
   actualizado_en?: string | null;
+  /** Accesorios que cambiaron de sesion, como los puso el motor. */
+  originales?: FilaPlan[] | null;
+  /** Al guardar: cuantos cambios de accesorios quedaron hechos. */
+  aplicados?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -357,8 +362,9 @@ export class RutinaApiService {
     );
   }
 
-  guardarHorario(semanaInicio: string, orden: number[] | null): Observable<HorarioResponse> {
-    const body = orden ? { semana_inicio: semanaInicio, orden } : { semana_inicio: semanaInicio, restaurar: true };
+  /** `cambios`: todos los accesorios que cambian de sesion ([] = deshacer; sin el campo no se toca el plan). */
+  guardarHorario(semanaInicio: string, orden: number[] | null, cambios?: CambioFila[]): Observable<HorarioResponse> {
+    const body = { semana_inicio: semanaInicio, ...(orden ? { orden } : { restaurar: true }), ...(cambios ? { cambios } : {}) };
     return this.http.post<HorarioResponse>(
       `${environment.apiBaseUrl}/guardar_horario.php`,
       body,

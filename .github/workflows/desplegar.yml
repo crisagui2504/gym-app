@@ -88,6 +88,10 @@ jobs:
         run: |
           npx esbuild tests/semana-plan.test.ts --bundle --platform=node --log-level=warning --outfile=tests/.semana.js
           node tests/.semana.js
+      - name: Accesorios que siguen al dia movido (app y API, con una base temporal)
+        run: |
+          (cd app && npx esbuild tests/accesorios.test.ts --bundle --platform=node --log-level=warning --outfile=tests/.acc.js && node tests/.acc.js)
+          php infinityfree/tests/ajustes_plan.test.php
       - name: Lector del reloj (exportacion de Apple Salud, datos sinteticos)
         working-directory: app
         run: |

@@ -605,6 +605,11 @@ button:disabled {
   color: var(--danger);
 }
 
+.week-nota {
+  font-size: 11px;
+  color: var(--muted);
+}
+
 .week-day.week-pasado {
   opacity: 0.55;
 }

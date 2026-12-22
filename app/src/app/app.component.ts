@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { forkJoin, retry } from 'rxjs';
 import { EjercicioPlan, FeedbackItem, RutinaApiService, SerieHistorial, SeriePayload } from './rutina-api.service';
 import { MuscleMapComponent } from './muscle-map.component';
 import { AcentosPipe } from './acentos';
@@ -12,7 +12,8 @@ import { UltimaImportacion, leerExportSalud, resumenCorto } from './salud';
 import { ProteinaComponent } from './proteina.component';
 import { CronometroComponent } from './cronometro.component';
 import { PlanCardio, planCardio } from './intervalos';
-import { Carga as CargaMuscular, acomodar, cargaDeSesion, nombresMusculos, sinRecuperar } from './semana-plan';
+import { CambioFila, FilaPlan, acomodarAccesorios, cambiosContra, estorbaLugar, planOriginal, textoAjustes } from './accesorios';
+import { Carga as CargaMuscular, acomodar, avisosDelDia, cargaDeSesion } from './semana-plan';
 import { horarioValido } from './horario';
 import { DESCANSO_PAR_SEG, admiteTramos, esPesoCorporal, pesoSuave, sesionCorta, tecnicaSuave, textoTramos } from './sesion-hoy';
 import { environment } from '../environments/environment';
@@ -230,6 +231,7 @@ export class AppComponent implements OnInit, OnDestroy {
   /** Otra semana del mesociclo (S1..S5) u otro tipo de entreno: el motor lo genera. */
   cambiarDemo(cambio: { enfoque?: string; split?: string; duracion?: number; semana?: number }): void {
     this.demo?.cambiar(cambio);
+    this.semanaLeida.hora = 0;
     this.verDiaDemo(this.diaDemo());
   }
 
@@ -256,13 +258,18 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly mostrarSemana = signal(false);
   readonly cargandoSemana = signal(false);
   readonly semana = signal<{ cal: number; sesion: number; nombre: string; descanso: boolean; deporte: boolean; hoy: boolean;
-                             pasado: boolean; aviso: string }[]>([]);
+                             pasado: boolean; aviso: string; nota: string }[]>([]);
   /** Dia que elegiste mover (esperando a que toques a donde va). */
   readonly moviendo = signal<number | null>(null);
   private nombresSesion: string[] = [];
   private bloquesSesion: string[] = [];
   /** Series por musculo de cada sesion del plan (para acomodar por recuperacion). */
   private cargasSesion: CargaMuscular[] = [];
+  /** El plan de cada sesion, y como puso el motor los accesorios que ya cambiaron de dia. */
+  private filasSesion: FilaPlan[][] = [];
+  private originales: FilaPlan[] = [];
+  /** Cuando se leyo (y de que semana): la app se queda abierta dias en el telefono. */
+  private semanaLeida = { semana: '', hora: 0 };
   readonly esDiaDescanso = computed(() => /descanso/i.test(this.nombreDia()));
   /** Dia de DEPORTE (basquet, futbol...): no es gym ni descanso. Se detecta por
    *  el bloque, no por el nombre — el nombre lo pone el usuario en su config.
@@ -720,30 +727,17 @@ export class AppComponent implements OnInit, OnDestroy {
     const cacheKey = 'plan-' + fechaLocal(this.fechaDeSesion(sessionWeekday));
     this.api.getRutinaHoy(this.fechaDeSesion(sessionWeekday)).subscribe({
       next: (res) => {
-        this.nombreDia.set(res.rutina.length ? res.rutina[0].nombre_dia : 'Descanso');
-        this.ejercicios.set(this.agrupar(res.rutina));
-        this.sesionMostrada = sessionWeekday;
-        void this.prepararSesion();
-        this.cargando.set(false);
+        this.pintarSesion(sessionWeekday, res.rutina);
         this.cargarRecuperacion();
-        try {
-          localStorage.setItem(cacheKey, JSON.stringify(res.rutina));
-        } catch {
-          /* almacenamiento lleno: seguimos sin cache */
-        }
+        this.guardarPlanLocal(sessionWeekday, res.rutina);
       },
       error: () => {
         const cache = localStorage.getItem(cacheKey);
         if (cache) {
           try {
-            const rutina = JSON.parse(cache) as EjercicioPlan[];
-            this.nombreDia.set(rutina.length ? rutina[0].nombre_dia : 'Descanso');
-            this.ejercicios.set(this.agrupar(rutina));
-            this.sesionMostrada = sessionWeekday;
-            void this.prepararSesion();
+            this.pintarSesion(sessionWeekday, JSON.parse(cache) as EjercicioPlan[]);
             this.modoOffline.set(true);
             this.mensaje.set('📡 Sin conexion: mostrando la rutina guardada en el telefono. Puedes entrenar normal; el entreno se sincronizara despues.');
-            this.cargando.set(false);
             return;
           } catch {
             /* cache corrupta: cae al mensaje de error */
@@ -753,6 +747,23 @@ export class AppComponent implements OnInit, OnDestroy {
         this.cargando.set(false);
       }
     });
+  }
+
+  private pintarSesion(sesion: number, rutina: EjercicioPlan[]): void {
+    this.nombreDia.set(rutina.length ? rutina[0].nombre_dia : 'Descanso');
+    this.ejercicios.set(this.agrupar(rutina));
+    this.sesionMostrada = sesion;
+    void this.prepararSesion();
+    this.cargando.set(false);
+  }
+
+  /** La copia del plan en el telefono, para abrirlo sin conexion. */
+  private guardarPlanLocal(sesion: number, rutina: EjercicioPlan[]): void {
+    try {
+      localStorage.setItem('plan-' + fechaLocal(this.fechaDeSesion(sesion)), JSON.stringify(rutina));
+    } catch {
+      /* almacenamiento lleno: seguimos sin cache */
+    }
   }
 
   /** Lo que se ajusta HOY encima del plan: lo que ya llevabas, el dia suave y el tiempo que tienes. */
@@ -898,25 +909,50 @@ export class AppComponent implements OnInit, OnDestroy {
   // ----- Panel "Mi semana" -----
   toggleSemana(): void {
     this.mostrarSemana.update((v) => !v);
-    if (this.mostrarSemana() && this.nombresSesion.length === 0) {
-      this.cargandoSemana.set(true);
-      const reqs = [1, 2, 3, 4, 5, 6, 7].map((s) => this.api.getRutinaHoy(this.fechaDeSesion(s)));
-      forkJoin(reqs).subscribe({
-        next: (arr) => {
-          this.nombresSesion = arr.map((r) => (r.rutina[0]?.nombre_dia ?? '—'));
-          this.bloquesSesion = arr.map((r) => (r.rutina[0]?.bloque ?? ''));
-          this.cargasSesion = arr.map((r, i) => cargaDeSesion(r.rutina, /deporte/i.test(this.bloquesSesion[i])));
-          this.reconstruirSemana();
-          this.cargandoSemana.set(false);
-        },
-        error: () => {
-          this.mensaje.set('No se pudo cargar la semana.');
-          this.cargandoSemana.set(false);
-        }
-      });
-    } else if (this.mostrarSemana()) {
-      this.reconstruirSemana();
-    }
+    if (!this.mostrarSemana()) return;
+    const { semana, hora } = this.semanaLeida;
+    if (semana === fechaLocal(this.mondayActual()) && Date.now() - hora < 10 * 60000) this.reconstruirSemana();
+    else this.cargarSemana();
+  }
+
+  private cargarSemana(): void {
+    const semana = fechaLocal(this.mondayActual());
+    // el hosting falla de vez en cuando con varias a la vez: se reintenta antes de rendirse
+    this.cargandoSemana.set(true);
+    forkJoin({
+      dias: forkJoin([1, 2, 3, 4, 5, 6, 7].map((s) => this.api.getRutinaHoy(this.fechaDeSesion(s)).pipe(retry({ count: 2, delay: 800 })))),
+      horario: this.api.getHorario(semana).pipe(retry({ count: 2, delay: 800 }))
+    }).subscribe({
+      next: ({ dias, horario }) => {
+        this.nombresSesion = dias.map((r) => (r.rutina[0]?.nombre_dia ?? '—'));
+        this.bloquesSesion = dias.map((r) => (r.rutina[0]?.bloque ?? ''));
+        this.ponerPlan(dias.map((r) => r.rutina), horario.originales ?? []);
+        this.semanaLeida = { semana, hora: Date.now() };
+        this.reconstruirSemana();
+        this.cargandoSemana.set(false);
+      },
+      error: () => {
+        this.mensaje.set('No se pudo cargar la semana.');
+        this.cargandoSemana.set(false);
+      }
+    });
+  }
+
+  private ponerPlan(filas: FilaPlan[][], originales: FilaPlan[]): void {
+    this.filasSesion = filas;
+    this.originales = originales;
+    this.cargasSesion = this.cargasDe(filas);
+  }
+
+  private cargasDe(filas: FilaPlan[][]): CargaMuscular[] {
+    return filas.map((f, i) => cargaDeSesion(f, /deporte/i.test(this.bloquesSesion[i])));
+  }
+
+  /** Sesiones cuyo contenido ya no se cambia: las de dias pasados y la que llevas hoy. */
+  private sesionesFijas(orden: number[]): Set<number> {
+    const fijas = new Set(orden.slice(0, this.weekdayHoy() - 1));
+    if (this.progreso().hechas > 0 || this.yaGuardadoHoy()) fijas.add(this.sesionMostrada);
+    return fijas;
   }
 
   private reconstruirSemana(): void {
@@ -926,14 +962,13 @@ export class AppComponent implements OnInit, OnDestroy {
       orden.map((s, i) => {
         const cal = i + 1;
         const nombre = this.nombresSesion[s - 1] ?? '—';
-        const cansados = this.cargasSesion.length ? sinRecuperar(orden, this.cargasSesion, cal) : [];
         return {
           cal, sesion: s, nombre,
           descanso: /descanso/i.test(nombre),
           deporte: /deporte/i.test(this.bloquesSesion[s - 1] ?? ''),
           hoy: cal === hoy,
           pasado: cal < hoy,
-          aviso: cansados.length ? `${nombresMusculos(cansados)} sin 48 h de descanso` : ''
+          ...avisosDelDia(orden, this.cargasSesion, cal)
         };
       })
     );
@@ -944,11 +979,12 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   /** Intercambia dos dias (gym, deporte o descanso) y acomoda los dias de gym que
-   *  siguen para que el mismo musculo no se repita sin recuperarse. No se tocan los
-   *  dias pasados, hoy (si no lo moviste tu), los de deporte ni los que ya moviste. */
+   *  siguen, y despues sus accesorios, para que el mismo musculo no se repita sin
+   *  recuperarse. No se tocan los dias pasados, hoy (si no lo moviste tu), los de
+   *  deporte ni los que ya moviste. */
   moverDia(a: number, b: number): void {
     this.moviendo.set(null);
-    if (a === b) return;
+    if (a === b || this.cambioLaSemana()) return;
     const hoy = this.weekdayHoy();
     if (a < hoy || b < hoy) return;                    // lo que ya paso no se mueve
     const orden = [1, 2, 3, 4, 5, 6, 7].map((cal) => this.sesionDe(cal));
@@ -962,9 +998,11 @@ export class AppComponent implements OnInit, OnDestroy {
     tuyos = [...new Set([...tuyos, a, b])];
     const fijos = new Set([1, 2, 3, 4, 5, 6, 7].filter((cal) =>
       cal <= hoy || tuyos.includes(cal) || /deporte/i.test(this.bloquesSesion[orden[cal - 1] - 1] ?? '')));
-    const r = this.cargasSesion.length
-      ? acomodar(orden, this.cargasSesion, fijos, this.cargasSesion[0])
-      : { orden, movidos: [] };
+    // se parte siempre del plan del motor: mover dos veces no acumula cambios
+    const base = planOriginal(this.filasSesion, this.originales, this.sesionesFijas(orden));
+    const cargas = this.cargasDe(base);
+    const estorba = estorbaLugar(base);
+    const r = cargas.length ? acomodar(orden, cargas, fijos, cargas[0], estorba) : { orden, movidos: [] };
     const full: Record<number, number> = {};
     r.orden.forEach((s, i) => (full[i + 1] = s));
     try {
@@ -973,9 +1011,9 @@ export class AppComponent implements OnInit, OnDestroy {
     } catch {
       /* sin espacio: solo esta vez */
     }
-    this.subirHorario(r.orden);
-    this.reconstruirSemana();
-    this.cargarSesion(this.sesionDe(hoy)); // recarga hoy si cambio
+    // de vuelta al orden original manda el plan del motor, sin retoques
+    const acc = horarioValido(r.orden) ? acomodarAccesorios(base, r.orden, this.sesionesFijas(r.orden)) : { sesiones: base, ajustes: [] };
+    this.guardarSemanaMovida(r.orden, acc.sesiones, base);
 
     const nom = (s: number) => this.nombresSesion[s - 1] ?? 'su entreno';
     let txt = `${nom(r.orden[a - 1])} pasa al ${this.diasLargo[a - 1]} y ${nom(r.orden[b - 1])} al ${this.diasLargo[b - 1]}.`;
@@ -983,44 +1021,85 @@ export class AppComponent implements OnInit, OnDestroy {
       txt += ' Para que cada músculo descanse, también acomodé: '
         + r.movidos.map((m) => `${nom(m.sesion)} → ${this.diasLargo[m.a - 1]}`).join(', ') + '.';
     }
-    // lo que tu elegiste manda, pero si deja un musculo sin 48 h se dice
+    if (acc.ajustes.length) txt += ' ' + textoAjustes(acc.ajustes, r.orden);
+    // lo que tu elegiste manda, pero si no se puede ese dia o deja un musculo grande sin 48 h se dice
+    const sinGym = this.semana().filter((d) => !d.pasado && estorba(d.sesion, d.cal));
+    if (sinGym.length) {
+      txt += ' Ojo: ' + sinGym.map((d) => `${d.nombre} necesita gym y el ${this.diasLargo[d.cal - 1]} ya entrenas en casa`).join('; ') + '.';
+    }
     const ojo = this.semana().filter((d) => d.aviso && !d.pasado);
     if (ojo.length) {
       txt += ' Ojo: ' + ojo.map((d) => `el ${this.diasLargo[d.cal - 1]} quedan ${d.aviso}`).join('; ') + '.';
-    } else if (!r.movidos.length) {
+    } else if (!r.movidos.length && !acc.ajustes.length && !sinGym.length) {
       txt += ' Lo demás ya quedaba bien para recuperarte.';
     }
     this.mensaje.set(txt);
   }
 
+  /** El panel seguia abierto con la semana pasada (de domingo a lunes): se lee la nueva. */
+  private cambioLaSemana(): boolean {
+    if (!this.semanaLeida.semana || this.semanaLeida.semana === fechaLocal(this.mondayActual())) return false;
+    this.cargarSemana();
+    this.mensaje.set('Empezó otra semana: ya la actualicé. Elige de nuevo el día.');
+    return true;
+  }
+
   restaurarSemana(): void {
     this.moviendo.set(null);
+    if (this.cambioLaSemana()) return;
     localStorage.removeItem(this.fijosKey());
     localStorage.removeItem(this.overrideKey());
-    this.subirHorario(null);
-    this.reconstruirSemana();
-    this.cargarSesion(this.sesionDe(this.weekdayHoy()));
+    const orden = [1, 2, 3, 4, 5, 6, 7];
+    const base = planOriginal(this.filasSesion, this.originales, this.sesionesFijas(orden));
+    this.guardarSemanaMovida(orden, base, base);
     this.mensaje.set('Semana restaurada al horario original.');
+  }
+
+  /** Deja la semana asi en el telefono y la manda al servidor. `base` = sin retoques. */
+  private guardarSemanaMovida(orden: number[], filas: FilaPlan[][], base: FilaPlan[][]): void {
+    const hoy = this.sesionDe(this.weekdayHoy());
+    if (!filas.length) {                                   // el panel no alcanzo a cargar: solo los dias
+      this.subirHorario(orden, []);
+      this.cargarSesion(hoy);
+      return;
+    }
+    const { cambios, originales } = cambiosContra(filas, base, this.originales);
+    this.ponerPlan(filas, originales);
+    filas.forEach((f, i) => this.guardarPlanLocal(i + 1, f));
+    this.subirHorario(orden, cambios);
+    this.reconstruirSemana();
+    if (hoy === this.sesionMostrada && this.progreso().hechas > 0) return;   // ya vas a media sesion: no cambio
+    // con lo que ya hay en el telefono: pedirlo ahora podria traer el plan de antes del cambio
+    this.pintarSesion(hoy, filas[hoy - 1]);
+    this.cargarRecuperacion();
   }
 
   // ----- La semana que moviste, tambien en el servidor -----
   // Nutri la usa para darte las calorias del dia que de verdad entrenas y el
   // recordatorio de las 6 pm para no avisarte en un descanso. Sin red queda pendiente.
-  private subirHorario(orden: number[] | null): void {
+  private subirHorario(orden: number[] | null, cambios?: CambioFila[]): void {
     const semana = fechaLocal(this.mondayActual());
     try {
-      localStorage.setItem('horario-pend', JSON.stringify({ semana, orden: horarioValido(orden) }));
+      localStorage.setItem('horario-pend', JSON.stringify({ semana, orden: horarioValido(orden), cambios }));
     } catch {
       /* sin espacio: se intenta solo esta vez */
     }
-    this.enviarHorario(semana, horarioValido(orden));
+    this.enviarHorario(semana, horarioValido(orden), cambios);
   }
 
-  private enviarHorario(semana: string, orden: number[] | null): void {
-    this.api.guardarHorario(semana, orden).subscribe({
-      next: () => {
+  private enviarHorario(semana: string, orden: number[] | null, cambios?: CambioFila[], releer = false): void {
+    this.api.guardarHorario(semana, orden, cambios).subscribe({
+      next: (r) => {
         // solo se borra si no lo volviste a mover mientras viajaba
-        if (localStorage.getItem('horario-pend') === JSON.stringify({ semana, orden })) localStorage.removeItem('horario-pend');
+        const ultimo = localStorage.getItem('horario-pend');
+        if (ultimo && ultimo !== JSON.stringify({ semana, orden, cambios })) return;
+        localStorage.removeItem('horario-pend');
+        // si algun accesorio no se pudo mover, lo que vale es lo que tiene el servidor
+        if (cambios && (releer || (r.aplicados ?? 0) < cambios.length)) {
+          this.semanaLeida.hora = 0;
+          if (this.mostrarSemana()) this.cargarSemana();
+          if (this.progreso().hechas === 0) this.cargarSesion(this.sesionDe(this.weekdayHoy()));
+        }
         try {
           localStorage.setItem('horario-sync', semana);
         } catch {
@@ -1036,7 +1115,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const semana = fechaLocal(this.mondayActual());
     try {
       const p = JSON.parse(localStorage.getItem('horario-pend') ?? 'null');
-      if (p?.semana === semana) return this.enviarHorario(semana, horarioValido(p.orden));
+      if (p?.semana === semana) return this.enviarHorario(semana, horarioValido(p.orden), p.cambios, true);
       localStorage.removeItem('horario-pend');            // de una semana que ya paso
     } catch {
       localStorage.removeItem('horario-pend');

@@ -20,7 +20,7 @@ API=(bootstrap.php
      no_me_gusta_tabla.php guardar_no_me_gusta.php get_no_me_gusta.php
      peso_tabla.php guardar_peso.php get_peso.php
      checkin_tabla.php get_checkin.php guardar_checkin.php aplicar_ajuste.php
-     horario_tabla.php guardar_horario.php get_horario.php)
+     horario_tabla.php ajustes_plan.php guardar_horario.php get_horario.php)
 for f in "${API[@]}"; do
     cp "infinityfree/api/$f" deploy-nutri/api/
 done

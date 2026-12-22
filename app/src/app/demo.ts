@@ -3,6 +3,7 @@ import { Observable, from, of } from 'rxjs';
 import { delay, map } from 'rxjs/operators';
 import { environment } from '../environments/environment';
 import { fechaLocal } from './entreno-data';
+import type { CambioFila } from './accesorios';
 import type { DiaReloj, EntrenoReloj } from './salud';
 import type { CheckinResponse, EjercicioPlan, FeedbackItem, HistorialResponse, HorarioResponse, MenuSemana, NutricionResponse, Pesaje, RutinaHoyResponse, SeriePayload } from './rutina-api.service';
 
@@ -89,6 +90,7 @@ export class DemoApiService {
   /** Cambia el tipo de entreno y/o la semana del mesociclo (S1..S5). */
   cambiar(cambio: Partial<DemoConfig> & { semana?: number }): void {
     const { semana, ...cfg } = cambio;
+    this.cambiosDemo = [];                       // eran de otro plan
     if (semana) this.semana.set(semana);
     if (Object.keys(cfg).length) {
       this.config.set({ ...this.config(), ...cfg });
@@ -153,11 +155,22 @@ export class DemoApiService {
     const lunes = fechaLocal(this.lunes());
     return from(this.datos()).pipe(
       map((e): RutinaHoyResponse => {
-        const rutina = ((e.semanas[this.semana()] ?? {})[dia] ?? []).map((f) => ({ ...f, semana_inicio: lunes }));
+        const rutina = this.filasDemo(e).filter((f) => f.dia_semana === dia).sort((a, b) => a.orden - b.orden)
+          .map((f) => ({ ...f, semana_inicio: lunes }));
         return { ok: true, fecha: fechaLocal(fecha), semana_inicio: lunes, dia_semana: dia, rutina };
       }),
       delay(this.espera)
     );
+  }
+
+  /** La semana con los accesorios que se movieron (igual que los guarda el servidor). */
+  private filasDemo(e: DemoEscenario, movidas = true) {
+    const dias = e.semanas[this.semana()] ?? {};
+    const nombre = (d: number) => dias[d]?.[0]?.nombre_dia ?? '';
+    return Object.entries(dias).flatMap(([d, filas]) => filas.map((f) => {
+      const c = movidas ? this.cambiosDemo.find((x) => x.id === f.id) : undefined;
+      return c ? { ...f, dia_semana: c.dia, orden: c.orden, nombre_dia: nombre(c.dia), notas: c.nota ?? f.notas } : { ...f, dia_semana: Number(d) };
+    }));
   }
 
   getHistorial(dias = 30): Observable<HistorialResponse> {
@@ -294,13 +307,18 @@ export class DemoApiService {
   }
 
   private horarioDemo: number[] | null = null;
+  private cambiosDemo: CambioFila[] = [];
 
   getHorario(semanaInicio: string): Observable<HorarioResponse> {
-    return of({ ok: true, semana_inicio: semanaInicio, orden: this.horarioDemo });
+    return from(this.datos()).pipe(map((e) => ({
+      ok: true, semana_inicio: semanaInicio, orden: this.horarioDemo,
+      originales: this.filasDemo(e, false).filter((f) => this.cambiosDemo.some((c) => c.id === f.id))
+    })));
   }
 
-  guardarHorario(semanaInicio: string, orden: number[] | null): Observable<HorarioResponse> {
+  guardarHorario(semanaInicio: string, orden: number[] | null, cambios?: CambioFila[]): Observable<HorarioResponse> {
     this.horarioDemo = orden ? [...orden] : null;
-    return of({ ok: true, semana_inicio: semanaInicio, orden: this.horarioDemo });
+    if (cambios) this.cambiosDemo = cambios;
+    return of({ ok: true, semana_inicio: semanaInicio, orden: this.horarioDemo, aplicados: cambios?.length });
   }
 }
