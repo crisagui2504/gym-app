@@ -11,6 +11,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import os
 import pandas as pd
+import collections
 
 import ejercicios_db as db
 import generador as gen
@@ -531,7 +532,7 @@ print("\n== 26. Core: se elige con el motor y rota (no es lista fija) ==")
 # el core se busca por PATRON, no por la etiqueta del bloque: segun el split vive
 # en el dia de cardio ("Core") o en el Bloque C de un dia de pesas (PPL, que no
 # tiene dia de cardio porque su unico dia libre es descanso).
-_CORE_EJ = {e.nombre for e in db.por_patron(db.CORE, "C")}
+_CORE_EJ = {e.nombre for e in db.por_patron(db.CORE, "C") if not db.es_de_casa(e)}  # en el gym, sin lo de casa
 _core_vistos, _core_poca_var = set(), None
 for split in ("ppl", "upper_lower"):
     for ciclo in range(5):
@@ -560,7 +561,8 @@ _sin_core = [f"{e}/{s}" for e in ("recomposicion", "definicion", "fuerza")
 check("ningun split se queda sin trabajo de core", not _sin_core, str(_sin_core))
 
 print("\n== 27. Antebrazo: el motor balancea flexores vs extensores (salud del codo) ==")
-_ante = {e.nombre for e in db.por_patron(db.ANTEBRAZO, "C")}
+# en el gym: las ligas y lo de casa no entran (se prueban en el modo casa, seccion 69)
+_ante = {e.nombre for e in db.por_patron(db.ANTEBRAZO, "C") if not db.es_de_casa(e)}
 _sin_ext, _vistos_ante, _combos = 0, set(), 0
 for enfoque in ("recomposicion", "volumen", "definicion", "powerbuilding", "fuerza"):
     for split in ("upper_lower", "ppl", "full_body"):
@@ -2416,6 +2418,132 @@ check("reiniciar el mesociclo: la config manda sobre el .env",
       pl.inicio_configurado({"mes_inicio": "2026-12-14"}) == date(2026, 12, 14)
       and pl.inicio_configurado({"mes_inicio": None}) == (date.fromisoformat(os.environ["MES_INICIO"]) if os.getenv("MES_INICIO") else None)
       and pl.inicio_configurado({"mes_inicio": "basura"}) == (date.fromisoformat(os.environ["MES_INICIO"]) if os.getenv("MES_INICIO") else None))
+
+print()
+print("== 69. Ligas de resistencia + cardio en casa (cardio_recomposicion) ==")
+import config_usuario as cu69
+import nutricion as nut69
+from enfoques import ENFOQUES as _ENF69
+_K = [10, 20, 30, 40, 50]
+_combos = pl.combinaciones_ligas_kg(_K)
+check("tubos: 10..150 lb en pasos de 10 son 4.5..67.5 kg", _combos[0] == 4.5 and _combos[-1] == 67.5 and len(_combos) == 15,
+      str(_combos))
+check("tubos: 27 kg = 50 + 10 lb (60 lb) y 22.5 kg = 50 lb (un tubo antes que dos)",
+      pl.texto_tubos(27.0, _K) == "50 + 10 lb (60 lb)" and pl.texto_tubos(22.5, _K) == "50 lb",
+      f"{pl.texto_tubos(27.0, _K)!r} {pl.texto_tubos(22.5, _K)!r}")
+_casa = {"enfoque": "cardio_recomposicion", "split": "upper_lower", "equipo_excluido": ["barra", "mancuerna", "polea", "maquina"],
+         "incluir_ligas": True, "sin_estacion_gym": True, "cardio_modo": "carrera_cuerda", "ligas_lb": _K, "prioridades": [],
+         "asistidas": [], "duracion_min": 90}
+_cfgp69 = pl._cfg                      # este archivo fija la config de pl para todas las pruebas
+pl._cfg = lambda: _casa
+if True:
+    check("paso de carga con liga = la siguiente combinacion (13.5 -> 18 kg)",
+          pl.paso_carga("Press de Pecho con Liga (Anclaje Medio)", 13.5) == 4.5
+          and pl.cargable("Press de Pecho con Liga (Anclaje Medio)", 20.0) == 18.0)
+    _pc69 = [generar_plan(_casa, ciclo=c) for c in range(5)]
+    _ej69 = [next((x for x in db.EJERCICIOS if x.nombre == f.ejercicio), None) for p in _pc69 for f in p]
+    check("en casa: ni barra, ni mancuerna, ni polea, ni maquina", not [e.nombre for e in _ej69 if e and e.equipo in gen.EQUIPOS_GYM_CLASICO])
+    check("en casa: sin dominadas, paralelas ni nada que pida estacion de gym",
+          not [e.nombre for e in _ej69 if e and e.nombre in db.REQUIERE_ESTACION_GYM])
+    _pat = collections.Counter(next(x for x in db.EJERCICIOS if x.nombre == f.ejercicio).patron
+                               for f in _pc69[0] if f.bloque.startswith(("A -", "B -")) and f.tecnica != "Back-off")
+    check("en casa: los 6 patrones basicos, cada uno 2+ veces por semana",
+          all(_pat[p] >= 2 for p in (db.EMPUJE_HORIZONTAL, db.EMPUJE_VERTICAL, db.TIRON_HORIZONTAL, db.TIRON_VERTICAL,
+                                     db.DOMINANTE_RODILLA, db.DOMINANTE_CADERA)), str(dict(_pat)))
+    _dias69 = {f.dia: f.nombre_dia for f in _pc69[0]}
+    _pierna = {f.dia for f in _pc69[0] if "Pierna" in f.nombre_dia}
+    _hiit = {f.dia for f in _pc69[0] if f.ejercicio.startswith("Carrera por Intervalos")}
+    _z2 = {f.dia for f in _pc69[0] if f.ejercicio.startswith("Carrera Continua")}
+    check("cardio polarizado: martes HIIT, jueves Zona 2, sabado descanso", _hiit == {2} and _z2 == {4} and "Descanso" in _dias69[6],
+          str(_dias69))
+    check("...y nunca HIIT la vispera de pierna", not {d % 7 + 1 for d in _hiit} & _pierna)
+    check("finisher de cuerda solo en el 2o dia de torso",
+          {f.dia for f in _pc69[0] if f.ejercicio.startswith("Cuerda") and "Torso" in f.nombre_dia} == {3})
+    _fil69 = pl.generar_filas(pd.DataFrame(), "2026-12-28", 1, plan=_pc69[0], duracion_min=90)
+    check("en casa no se sugiere lastre (no hay discos)",
+          all(not f["peso_sugerido"] for f in _fil69 if pl._es_lastre(f["ejercicio"])))
+    check("los ejercicios con liga salen en una combinacion real de tubos",
+          all(f["peso_sugerido"] in _combos for f in _fil69 if pl._es_liga(f["ejercicio"]) and f["peso_sugerido"]))
+pl._cfg = _cfgp69
+_gym69 = [generar_plan({"enfoque": e, "split": s, "equipo_excluido": ex}, ciclo=c)
+          for e in ("recomposicion", "fuerza") for s in ("ppl", "upper_lower", "full_body")
+          for ex in ([], ["maquina"], ["polea", "maquina"]) for c in range(5)]
+check("en el gym nunca salen ligas ni lo de casa (aunque falte equipo)",
+      not {f.ejercicio for p in _gym69 for f in p
+           if (x := next((y for y in db.EJERCICIOS if y.nombre == f.ejercicio), None)) and db.es_de_casa(x)})
+from entrenador import _es_liga as _esl69
+check("el tope de +1 escalon solo aplica a ligas (mancuernas chicas como siempre)",
+      _esl69("Elevaciones Laterales con Liga (Pisando)") and not _esl69("Elevaciones Laterales Mancuernas"))
+_m69 = nut69.metas({"enfoque": "cardio_recomposicion", "peso_corporal": 80})
+_d69 = nut69.kcal_por_dia({**_casa, "peso_corporal": 80})
+check("cardio_recomposicion a 80 kg: proteina 2.0-2.4 g/kg = 160-192 g", (_m69["proteina_min"], _m69["proteina_max"]) == (160, 192), str(_m69))
+check("...y la semana suma 7 x la meta (los dias de cardio y descanso solo reparten)",
+      abs(sum(v["kcal"] for v in _d69.values()) - 7 * _m69["kcal"]) <= 35,  # cada dia se redondea a 10
+      f"{sum(v['kcal'] for v in _d69.values())} vs {7 * _m69['kcal']}")
+check("una sola regla de cardio de carrera para generador y nutricion",
+      cu69.cardio_de_carrera(_casa) and not cu69.cardio_de_carrera({"enfoque": "recomposicion", "equipo_excluido": ["maquina"]})
+      and cu69.cardio_de_carrera({"enfoque": "recomposicion", "cardio_modo": "carrera_cuerda"})
+      and not cu69.cardio_de_carrera({"enfoque": "cardio_recomposicion", "cardio_modo": "maquinas"}))
+check("el enfoque nuevo existe con reps de 8-20 y cardio 2 dias",
+      _ENF69["cardio_recomposicion"].cardio_dias == 2 and _ENF69["cardio_recomposicion"].bloque.reps_top == (8, 12))
+
+print()
+print("== 70. Cambio programado por fecha y semana partida (gym hasta el viernes, ligas desde el sabado) ==")
+import json as _js70, tempfile as _tf70
+import config_nube as cn70
+_cambio70 = {"id": "ligas-cardio-2026-12", "nombre": "Ligas + Cardio", "desde": "2026-12-26", "hasta": None, "aplicado": False,
+             "config": {"enfoque": "cardio_recomposicion", "split": "upper_lower", "equipo_excluido": ["barra", "mancuerna", "polea", "maquina"],
+                        "incluir_ligas": True, "sin_estacion_gym": True, "cardio_modo": "carrera_cuerda", "ligas_lb": [10, 20, 30, 40, 50],
+                        "mes_inicio": "2026-12-28", "asistidas": [], "prioridades": [], "duracion_min": 90}}
+_gym70 = {"enfoque": "recomposicion", "split": "ppl", "equipo_excluido": [], "prioridades": ["hombros", "dorsales"],
+          "duracion_min": 80, "mes_inicio": "2026-12-14", "asistidas": ["Dominadas"], "peso_corporal": 80,
+          "cambios_programados": [_cambio70]}
+check("config del 25-dic: sigue el gym (PPL)", cu69.config_para_fecha(date(2026, 12, 25), _gym70)["split"] == "ppl")
+check("config del 26-dic: ligas + cardio", cu69.config_para_fecha(date(2026, 12, 26), _gym70)["enfoque"] == "cardio_recomposicion")
+_ruta_prev70 = cu69.CONFIG_PATH
+with _tf70.TemporaryDirectory() as _d70:
+    cu69.CONFIG_PATH = pathlib.Path(_d70) / "config_usuario.json"         # nunca la config real
+    cu69.CONFIG_PATH.write_text(_js70.dumps(_gym70), encoding="utf-8")
+    _m1 = cu69.aplicar_cambios_vencidos(date(2026, 12, 25))
+    _m2 = cu69.aplicar_cambios_vencidos(date(2026, 12, 26))
+    _c2 = cu69.cargar_config()
+    _m3 = cu69.aplicar_cambios_vencidos(date(2026, 12, 27))
+    check("el cambio entra el 26 (no antes) y una sola vez", not _m1 and len(_m2) == 1 and not _m3 and _c2["split"] == "upper_lower")
+    check("...y guarda tu config del gym para volver", _c2["config_anterior"]["split"] == "ppl"
+          and _c2["config_anterior"]["mes_inicio"] == "2026-12-14")
+    _perdida = cu69.cargar_config(); _perdida["cambios_programados"][0]["aplicado"] = False
+    cu69.CONFIG_PATH.write_text(_js70.dumps(_perdida), encoding="utf-8")
+    cu69.aplicar_cambios_vencidos(date(2026, 12, 28))
+    check("si la marca de aplicado se pierde, no pisa el respaldo del gym",
+          cu69.cargar_config()["config_anterior"]["split"] == "ppl" and cu69.cargar_config()["cambios_programados"][0]["aplicado"])
+    _fin = cu69.cargar_config(); _fin["cambios_programados"][0]["hasta"] = "2027-02-01"
+    cu69.CONFIG_PATH.write_text(_js70.dumps(_fin), encoding="utf-8")
+    cu69.aplicar_cambios_vencidos(date(2027, 2, 1))
+    _vuelta = cu69.cargar_config()
+    check("con fecha de fin vuelve al gym con una S1 nueva (no la fecha del ciclo viejo)",
+          _vuelta["split"] == "ppl" and _vuelta["mes_inicio"] == "2027-02-01", str({k: _vuelta[k] for k in ("split", "mes_inicio")}))
+cu69.CONFIG_PATH = _ruta_prev70
+_base70 = {"x": 1, "cambios_programados": [{**_cambio70}]}
+_srv70 = {"x": 1, "cambios_programados": [{**_cambio70, "aplicado": True}]}
+_loc70 = {"x": 2, "cambios_programados": [{**_cambio70}]}
+check("laptop y nube: la marca de aplicado de la nube sobrevive a un cambio de otro campo en la laptop",
+      cn70.mezclar(_loc70, _srv70, _base70) == {"x": 2, "cambios_programados": [{**_cambio70, "aplicado": True}]})
+_cfgp70 = pl._cfg
+pl._cfg = lambda: _gym70
+_semana70 = pl.generar_filas(pd.DataFrame(), "2026-12-21", 2, plan=generar_plan(_gym70, ciclo=0), duracion_min=80)
+_corte70, _tramo70 = pl.tramo_cambio_media_semana(pd.DataFrame(), date(2026, 12, 21), _gym70)
+_unida70 = pl.fusionar_cambio_media_semana(_semana70, pd.DataFrame(), date(2026, 12, 21), _gym70, filas_subidas=_semana70)
+pl._cfg = _cfgp70
+check("semana partida: el cambio corta el sabado y solo trae sabado y domingo",
+      _corte70 == 6 and {f["dia_semana"] for f in _tramo70} == {6, 7})
+check("...sabado = pierna con ligas, domingo = Zona 2 + core",
+      all("Pierna" in f["nombre_dia"] for f in _tramo70 if f["dia_semana"] == 6)
+      and any(pl._es_liga(f["ejercicio"]) for f in _tramo70 if f["dia_semana"] == 6)
+      and any(f["ejercicio"].startswith("Carrera Continua") for f in _tramo70 if f["dia_semana"] == 7))
+check("...y lunes a viernes quedan EXACTOS a lo ya subido",
+      [f for f in _unida70 if f["dia_semana"] < 6] == [f for f in _semana70 if f["dia_semana"] < 6])
+check("una semana sin cambio a media semana no se toca",
+      pl.tramo_cambio_media_semana(pd.DataFrame(), date(2026, 12, 28), _gym70) == (None, []))
 
 print()
 if FALLOS:

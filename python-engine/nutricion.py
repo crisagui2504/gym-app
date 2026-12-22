@@ -125,6 +125,7 @@ def metas(cfg: dict) -> dict:
 #   descansos), basquetbol "general" 6.5, cardio LISS / caminata rapida 4.0.
 # El descanso activo (caminar) ya es parte del gasto de todos los dias.
 MET = {"pesas": 4.5, "deporte": 6.5, "cardio": 4.0, "descanso": 1.0}
+MET_CARRERA = 7.0              # dias de cardio con carrera / HIIT / cuerda
 MIN_CARDIO = 40                 # el LISS del plan dura 35-45 min
 TOPE_REPARTO = 0.20             # ningun dia se aleja mas de +/-20 % del promedio
 NOMBRE_TIPO = {"pesas": "pesas", "deporte": "deporte", "cardio": "cardio", "descanso": "descanso"}
@@ -160,6 +161,10 @@ def gasto_actividad(cfg: dict, tipo: str) -> float:
         horas = float((cfg.get("deporte") or {}).get("minutos") or 60) / 60
     elif tipo == "cardio":
         horas = MIN_CARDIO / 60
+        from config_usuario import cardio_de_carrera
+        # trote/intervalos/cuerda ~7 MET (Compendio de Ainsworth: "jogging, general")
+        met_c = MET_CARRERA if cardio_de_carrera(cfg) else MET["cardio"]
+        return (met_c - 1) * peso * horas
     else:
         return 0.0
     return (MET[tipo] - 1) * peso * horas

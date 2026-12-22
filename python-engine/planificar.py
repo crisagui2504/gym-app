@@ -19,6 +19,7 @@ from __future__ import annotations
 import functools
 import io
 import os
+import sys
 import re
 from datetime import date, timedelta
 from urllib.parse import urlparse
@@ -458,6 +459,68 @@ def _manos(ejercicio: str) -> int:
     return 1 if "1 mano" in _norm(ejercicio) else 2
 
 
+LB_A_KG = 0.45  # 10 lb = 4.5 kg exactos: 10..150 lb mapean limpio a 4.5..67.5 kg
+
+
+def _es_liga(ejercicio: str) -> bool:
+    import ejercicios_db as _db
+    ej = _catalogo().get(_norm(_db.nombre_canonico(ejercicio)))
+    return ej is not None and ej.equipo == "liga"
+
+
+def _ligas_lb() -> list[int] | None:
+    """Tubos de liga disponibles en lb (ej. [10, 20, 30, 40, 50]); None si no estan en config."""
+    lista = _cfg().get("ligas_lb")
+    try:
+        vals = sorted({int(round(float(x))) for x in lista if float(x) > 0}) if lista else None
+        return vals or None
+    except (TypeError, ValueError):
+        return None
+
+
+def combinaciones_ligas_kg(tubos_lb: list[int] | None = None) -> list[float]:
+    """Todas las cargas totales en kg logrables combinando tubos en paralelo en los mosquetones."""
+    tubos = tubos_lb if tubos_lb is not None else _ligas_lb()
+    if not tubos:
+        return []
+    sumas_lb: set[int] = {0}
+    for t in tubos:
+        sumas_lb |= {s + int(t) for s in list(sumas_lb)}
+    sumas_lb.discard(0)
+    return sorted(round(lb * LB_A_KG, 2) for lb in sumas_lb)
+
+
+def desglosar_tubos_lb(peso_kg: float, tubos_lb: list[int] | None = None) -> tuple[list[int], int]:
+    """Devuelve ([tubos_en_lb_de_mayor_a_menor], total_lb) cuya suma se acerca mas a `peso_kg`.
+    A igual suma prefiere menos tubos (ej. [50] antes que [30, 20])."""
+    tubos = sorted((tubos_lb if tubos_lb is not None else (_ligas_lb() or [10, 20, 30, 40, 50])), reverse=True)
+    if not peso_kg or peso_kg <= 0 or not tubos:
+        return [], 0
+    obj_lb = peso_kg / LB_A_KG
+    mejor_sub: list[int] = []
+    mejor_key: tuple[float, int, tuple[int, ...]] | None = None
+    n = len(tubos)
+    for mask in range(1, 1 << n):
+        sub = [tubos[i] for i in range(n) if mask & (1 << i)]
+        tot = sum(sub)
+        # menor diferencia -> menos tubos -> tubos mas grandes primero
+        key = (round(abs(tot - obj_lb), 4), len(sub), tuple(-x for x in sub))
+        if mejor_key is None or key < mejor_key:
+            mejor_key = key
+            mejor_sub = sub
+    return mejor_sub, sum(mejor_sub)
+
+
+def texto_tubos(peso_kg: float, tubos_lb: list[int] | None = None) -> str:
+    """Ej: 22.5 kg -> '50 lb'; 27.0 kg -> '50 + 10 lb (60 lb)'."""
+    sub, tot = desglosar_tubos_lb(peso_kg, tubos_lb)
+    if not sub:
+        return ""
+    if len(sub) == 1:
+        return f"{tot} lb"
+    return f"{' + '.join(str(x) for x in sub)} lb ({tot} lb)"
+
+
 def _es_mancuerna(ejercicio: str) -> bool:
     return "mancuerna" in _norm(ejercicio) and not barra_de(ejercicio)
 
@@ -502,6 +565,11 @@ def cargable(ejercicio: str, peso: float | None) -> float | None:
         return peso
     if _es_asistida(ejercicio):
         return _real_alineada(peso)
+    if _es_liga(ejercicio):
+        combos = combinaciones_ligas_kg()
+        if not combos:
+            return redondear(peso)
+        return min(combos, key=lambda c: (abs(c - peso), c))
     if _es_mancuerna(ejercicio):
         lista = _mancuernas()
         if not lista:
@@ -519,9 +587,16 @@ def cargable(ejercicio: str, peso: float | None) -> float | None:
 
 
 def cargable_arriba(ejercicio: str, peso: float) -> float | None:
-    """La mancuerna (de la lista del gym) mas ligera que no baja de `peso`, x2 si
-    es con las dos manos. None si no es mancuerna con lista o no hay una mayor."""
-    if not peso or peso <= 0 or not _es_mancuerna(ejercicio) or not _mancuernas():
+    """La mancuerna o combinacion de ligas mas ligera que no baja de `peso`."""
+    if not peso or peso <= 0:
+        return None
+    if _es_liga(ejercicio):
+        combos = combinaciones_ligas_kg()
+        if not combos:
+            return None
+        arriba = [c for c in combos if c >= peso - 1e-6]
+        return arriba[0] if arriba else None
+    if not _es_mancuerna(ejercicio) or not _mancuernas():
         return None
     manos = _manos(ejercicio)
     arriba = [m for m in _mancuernas() if m >= peso / manos - 1e-6]
@@ -537,6 +612,12 @@ def cargable_abajo(ejercicio: str, peso: float) -> float:
         return 0.0
     if _es_asistida(ejercicio):
         return _real_alineada(peso)
+    if _es_liga(ejercicio):
+        combos = combinaciones_ligas_kg()
+        if combos:
+            abajo = [c for c in combos if c <= peso + 1e-6]
+            return abajo[-1] if abajo else combos[0]
+        return max(2.5, math.floor(peso / 2.5 + 1e-9) * 2.5)
     if _es_mancuerna(ejercicio) and _mancuernas():
         lista, manos = _mancuernas(), _manos(ejercicio)
         abajo = [m for m in lista if m <= peso / manos + 1e-6]
@@ -551,6 +632,13 @@ def cargable_abajo(ejercicio: str, peso: float) -> float:
 def _es_asistida(ejercicio: str) -> bool:
     from ejercicios_db import nombre_canonico
     return _norm(nombre_canonico(ejercicio)) in asistidas()[0]
+
+
+def _en_casa() -> bool:
+    """Entrenando en casa (sin estacion de gym): no hay discos para lastre."""
+    from generador import _sin_estacion
+    c = _cfg()
+    return _sin_estacion(frozenset(c.get("equipo_excluido") or []), c)
 
 
 def _es_lastre(ejercicio: str) -> bool:
@@ -638,6 +726,15 @@ def paso_carga(ejercicio: str, peso: float | None = None) -> float:
     if _es_asistida(ejercicio):
         # la ayuda va de placa en placa: subir la carga real = quitar una placa
         return float(_cfg().get("paso_asistencia_kg") or 5)
+    if _es_liga(ejercicio):
+        combos = combinaciones_ligas_kg()
+        if combos:
+            actual = peso or 0.0
+            arriba = [c for c in combos if c > actual + 1e-6]
+            if arriba:
+                return round(arriba[0] - actual, 2)
+            return round(combos[-1] - combos[-2], 2) if len(combos) > 1 else 4.5
+        return 4.5
     if "mancuerna" in _norm(ejercicio):
         manos = _manos(ejercicio)
         lista = _mancuernas()
@@ -732,6 +829,11 @@ _RATIO_EQUIPO: dict[tuple[str, str], float] = {
     ("mancuerna", "barra"): 1.15,
     ("polea", "polea"): 1.0,
     ("maquina", "maquina"): 1.0,
+    ("liga", "liga"): 1.0,
+    ("polea", "liga"): 0.55,        # semilla conservadora hacia tubos equivalentes
+    ("mancuerna", "liga"): 0.65,
+    ("barra", "liga"): 0.50,
+    ("maquina", "liga"): 0.45,
 }
 # La estimacion apunta a una 1a sesion a RPE 6-7: quedarse corto se corrige solo
 # la semana siguiente (doble progresion); pasarse, no.
@@ -1064,6 +1166,9 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
             series_real = f.series
 
         peso = cargable(f.ejercicio, peso)
+        if peso and _es_lastre(f.ejercicio) and _en_casa():
+            peso = 0.0
+            nota = f"En casa sin discos: progresa con reps y bajando en 3 s. {nota or ''}".strip()
 
         filas.append(
             {
@@ -1362,8 +1467,12 @@ def _rellenar_duracion(filas: list[dict], duracion_min: int,
             f["notas"] = f"{txt} {f['notas'] or ''}".strip()[:255]
 
 
-def sincronizar_plan(sesion: requests.Session, base_url: str, token: str, semana_inicio: str, filas: list[dict]) -> None:
+def sincronizar_plan(sesion: requests.Session, base_url: str, token: str, semana_inicio: str, filas: list[dict],
+                     solo_dias: list[int] | None = None) -> None:
+    """solo_dias: reemplaza solo esos dias de la semana (los demas quedan igual en el servidor)."""
     payload = {"semana_inicio": semana_inicio, "rutina": filas}
+    if solo_dias:
+        payload["solo_dias"] = sorted(set(int(d) for d in solo_dias))
     r = sesion.post(
         f"{base_url}/actualizar_plan.php",
         json=payload,
@@ -1484,14 +1593,121 @@ def volumen_aprendido(historial: pd.DataFrame, objetivo: date, inicio: date | No
                          dias_gym=dias_gym_plan(cfg), encuesta=encuesta, enfoque=cfg.get("enfoque"))
 
 
-def main() -> None:
+def tramo_cambio_media_semana(historial: pd.DataFrame, lunes: date, cfg_actual: dict,
+                              ajustes: dict | None = None, dolor: dict | None = None,
+                              preferencias: dict | None = None, ritmo: float = 1.0) -> tuple[int | None, list[dict]]:
+    """Si un cambio_programado entra A MITAD de la semana `lunes` (ej. el sabado
+    26-dic en una semana de gym que empezo el 21), devuelve (dia_de_corte, filas)
+    SOLO de los dias nuevos, ya con la config nueva. (None, []) si no hay cambio
+    a media semana.
+
+    Corte en sabado con Upper/Lower: el sabado es Pierna (fresca tras el empuje
+    del viernes) y el domingo Cardio Zona 2 + core, para llegar con el torso
+    descansado al lunes S1 (Torso A)."""
+    from config_usuario import _fecha_iso, cambio_en_ventana, config_para_fecha
+    from generador import generar_plan
+    fin_sem = lunes + timedelta(days=6)
+    dia_corte, cfg_nueva = None, None
+    for d_idx in range(2, 8):  # Mar..Dom; si entra el lunes ya es toda la semana
+        f_dia = lunes + timedelta(days=d_idx - 1)
+        c = cambio_en_ventana(cfg_actual, f_dia)
+        desde = _fecha_iso(c.get("desde")) if c else None
+        if c and desde and lunes < desde <= fin_sem and f_dia >= desde:
+            dia_corte, cfg_nueva = d_idx, config_para_fecha(f_dia, cfg_actual)
+            break
+    if dia_corte is None or cfg_nueva is None:
+        return None, []
+    with config_fija(cfg_nueva):
+        filas_nuevas = generar_filas(
+            historial, lunes.isoformat(), 1, plan=generar_plan(cfg_nueva, ciclo=0),
+            duracion_min=int(cfg_nueva.get("duracion_min") or 90),
+            ajustes=ajustes, dolor=dolor, preferencias=preferencias, ritmo=ritmo,
+        )
+    por_dia: dict[int, list[dict]] = {}
+    for f in filas_nuevas:
+        por_dia.setdefault(int(f["dia_semana"]), []).append(dict(f))
+    tramo: list[dict] = []
+    if dia_corte == 6 and cfg_nueva.get("split") == "upper_lower":
+        for f in por_dia.get(5) or por_dia.get(7) or []:      # Pierna A
+            tramo.append({**f, "dia_semana": 6, "nombre_dia": "Pierna con Ligas (Inicio)"})
+        for f in por_dia.get(4) or por_dia.get(2) or []:      # Cardio Zona 2 + core
+            tramo.append({**f, "dia_semana": 7})
+    else:
+        for d_idx in range(dia_corte, 8):
+            tramo.extend(por_dia.get(d_idx, []))
+    tramo.sort(key=lambda x: (int(x["dia_semana"]), int(x["orden"])))
+    return dia_corte, tramo
+
+
+def fusionar_cambio_media_semana(filas_base: list[dict], historial: pd.DataFrame,
+                                 lunes: date, cfg_actual: dict,
+                                 ajustes: dict | None = None, dolor: dict | None = None,
+                                 preferencias: dict | None = None, ritmo: float = 1.0,
+                                 filas_subidas: list[dict] | None = None) -> list[dict]:
+    """La semana completa: los dias ANTES del cambio tal cual y los demas con la
+    config nueva. `filas_subidas` (lo que ya tiene el servidor de esa semana)
+    manda sobre `filas_base`: si la config nueva ya se aplico en disco, regenerar
+    esos dias los haria con la config nueva y cambiaria lo ya entrenado."""
+    corte, tramo = tramo_cambio_media_semana(historial, lunes, cfg_actual, ajustes=ajustes, dolor=dolor,
+                                             preferencias=preferencias, ritmo=ritmo)
+    if corte is None:
+        return filas_base
+    previas = filas_subidas if filas_subidas is not None else filas_base
+    res = [dict(f) for f in previas if int(f["dia_semana"]) < corte] + tramo
+    res.sort(key=lambda x: (int(x["dia_semana"]), int(x["orden"])))
+    return res
+
+
+def subir_tramo_cambio(lunes: date) -> int:
+    """Para la semana EN CURSO: sube solo los dias nuevos del cambio programado
+    (con solo_dias) y deja intactos los demas en el servidor, con sus mismos id.
+    DRY_RUN=1 solo muestra lo que subiria."""
+    import feedback as fbk
+    from config_usuario import cargar_config as _cc
     base_url, token = api_config()
+    sesion = sesion_infinityfree(base_url)
+    historial = descargar_historial(sesion, base_url, token)
+    encuesta = fbk.descargar_feedback(sesion, base_url, token, dias=DIAS_ENCUESTA)
+    ajustes, dolor = fbk.ajustes_para(encuesta, lunes, inicio_configurado() or lunes, historial=historial)
+    corte, tramo = tramo_cambio_media_semana(historial, lunes, _cc(), ajustes=ajustes, dolor=dolor)
+    if corte is None:
+        print(f"La semana {lunes.isoformat()} no tiene un cambio a media semana: nada que subir.")
+        return 0
+    dias = sorted({int(f["dia_semana"]) for f in tramo})
+    print(f"Semana {lunes.isoformat()}: el cambio entra el dia {corte}; se suben solo los dias {dias} ({len(tramo)} filas).")
+    for f in tramo:
+        if f["tecnica"] or f["bloque"] in ("Cardio", "Core"):
+            tubos = f" [{texto_tubos(f['peso_sugerido'])}]" if f["peso_sugerido"] and _es_liga(f["ejercicio"]) else ""
+            print(f"  D{f['dia_semana']} {f['nombre_dia']} | {f['bloque']} | {f['ejercicio']} ({f['tecnica']}) "
+                  f"{f['series_objetivo']}x{f['reps_min']}-{f['reps_max']} {f['peso_sugerido']} kg{tubos}")
+    if os.getenv("DRY_RUN"):
+        print("DRY_RUN: no se envio nada al servidor.")
+        return 0
+    sincronizar_plan(sesion, base_url, token, lunes.isoformat(), tramo, solo_dias=dias)
+    return 0
+
+
+def main() -> None:
     objetivo = (
         date.fromisoformat(os.environ["SEMANA_SIGUIENTE"])
         if os.getenv("SEMANA_SIGUIENTE")
         else lunes_objetivo()
     )
-    inicio = inicio_configurado() or objetivo
+    # La semana se planea con la config que rige ESA semana (cambios programados
+    # incluidos) pero solo en memoria: el cambio se guarda en el disco el dia que
+    # entra (exportar_local, a diario). Antes se guardaba al planear: un
+    # "Recalcular" el miercoles para la semana siguiente lo activaba dias antes.
+    from config_usuario import config_para_fecha, vista
+    cfg_activa = config_para_fecha(objetivo)
+    if cfg_activa.get("enfoque") != config_para_fecha(date.today()).get("enfoque"):
+        print(f"CAMBIO PROGRAMADO: la semana {objetivo.isoformat()} ya va con {cfg_activa.get('enfoque')}.")
+    with vista(cfg_activa), config_fija(cfg_activa):
+        _main_semana(objetivo, cfg_activa)
+
+
+def _main_semana(objetivo: date, cfg_activa: dict) -> None:
+    base_url, token = api_config()
+    inicio = inicio_configurado(cfg_activa) or objetivo
     semana = semana_mesociclo(objetivo, inicio)
     semana_inicio = objetivo.isoformat()
 
@@ -1533,6 +1749,10 @@ def main() -> None:
                           plan=obtener_plan(objetivo, historial=historial, inicio=inicio), reingreso=reingreso,
                           ajustes=ajustes, dolor=dolor, avisos=avisos_fb,
                           preferencias=preferencias, ritmo=ritmo, personal=apr.ajustes(aprendido))
+    filas = fusionar_cambio_media_semana(
+        filas, historial, objetivo, cfg_activa,
+        ajustes=ajustes, dolor=dolor, preferencias=preferencias, ritmo=ritmo,
+    )
     for a in avisos_fb:
         print(f"ENCUESTA: {a}")
 
@@ -1558,7 +1778,8 @@ def main() -> None:
     # meta de proteina/kcal para la app (con el peso y el enfoque de hoy); si
     # falla, la rutina ya esta subida igual
     import nutricion
-    if nutricion.subir_meta():
+    from config_usuario import config_para_fecha as _cpf
+    if nutricion.subir_meta(_cpf(date.today())):         # la meta de HOY, no la de la semana planeada
         print("Meta de nutricion actualizada.")
     # menu barato de la semana (menu.py); un error aqui nunca tumba la rutina
     try:
@@ -1576,4 +1797,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--tramo-cambio":
+        # python planificar.py --tramo-cambio 2026-12-21  (DRY_RUN=1 para solo verlo)
+        sys.exit(subir_tramo_cambio(date.fromisoformat(sys.argv[2])))
     main()

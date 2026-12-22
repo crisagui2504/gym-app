@@ -6,7 +6,7 @@ no por musculos. Los 6 patrones fundamentales + aislamientos y accesorios.
 Cada ejercicio se etiqueta para que el generador pueda construir rutinas validas:
   patron   : el patron de movimiento al que pertenece
   musculo  : musculo primario (ids compatibles con la app Angular)
-  equipo   : barra | mancuerna | polea | maquina | peso_corporal
+  equipo   : barra | mancuerna | polea | maquina | liga | peso_corporal
   bloques  : en que bloques encaja -> 'A' (compuesto pesado), 'B' (secundario),
              'C' (aislamiento / accesorio)
   peso_base: punto de partida sugerido en kg (None = se aprende del historial)
@@ -66,12 +66,20 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Cruce de Poleas",                   EMPUJE_HORIZONTAL, "pecho",  "polea",     ("C",), None, 9),
     Ejercicio("Cruce de Poleas Bajo-Alto",         EMPUJE_HORIZONTAL, "pecho",  "polea",     ("C",), None, 10),
     Ejercicio("Press Inclinado en Maquina",        EMPUJE_HORIZONTAL, "pecho",  "maquina",   ("B",), None, 11),
+    Ejercicio("Press de Pecho con Liga (Anclaje Medio)", EMPUJE_HORIZONTAL, "pecho", "liga", ("A", "B"), 18.0, 12),
+    Ejercicio("Press Inclinado con Liga (Anclaje Bajo)", EMPUJE_HORIZONTAL, "pecho", "liga", ("A", "B"), 13.5, 13),
+    Ejercicio("Flexiones con Liga",                EMPUJE_HORIZONTAL, "pecho",  "liga",      ("A", "B"), 9.0, 14),
+    Ejercicio("Cruces con Liga (Anclaje Alto)",    EMPUJE_HORIZONTAL, "pecho",  "liga",      ("C",), 9.0, 15),
+    Ejercicio("Cruces Bajo-Alto con Liga (Anclaje Bajo)", EMPUJE_HORIZONTAL, "pecho", "liga", ("C",), 9.0, 16),
 
     # ===================== EMPUJE VERTICAL (hombro) ===========================
     Ejercicio("Press Militar Mancuernas (Sentado)", EMPUJE_VERTICAL, "hombros", "mancuerna", ("A", "B"), 25.0, 1),
     Ejercicio("Press Arnold con Mancuernas",        EMPUJE_VERTICAL, "hombros", "mancuerna", ("A", "B"), None, 2),
     Ejercicio("Press Militar con Barra",            EMPUJE_VERTICAL, "hombros", "barra",     ("A", "B"), None, 3),
     Ejercicio("Press Hombro en Maquina",            EMPUJE_VERTICAL, "hombros", "maquina",   ("B",), None, 4),
+    Ejercicio("Press Militar con Liga (Pisando)",   EMPUJE_VERTICAL, "hombros", "liga",      ("A", "B"), 13.5, 12),
+    Ejercicio("Press Hombro Arrodillado con Liga",  EMPUJE_VERTICAL, "hombros", "liga",      ("A", "B"), 13.5, 13),
+    Ejercicio("Press Unilateral de Hombro con Liga", EMPUJE_VERTICAL, "hombros", "liga",     ("B",), 9.0, 14),
 
     # ===================== TIRON HORIZONTAL (espalda media) ===================
     Ejercicio("Remo con Mancuerna a 1 Mano",       TIRON_HORIZONTAL, "dorsales", "mancuerna", ("A", "B"), 15.0, 1),
@@ -79,6 +87,10 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Remo en Polea Baja Agarre Neutro",  TIRON_HORIZONTAL, "dorsales", "polea",     ("B",), None, 3),
     Ejercicio("Remo en Maquina Martillo",          TIRON_HORIZONTAL, "dorsales", "maquina",   ("B",), None, 4),
     Ejercicio("Remo en Punta (T-Bar)",             TIRON_HORIZONTAL, "dorsales", "barra",     ("B",), None, 5),
+    Ejercicio("Remo Sentado con Liga (Anclaje Bajo)", TIRON_HORIZONTAL, "dorsales", "liga",  ("A", "B"), 18.0, 12),
+    Ejercicio("Remo Unilateral con Liga (Anclaje Medio)", TIRON_HORIZONTAL, "dorsales", "liga", ("A", "B"), 13.5, 13),
+    Ejercicio("Remo Alto Espalda con Liga (Anclaje Medio)", TIRON_HORIZONTAL, "dorsales", "liga", ("B",), 13.5, 14),
+    Ejercicio("Remo Inclinado con Liga (Pisando)", TIRON_HORIZONTAL, "dorsales", "liga",     ("B",), 18.0, 15),
 
     # ===================== TIRON VERTICAL (dorsal ancho) ======================
     Ejercicio("Jalon al Pecho Agarre Amplio",      TIRON_VERTICAL, "dorsales", "polea",     ("A", "B"), None, 1),
@@ -86,6 +98,10 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Jalon Unilateral en Polea",         TIRON_VERTICAL, "dorsales", "polea",     ("B",), None, 3),
     Ejercicio("Jalon Agarre Neutro",               TIRON_VERTICAL, "dorsales", "polea",     ("B",), None, 4),
     Ejercicio("Pullover en Polea Alta",            TIRON_VERTICAL, "dorsales", "polea",     ("C",), None, 5),
+    Ejercicio("Jalon al Pecho con Liga (Anclaje Alto)", TIRON_VERTICAL, "dorsales", "liga", ("A", "B"), 18.0, 12),
+    Ejercicio("Jalon Agarre Neutro con Liga (Anclaje Alto)", TIRON_VERTICAL, "dorsales", "liga", ("A", "B"), 18.0, 13),
+    Ejercicio("Jalon Unilateral con Liga (Anclaje Alto)", TIRON_VERTICAL, "dorsales", "liga", ("B",), 13.5, 14),
+    Ejercicio("Pullover con Liga (Anclaje Alto)",  TIRON_VERTICAL, "dorsales", "liga",      ("C",), 9.0, 15),
 
     # ===================== DOMINANTE DE RODILLA (cuadriceps) ==================
     Ejercicio("Sentadilla Libre con Barra",        DOMINANTE_RODILLA, "cuadriceps", "barra",     ("A", "B"), None, 1),
@@ -97,6 +113,11 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Sentadilla con Mancuernas (Goblet)", DOMINANTE_RODILLA, "cuadriceps", "mancuerna", ("B",), None, 7),
     Ejercicio("Step Up con Mancuernas",            DOMINANTE_RODILLA, "cuadriceps", "mancuerna", ("B",), None, 8),
     Ejercicio("Extensiones de Cuadriceps (Maquina)", DOMINANTE_RODILLA, "cuadriceps", "maquina", ("C",), None, 9),
+    Ejercicio("Sentadilla Bulgara con Liga",       DOMINANTE_RODILLA, "cuadriceps", "liga",      ("A", "B"), 18.0, 12),
+    Ejercicio("Spanish Squat con Liga (Anclaje Bajo)", DOMINANTE_RODILLA, "cuadriceps", "liga",  ("A", "B"), 22.5, 13),
+    Ejercicio("Sentadilla Frontal con Liga",       DOMINANTE_RODILLA, "cuadriceps", "liga",      ("A", "B"), 22.5, 14),
+    Ejercicio("Zancada Inversa con Liga",          DOMINANTE_RODILLA, "cuadriceps", "liga",      ("B",), 13.5, 15),
+    Ejercicio("Extension de Cuadriceps con Liga (Tobillera)", DOMINANTE_RODILLA, "cuadriceps", "liga", ("C",), 9.0, 16),
 
     # ===================== DOMINANTE DE CADERA (isquios/gluteo) ===============
     Ejercicio("Hip Thrust con Barra",              DOMINANTE_CADERA, "gluteos", "barra",     ("A", "B"), None, 1),
@@ -109,6 +130,11 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Extensiones Lumbares en Maquina",   DOMINANTE_CADERA, "lumbar",  "maquina",   ("C",), None, 6),
     Ejercicio("Hiperextension con Lastre",         DOMINANTE_CADERA, "lumbar",  "peso_corporal", ("C",), None, 7),
     Ejercicio("Hiperextension Inversa",            DOMINANTE_CADERA, "lumbar",  "maquina",   ("C",), None, 8),
+    Ejercicio("Puente de Gluteo con Liga",         DOMINANTE_CADERA, "gluteos", "liga",      ("A", "B"), 22.5, 12),
+    Ejercicio("Peso Muerto Rumano con Liga (Agarre Corto)", DOMINANTE_CADERA, "isquios", "liga", ("A", "B"), 22.5, 13),
+    Ejercicio("Peso Muerto Rumano a 1 Pierna con Liga", DOMINANTE_CADERA, "isquios", "liga", ("A", "B"), 13.5, 14),
+    Ejercicio("Pull-Through de Cadera con Liga (Anclaje Bajo)", DOMINANTE_CADERA, "gluteos", "liga", ("B",), 18.0, 15),
+    Ejercicio("Extension Lumbar Sentado con Liga (Anclaje Bajo)", DOMINANTE_CADERA, "lumbar", "liga", ("C",), 13.5, 16),
 
     # ===================== AISLAMIENTO ISQUIOS (flexion de rodilla) ===========
     # El RDL/hip thrust NO cubre la flexion de rodilla: el curl femoral es el
@@ -120,11 +146,15 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Curl de Isquios Sentado (Maquina)", AISL_ISQUIOS, "isquios", "maquina", ("C",), None, 1),
     Ejercicio("Curl de Isquios Tumbado (Maquina)", AISL_ISQUIOS, "isquios", "maquina", ("C",), None, 2),
     Ejercicio("Curl Nordico",                      AISL_ISQUIOS, "isquios", "peso_corporal", ("C",), None, 3),
+    Ejercicio("Curl Femoral Sentado con Liga (Tobillera)", AISL_ISQUIOS, "isquios", "liga", ("C",), 9.0, 12),
+    Ejercicio("Curl Femoral Tumbado con Liga (Tobillera)", AISL_ISQUIOS, "isquios", "liga", ("C",), 9.0, 13),
 
     # ===================== AISLAMIENTO HOMBRO (deltoides lateral) =============
     Ejercicio("Elevaciones Laterales Mancuernas",  AISL_HOMBRO, "hombros", "mancuerna", ("C",), None, 1),
     Ejercicio("Elevaciones Laterales Polea Baja",  AISL_HOMBRO, "hombros", "polea",     ("C",), None, 2),
     Ejercicio("Elevaciones Laterales en Maquina",  AISL_HOMBRO, "hombros", "maquina",   ("C",), None, 3),
+    Ejercicio("Elevacion Lateral Unilateral con Liga (Anclaje Bajo)", AISL_HOMBRO, "hombros", "liga", ("C",), 4.5, 12),
+    Ejercicio("Elevaciones Laterales con Liga (Pisando)", AISL_HOMBRO, "hombros", "liga", ("C",), 4.5, 13),
 
     # ===================== HOMBRO POSTERIOR + MANGUITO ========================
     # Patron propio: si vive dentro de "hombro" el generador siempre elige
@@ -132,6 +162,8 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Face Pull Polea Alta",              AISL_HOMBRO_POST, "hombros", "polea",   ("C",), None, 1),
     Ejercicio("Pec Deck Invertido",                AISL_HOMBRO_POST, "hombros", "maquina", ("C",), None, 2),
     Ejercicio("Pajaros con Mancuernas",            AISL_HOMBRO_POST, "hombros", "mancuerna", ("C",), None, 3),
+    Ejercicio("Face Pull con Liga (Anclaje Alto)", AISL_HOMBRO_POST, "hombros", "liga",    ("C",), 9.0, 12),
+    Ejercicio("Pajaros con Liga (Anclaje Medio)",  AISL_HOMBRO_POST, "hombros", "liga",    ("C",), 4.5, 13),
 
     # ===================== AISLAMIENTO BICEPS =================================
     # pref por evidencia: el curl INCLINADO carga el biceps en posicion
@@ -144,6 +176,9 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Curl con Mancuernas",               AISL_BICEPS, "biceps", "mancuerna", ("C",), None, 5),
     Ejercicio("Curl Polea Baja Cuerda",            AISL_BICEPS, "biceps", "polea",     ("C",), None, 6),
     Ejercicio("Curl Concentrado",                  AISL_BICEPS, "biceps", "mancuerna", ("C",), None, 7),
+    Ejercicio("Curl Bayesian con Liga (Anclaje Bajo)", AISL_BICEPS, "biceps", "liga",  ("C",), 9.0, 12),
+    Ejercicio("Curl de Biceps con Liga (Pisando)", AISL_BICEPS, "biceps", "liga",      ("C",), 9.0, 13),
+    Ejercicio("Curl Martillo con Liga",            AISL_BICEPS, "biceps", "liga",      ("C",), 9.0, 14),
 
     # ===================== AISLAMIENTO TRICEPS ================================
     # pref por evidencia: los movimientos SOBRE LA CABEZA estiran la cabeza
@@ -157,6 +192,9 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Fondos en Banco",                   AISL_TRICEPS, "triceps", "peso_corporal", ("C",), None, 6),
     # fondos sentado en maquina ("triceps press"): el peso es la pila, tu cuerpo no cuenta
     Ejercicio("Press Triceps en Maquina",          AISL_TRICEPS, "triceps", "maquina",   ("C",), None, 7),
+    Ejercicio("Extension Triceps sobre Cabeza con Liga (Anclaje Medio)", AISL_TRICEPS, "triceps", "liga", ("C",), 9.0, 12),
+    Ejercicio("Extension de Triceps con Liga (Anclaje Alto)", AISL_TRICEPS, "triceps", "liga", ("C",), 9.0, 13),
+    Ejercicio("Patada de Triceps con Liga (Anclaje Medio)", AISL_TRICEPS, "triceps", "liga", ("C",), 4.5, 14),
 
     # ===================== ABDUCTOR / GLUTEO MEDIO ===========================
     # El gluteo medio no lo entrena ningun compuesto (sentadilla y peso muerto
@@ -165,16 +203,21 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Abduccion de Cadera en Maquina",    AISL_ABDUCTOR, "gluteos", "maquina",       ("C",), None, 1),
     Ejercicio("Abduccion de Cadera en Polea",      AISL_ABDUCTOR, "gluteos", "polea",         ("C",), None, 2),
     Ejercicio("Caminata Lateral con Banda",        AISL_ABDUCTOR, "gluteos", "peso_corporal", ("C",), None, 3),
+    Ejercicio("Abduccion de Cadera con Liga (Tobillera)", AISL_ABDUCTOR, "gluteos", "liga",   ("C",), 4.5, 12),
 
     # ===================== ADUCTOR ===========================================
     Ejercicio("Aduccion de Cadera en Maquina",     AISL_ADUCTOR, "aductores", "maquina",   ("C",), None, 1),
     Ejercicio("Sentadilla Sumo con Mancuerna",     AISL_ADUCTOR, "aductores", "mancuerna", ("C",), None, 2),
     Ejercicio("Zancada Lateral con Mancuerna",     AISL_ADUCTOR, "aductores", "mancuerna", ("C",), None, 3),
+    Ejercicio("Aduccion de Cadera con Liga (Tobillera)", AISL_ADUCTOR, "aductores", "liga", ("C",), 9.0, 12),
+    Ejercicio("Sentadilla Sumo con Liga",          AISL_ADUCTOR, "aductores", "liga",      ("C",), 18.0, 13),
 
     # ===================== GLUTEO AISLADO (patada / kickback) ================
     Ejercicio("Patada de Gluteo en Polea",         AISL_GLUTEO, "gluteos", "polea",         ("C",), None, 1),
     Ejercicio("Patada de Gluteo en Maquina",       AISL_GLUTEO, "gluteos", "maquina",       ("C",), None, 2),
     Ejercicio("Puente de Gluteo a 1 Pierna",       AISL_GLUTEO, "gluteos", "peso_corporal", ("C",), None, 3),
+    Ejercicio("Patada de Gluteo con Liga (Tobillera)", AISL_GLUTEO, "gluteos", "liga",      ("C",), 9.0, 12),
+    Ejercicio("Patada Diagonal de Gluteo con Liga (Tobillera)", AISL_GLUTEO, "gluteos", "liga", ("C",), 9.0, 13),
 
     # ===================== ROTADORES / MANGUITO ==============================
     # Salud de hombro: el manguito rotador estabiliza cada press y jalon pero
@@ -182,16 +225,21 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Rotacion Externa en Polea",         ROTADORES, "hombros", "polea",     ("C",), None, 1),
     Ejercicio("Rotacion Externa con Mancuerna",    ROTADORES, "hombros", "mancuerna", ("C",), None, 2),
     Ejercicio("Cubanos con Mancuernas",            ROTADORES, "hombros", "mancuerna", ("C",), None, 3),
+    Ejercicio("Rotacion Externa con Liga (Anclaje Medio)", ROTADORES, "hombros", "liga", ("C",), 4.5, 12),
 
     # ===================== TRAPECIO (encogimientos) ==========================
     Ejercicio("Encogimientos con Mancuernas",      TRAPECIO, "trapecios", "mancuerna", ("C",), None, 1),
     Ejercicio("Encogimientos con Barra",           TRAPECIO, "trapecios", "barra",     ("C",), None, 2),
     Ejercicio("Encogimientos en Polea",            TRAPECIO, "trapecios", "polea",     ("C",), None, 3),
+    Ejercicio("Encogimientos con Liga (Pisando)",  TRAPECIO, "trapecios", "liga",      ("C",), 22.5, 12),
 
     # ===================== PANTORRILLA =======================================
     Ejercicio("Elevaciones de Pantorrilla De Pie", PANTORRILLA, "gemelos", "maquina", ("C",), None, 1),
     Ejercicio("Elevaciones de Pantorrilla Sentado", PANTORRILLA, "gemelos", "maquina", ("C",), None, 2),
     Ejercicio("Elevacion de Pantorrilla en Prensa", PANTORRILLA, "gemelos", "maquina", ("C",), None, 3),
+    Ejercicio("Elevacion de Pantorrilla De Pie con Liga", PANTORRILLA, "gemelos", "liga", ("C",), 22.5, 12),
+    Ejercicio("Elevacion de Pantorrilla Sentado con Liga", PANTORRILLA, "gemelos", "liga", ("C",), 18.0, 13),
+    Ejercicio("Elevacion de Pantorrilla a 1 Pierna", PANTORRILLA, "gemelos", "peso_corporal", ("C",), None, 14),
 
     # ===================== ANTEBRAZO =========================================
     Ejercicio("Curl Invertido con Barra EZ",       ANTEBRAZO, "antebrazos", "barra",         ("C",), None, 1),
@@ -206,6 +254,9 @@ EJERCICIOS: list[Ejercicio] = [
     # extension excentrica de muneca con banda (Tyler 2010): el ejercicio
     # con mas evidencia para la epicondilitis lateral (codo de tenista)
     Ejercicio("Extension de Muneca con Banda",     ANTEBRAZO, "antebrazos", "peso_corporal", ("C",), None, 8),
+    Ejercicio("Curl Invertido con Liga",           ANTEBRAZO, "antebrazos", "liga",          ("C",), 9.0, 12),
+    Ejercicio("Curl de Muneca con Liga (Flexores)", ANTEBRAZO, "antebrazos", "liga",         ("C",), 4.5, 13),
+    Ejercicio("Curl de Muneca Inverso con Liga (Extensores)", ANTEBRAZO, "antebrazos", "liga", ("C",), 4.5, 14),
 
     # ===================== CORE ==============================================
     Ejercicio("Plancha Frontal",                   CORE, "abdomen", "peso_corporal", ("C",), None, 1),
@@ -213,11 +264,18 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Crunch en Polea Alta",              CORE, "abdomen", "polea",         ("C",), None, 3),
     Ejercicio("Rueda Abdominal",                   CORE, "abdomen", "peso_corporal", ("C",), None, 4),
     Ejercicio("Pallof Press en Polea",             CORE, "abdomen", "polea",         ("C",), None, 5),
+    Ejercicio("Pallof Press con Liga (Anclaje Medio)", CORE, "abdomen", "liga",      ("C",), 9.0, 12),
+    Ejercicio("Crunch Arrodillado con Liga (Anclaje Alto)", CORE, "abdomen", "liga", ("C",), 13.5, 13),
+    Ejercicio("Lenador (Woodchopper) con Liga",    CORE, "abdomen", "liga",          ("C",), 9.0, 14),
+    Ejercicio("Dead Bug Abdominal",                CORE, "abdomen", "peso_corporal", ("C",), None, 15),
 
     # ===================== CARDIO ============================================
     Ejercicio("Eliptica",                          CARDIO, "abdomen", "maquina", ("C",), None, 1),
     Ejercicio("Bicicleta Estatica",                CARDIO, "abdomen", "maquina", ("C",), None, 2),
     Ejercicio("Caminata Inclinada",                CARDIO, "abdomen", "maquina", ("C",), None, 3),
+    Ejercicio("Carrera Continua (Zona 2)",         CARDIO, "abdomen", "peso_corporal", ("C",), None, 4),
+    Ejercicio("Carrera por Intervalos (HIIT / Tempo)", CARDIO, "abdomen", "peso_corporal", ("C",), None, 5),
+    Ejercicio("Cuerda para Saltar / HIIT en Casa", CARDIO, "abdomen", "peso_corporal", ("C",), None, 6),
 ]
 
 
@@ -398,7 +456,66 @@ ESTIMULOS: dict[str, dict[str, float]] = {
     "Eliptica":                           {},
     "Bicicleta Estatica":                 {},
     "Caminata Inclinada":                 {},
+    "Carrera Continua (Zona 2)":          {},
+    "Carrera por Intervalos (HIIT / Tempo)": {},
+    "Cuerda para Saltar / HIIT en Casa":  {},
     "Pallof Press en Polea":              {"abdomen": 1.0},
+    # ── Ligas de resistencia (kit 10-50 lb + anclaje de puerta + tobilleras) ─
+    "Press de Pecho con Liga (Anclaje Medio)":          {"pecho_inf": 1.0, "pecho_sup": 0.25, "delt_ant": 0.5, "triceps": 0.5},
+    "Press Inclinado con Liga (Anclaje Bajo)":          {"pecho_sup": 1.0, "delt_ant": 0.5, "triceps": 0.5},
+    "Flexiones con Liga":                               {"pecho_inf": 1.0, "triceps": 0.5, "delt_ant": 0.5, "abdomen": 0.25},
+    "Cruces con Liga (Anclaje Alto)":                   {"pecho_inf": 1.0, "pecho_sup": 0.25},
+    "Cruces Bajo-Alto con Liga (Anclaje Bajo)":         {"pecho_sup": 1.0, "delt_ant": 0.25},
+    "Press Militar con Liga (Pisando)":                 {"delt_ant": 1.0, "delt_lat": 0.5, "triceps": 0.5, "pecho_sup": 0.25},
+    "Press Hombro Arrodillado con Liga":                {"delt_ant": 1.0, "delt_lat": 0.5, "triceps": 0.5},
+    "Press Unilateral de Hombro con Liga":              {"delt_ant": 1.0, "delt_lat": 0.5, "triceps": 0.5, "abdomen": 0.25},
+    "Remo Sentado con Liga (Anclaje Bajo)":             {"espalda_alta": 1.0, "dorsal": 0.75, "biceps": 0.5, "flexor_muneca": 0.25},
+    "Remo Unilateral con Liga (Anclaje Medio)":         {"dorsal": 1.0, "espalda_alta": 0.75, "biceps": 0.5, "flexor_muneca": 0.25},
+    "Remo Alto Espalda con Liga (Anclaje Medio)":       {"espalda_alta": 1.0, "delt_post": 0.5, "trapecio_sup": 0.25, "biceps": 0.25},
+    "Remo Inclinado con Liga (Pisando)":                {"espalda_alta": 1.0, "dorsal": 0.75, "biceps": 0.5, "lumbar": 0.25, "flexor_muneca": 0.5},
+    "Jalon al Pecho con Liga (Anclaje Alto)":           {"dorsal": 1.0, "espalda_alta": 0.25, "biceps": 0.5, "flexor_muneca": 0.25},
+    "Jalon Agarre Neutro con Liga (Anclaje Alto)":      {"dorsal": 1.0, "biceps": 0.5, "flexor_muneca": 0.25},
+    "Jalon Unilateral con Liga (Anclaje Alto)":         {"dorsal": 1.0, "espalda_alta": 0.25, "biceps": 0.5, "flexor_muneca": 0.25},
+    "Pullover con Liga (Anclaje Alto)":                 {"dorsal": 1.0, "pecho_inf": 0.25, "abdomen": 0.25},
+    "Sentadilla Bulgara con Liga":                      {"cuadriceps": 1.0, "gluteo": 0.75, "aductor": 0.25},
+    "Spanish Squat con Liga (Anclaje Bajo)":            {"cuadriceps": 1.0, "gluteo": 0.25},
+    "Sentadilla Frontal con Liga":                      {"cuadriceps": 1.0, "gluteo": 0.5, "abdomen": 0.25},
+    "Zancada Inversa con Liga":                         {"cuadriceps": 1.0, "gluteo": 0.75},
+    "Extension de Cuadriceps con Liga (Tobillera)":     {"cuadriceps": 1.0},
+    "Puente de Gluteo con Liga":                        {"gluteo": 1.0, "isquios": 0.5, "cuadriceps": 0.25},
+    "Peso Muerto Rumano con Liga (Agarre Corto)":       {"isquios": 1.0, "gluteo": 0.75, "lumbar": 0.5, "flexor_muneca": 0.5},
+    "Peso Muerto Rumano a 1 Pierna con Liga":           {"isquios": 1.0, "gluteo": 0.75, "gluteo_med": 0.25, "lumbar": 0.25},
+    "Pull-Through de Cadera con Liga (Anclaje Bajo)":   {"gluteo": 1.0, "isquios": 0.75, "lumbar": 0.25},
+    "Extension Lumbar Sentado con Liga (Anclaje Bajo)": {"lumbar": 1.0, "gluteo": 0.25},
+    "Curl Femoral Sentado con Liga (Tobillera)":        {"isquios": 1.0},
+    "Curl Femoral Tumbado con Liga (Tobillera)":        {"isquios": 1.0, "gemelo": 0.25},
+    "Elevacion Lateral Unilateral con Liga (Anclaje Bajo)": {"delt_lat": 1.0, "trapecio_sup": 0.25},
+    "Elevaciones Laterales con Liga (Pisando)":         {"delt_lat": 1.0, "trapecio_sup": 0.25},
+    "Face Pull con Liga (Anclaje Alto)":                {"delt_post": 1.0, "espalda_alta": 0.5, "trapecio_sup": 0.25, "manguito": 0.5},
+    "Pajaros con Liga (Anclaje Medio)":                 {"delt_post": 1.0, "espalda_alta": 0.25},
+    "Rotacion Externa con Liga (Anclaje Medio)":        {"manguito": 1.0, "delt_post": 0.25},
+    "Abduccion de Cadera con Liga (Tobillera)":         {"gluteo_med": 1.0, "gluteo": 0.25},
+    "Aduccion de Cadera con Liga (Tobillera)":          {"aductor": 1.0},
+    "Sentadilla Sumo con Liga":                         {"aductor": 1.0, "cuadriceps": 0.5, "gluteo": 0.5},
+    "Patada de Gluteo con Liga (Tobillera)":            {"gluteo": 1.0, "isquios": 0.25},
+    "Patada Diagonal de Gluteo con Liga (Tobillera)":   {"gluteo": 1.0, "gluteo_med": 0.5},
+    "Encogimientos con Liga (Pisando)":                 {"trapecio_sup": 1.0, "flexor_muneca": 0.25},
+    "Curl Bayesian con Liga (Anclaje Bajo)":            {"biceps": 1.0},
+    "Curl de Biceps con Liga (Pisando)":                {"biceps": 1.0, "flexor_muneca": 0.25},
+    "Curl Martillo con Liga":                           {"biceps": 0.75, "braquiorradial": 1.0},
+    "Extension Triceps sobre Cabeza con Liga (Anclaje Medio)": {"triceps": 1.0},
+    "Extension de Triceps con Liga (Anclaje Alto)":     {"triceps": 1.0},
+    "Patada de Triceps con Liga (Anclaje Medio)":       {"triceps": 1.0},
+    "Elevacion de Pantorrilla De Pie con Liga":         {"gemelo": 1.0},
+    "Elevacion de Pantorrilla Sentado con Liga":        {"gemelo": 1.0},
+    "Elevacion de Pantorrilla a 1 Pierna":              {"gemelo": 1.0},
+    "Curl Invertido con Liga":                          {"braquiorradial": 1.0, "extensor_muneca": 0.75, "biceps": 0.5},
+    "Curl de Muneca con Liga (Flexores)":               {"flexor_muneca": 1.0},
+    "Curl de Muneca Inverso con Liga (Extensores)":     {"extensor_muneca": 1.0},
+    "Pallof Press con Liga (Anclaje Medio)":            {"abdomen": 1.0},
+    "Crunch Arrodillado con Liga (Anclaje Alto)":       {"abdomen": 1.0},
+    "Lenador (Woodchopper) con Liga":                   {"abdomen": 1.0},
+    "Dead Bug Abdominal":                               {"abdomen": 1.0},
 }
 
 
@@ -445,6 +562,36 @@ BISAGRA_AXIAL: frozenset[str] = frozenset({
     "Peso Muerto Rumano con Mancuernas",
     "Peso Muerto Convencional",
     "Peso Muerto Sumo con Barra",
+    "Peso Muerto Rumano con Liga (Agarre Corto)",
+})
+
+# Lo que solo tiene sentido entrenando en casa: las ligas y estos de peso
+# corporal o al aire libre. En un plan de gym no entran, ni siquiera a la
+# rotacion: agregarlos a la lista recorria la eleccion de los demas.
+SOLO_CASA: frozenset[str] = frozenset({
+    "Elevacion de Pantorrilla a 1 Pierna",
+    "Dead Bug Abdominal",
+    "Carrera Continua (Zona 2)",
+    "Carrera por Intervalos (HIIT / Tempo)",
+    "Cuerda para Saltar / HIIT en Casa",
+})
+
+
+def es_de_casa(e: "Ejercicio") -> bool:
+    return e.equipo == "liga" or e.nombre in SOLO_CASA
+
+
+# Ejercicios de peso_corporal que requieren estacion fija o accesorios de gym
+# (barra de dominadas, paralelas, banco lumbar, disco, rodillo o rueda). Cuando
+# entrenas en casa solo con ligas + anclaje de puerta + tobilleras, se filtran.
+REQUIERE_ESTACION_GYM: frozenset[str] = frozenset({
+    "Dominadas",
+    "Fondos en Paralelas",
+    "Hiperextension con Lastre",
+    "Pinzamiento de Disco",
+    "Rodillo de Muneca (Wrist Roller)",
+    "Elevaciones de Piernas Colgado",
+    "Rueda Abdominal",
 })
 
 

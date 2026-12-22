@@ -84,6 +84,12 @@ def main() -> None:
         if n:
             print(f"{n} pesaje(s) del reloj pasados a Nutri")
     exportar_peso(sesion_n, base_n, token_n)
+    from config_usuario import aplicar_cambios_vencidos
+    activados = aplicar_cambios_vencidos()
+    for msg in activados:
+        print(msg)
+    if activados:
+        nutricion.subir_meta()
     # check-in semanal de la app: aplica el "Aplicar" pendiente, regenera menu y sube evaluacion
     ev = nutricion.sincronizar_checkin(sesion_n, base_n, token_n, destino.parent, regenerar_menu=True)
     if ev is not None:

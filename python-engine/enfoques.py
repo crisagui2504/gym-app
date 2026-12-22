@@ -115,6 +115,22 @@ ENFOQUES: dict[str, Enfoque] = {
         cardio_dias=3,
         nota="Mantener intensidad (peso del Top Set) para retener musculo. Mas cardio.",
     ),
+    "cardio_recomposicion": Enfoque(
+        clave="cardio_recomposicion",
+        nombre="Cardio + Recomposicion (Quema de Grasa)",
+        descripcion="Bajar grasa y mejorar resistencia cardiovascular (carrera + cuerda/HIIT) manteniendo la ganancia muscular.",
+        bloque=Bloque(
+            tecnica_a="Top Set", reps_top=(8, 12), reps_backoff=(10, 15),
+            tecnica_b="Tradicional + AMRAP", reps_b=(10, 15),
+            tecnica_c="Rest-Pause", reps_c=(15, 20),
+            n_ejercicios_b=2, n_ejercicios_c=3,
+        ),
+        macros="Proteina 2.0-2.4 g/kg | Carbos 2.5-3.8 g/kg | Grasas 0.7-1.0 g/kg | Deficit 300-450 kcal | Creatina 3-5 g/dia",
+        prot_g_kg=(2.0, 2.4), carb_g_kg=(2.5, 3.8), grasa_g_kg=(0.7, 1.0),
+        tendencia_sem=(-0.65, -0.15),
+        cardio_dias=2,
+        nota="Cardio polarizado sin interferencia (HIIT/cuerda lejos de pierna + carrera Zona 2 + finisher post-torso) y rangos de 8-20 reps ideales para ligas.",
+    ),
     "powerbuilding": Enfoque(
         clave="powerbuilding",
         nombre="Powerbuilding",
@@ -339,6 +355,7 @@ EQUIPOS_FILTRABLES = [
     ("mancuerna", "Mancuernas"),
     ("polea", "Poleas"),
     ("maquina", "Maquinas"),
+    ("liga", "Ligas de resistencia"),
 ]
 
 # Musculos que el usuario puede marcar como prioritarios (rezagados)

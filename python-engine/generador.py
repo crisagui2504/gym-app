@@ -80,6 +80,10 @@ ANTEBRAZO_NOTA = {
                                     "excentrico es el objetivo."),
     "Extension de Muneca con Banda": ("excentrico lento (3-4 s). Prevencion de "
                                       "epicondilitis: sin dolor, no buscar fallo."),
+    "Curl Invertido con Liga": "braquiorradial + extensores. Sin holgura abajo, RIR 2-3.",
+    "Curl de Muneca con Liga (Flexores)": "flexores directos apoyando antebrazo en muslo. RIR 2-3.",
+    "Curl de Muneca Inverso con Liga (Extensores)": ("extensores de muneca (salud del codo). "
+                                                     "Bajada controlada en 3 s, sin dolor."),
 }
 
 
@@ -100,11 +104,16 @@ def _patron_prioritario(dia: DiaPlan, prioridades: list[str], variante: int = 0)
     return patrones
 
 
-def _nota_pc(ej, nota: str) -> str:
-    """Agrega la ruta de progresion a los ejercicios de peso corporal
-    (dominadas, fondos...): sin esto no tienen forma de sobrecargar."""
+def _nota_pc(ej, nota: str, en_casa: bool = False) -> str:
+    """Agrega la guia biomecanica segun el tipo de resistencia:
+    - peso corporal: ruta de lastre al cerrar el rango;
+    - liga: eliminar holgura inicial + excentrico controlado (curva ascendente)."""
     if ej.equipo == "peso_corporal":
+        if en_casa:
+            return f"{nota} Peso corporal: si superas el rango, baja en 3 s o haz una pausa abajo.".strip()
         return f"{nota} Peso corporal: si superas el rango en todas las series, agrega lastre (+2.5 kg).".strip()
+    if ej.equipo == "liga":
+        return f"{nota} Liga sin holgura al iniciar; baja en 2-3 s y pausa 1 s al final.".strip()
     return nota
 
 
@@ -250,9 +259,31 @@ def _ganancia(ej, acumulado: dict[str, float]) -> float:
                      for s, v in est.items()), 1)
 
 
+EQUIPOS_GYM_CLASICO = frozenset({"barra", "mancuerna", "polea", "maquina"})
+
+
+def _usa_ligas(excluidos: frozenset[str], cfg: dict | None = None) -> bool:
+    """Las ligas entran a la rotacion principal si se pide explicitamente o si
+    faltan 3+ equipos clasicos de gimnasio (entreno en casa / viaje)."""
+    if "liga" in excluidos:
+        return False
+    if cfg and cfg.get("incluir_ligas"):
+        return True
+    return len(EQUIPOS_GYM_CLASICO & excluidos) >= 3
+
+
+def _sin_estacion(excluidos: frozenset[str], cfg: dict | None = None) -> bool:
+    """Filtra peso_corporal que pide barra fija / paralelas / banco lumbar / discos."""
+    if cfg and cfg.get("sin_estacion_gym") is not None:
+        return bool(cfg.get("sin_estacion_gym"))
+    return EQUIPOS_GYM_CLASICO <= excluidos
+
+
 def _elegir(patron: str, bloque: str, usados: set[str], orden_pref: int = 0,
             excluidos: frozenset[str] = frozenset(),
-            acumulado: dict[str, float] | None = None):
+            acumulado: dict[str, float] | None = None,
+            incluir_ligas: bool = False,
+            sin_estacion: bool = False):
     """Devuelve el mejor ejercicio de un patron/bloque que no este usado.
 
     - Sin `acumulado`: rotacion pura por preferencia (orden_pref, circular) —
@@ -264,6 +295,14 @@ def _elegir(patron: str, bloque: str, usados: set[str], orden_pref: int = 0,
     excluidos = equipo que el gym no tiene; si no queda opcion, el filtro se
     ignora antes que dejar el patron sin ejercicio."""
     todos = db.por_patron(patron, bloque)
+    if sin_estacion:
+        filtrados = [e for e in todos if e.nombre not in db.REQUIERE_ESTACION_GYM]
+        if filtrados:
+            todos = filtrados
+    if not (incluir_ligas or sin_estacion):
+        # plan de gym: lo de casa ni siquiera cuenta en la rotacion, y si el gym no
+        # tiene el equipo se cae a lo de siempre (no a una liga que nadie pidio)
+        todos = [e for e in todos if not db.es_de_casa(e)] or todos
     disponibles = [e for e in todos if e.equipo not in excluidos] or todos
     opciones = [e for e in disponibles if e.nombre not in usados]
     if not opciones:
@@ -282,10 +321,16 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
                con_antebrazo: bool, variante: int = 0,
                excluidos: frozenset[str] = frozenset(), ciclo: int = 0,
                usados_c_semana: set[str] | None = None,
-               usados_ab_semana: dict[str, int] | None = None) -> list[Fila]:
+               usados_ab_semana: dict[str, int] | None = None,
+               incluir_ligas: bool = False,
+               sin_estacion: bool = False,
+               finisher_cardio: bool = False) -> list[Fila]:
     b = enf.bloque
     filas: list[Fila] = []
     usados: set[str] = set()
+
+    def nota_pc(e, n: str) -> str:
+        return _nota_pc(e, n, en_casa=sin_estacion)
     orden = 1
 
     # Estimulo acumulado del dia por submusculo (en series efectivas):
@@ -343,7 +388,7 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
     for patron in patrones_a:
         # el 2do dia del mismo foco usa el ejercicio alternativo (variedad)
         ej = _elegir(patron, "A", usados | _agotados(), orden_pref=variante + ciclo,
-                     excluidos=excluidos)
+                     excluidos=excluidos, incluir_ligas=incluir_ligas, sin_estacion=sin_estacion)
         if not ej:
             continue
         usados.add(ej.nombre)
@@ -358,7 +403,7 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
         filas.append(Fila(dia_sem, dia.nombre, "A - Fuerza maxima", orden, ej.nombre,
                           b.tecnica_a, 1, rt_lo, rt_hi, DESC["top_set"],
                           ej.peso_base,
-                          _nota_pc(ej, f"{nota_prio}Supera el Top Set de la semana pasada.{fase}")))
+                          nota_pc(ej, f"{nota_prio}Supera el Top Set de la semana pasada.{fase}")))
         orden += 1
         filas.append(Fila(dia_sem, dia.nombre, "A - Fuerza maxima", orden, ej.nombre,
                           "Back-off", 2, b.reps_backoff[0], b.reps_backoff[1],
@@ -382,7 +427,7 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
     # no tiene pareja) heredaba drop sets por accidente de nomenclatura.
     es_bombeo = ("Bombeo" in dia.nombre
                  or (dia.foco in ("push", "pull", "pierna") and dia.nombre.endswith(" B")))
-    tecnica_b = "Drop Set" if es_bombeo and enf.clave in ("recomposicion", "volumen") else b.tecnica_b
+    tecnica_b = "Drop Set" if es_bombeo and enf.clave in ("recomposicion", "volumen", "cardio_recomposicion") else b.tecnica_b
     patrones_b = (patrones_b_dia * b.n_ejercicios_b)[:b.n_ejercicios_b]
     # en dias de Drop Set el candidato debe permitir bajar el peso -20%:
     # los ejercicios de peso corporal (dominadas, fondos) quedan fuera
@@ -394,7 +439,9 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
         bloq_axial = db.BISAGRA_AXIAL if axiales["n"] >= MAX_AXIAL_SESION else frozenset()
         ej = _elegir(patron, "B", usados | bloq_axial | _agotados(), orden_pref=ciclo,
                      excluidos=excl_b,
-                     acumulado=est_dia)
+                     acumulado=est_dia,
+                     incluir_ligas=incluir_ligas,
+                     sin_estacion=sin_estacion)
         # corte DURO del tope axial: si el fallback de _elegir devolvio igual un
         # peso muerto (no quedaban opciones no-axiales), se omite el hueco antes
         # que meter una 2da bisagra pesada (riesgo lumbar)
@@ -422,29 +469,30 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
                 filas.append(Fila(dia_sem, dia.nombre, "B - Volumen", orden, ej.nombre,
                                   "Tradicional", b.series_b, b.reps_b[0], b.reps_b[1],
                                   DESC["volumen"], ej.peso_base,
-                                  _nota_pc(ej, "Deja 2-3 reps en reserva (RIR 2-3)."),
+                                  nota_pc(ej, "Deja 2-3 reps en reserva (RIR 2-3)."),
                                   semanas=(1,)))
                 filas.append(Fila(dia_sem, dia.nombre, "B - Volumen", orden, ej.nombre,
                                   tec_s34, b.series_b, b.reps_b[0], b.reps_b[1],
                                   DESC["volumen"], ej.peso_base,
-                                  _nota_pc(ej, nota_s34),
+                                  nota_pc(ej, nota_s34),
                                   semanas=(3, 4)))
             else:
                 filas.append(Fila(dia_sem, dia.nombre, "B - Volumen", orden, ej.nombre,
                                   tecnica_b, b.series_b, b.reps_b[0], b.reps_b[1],
                                   DESC["volumen"], ej.peso_base,
-                                  _nota_pc(ej, "Deja 2-3 reps en reserva (RIR 2-3)."),
+                                  nota_pc(ej, "Deja 2-3 reps en reserva (RIR 2-3)."),
                                   semanas=(1, 3, 4)))
             # alternativo (S2) - rotacion de angulo: estimulo nuevo, sin fallo.
             # respeta el tope axial: la rotacion no debe meter un 2do peso muerto
             bloq_axial_s2 = db.BISAGRA_AXIAL if axiales["n"] >= MAX_AXIAL_SESION else frozenset()
-            alt = _elegir(patron, "B", usados | bloq_axial_s2, orden_pref=1, excluidos=excl_b)
+            alt = _elegir(patron, "B", usados | bloq_axial_s2, orden_pref=1, excluidos=excl_b,
+                          incluir_ligas=incluir_ligas, sin_estacion=sin_estacion)
             if (alt and alt.nombre != ej.nombre
                     and not (db.es_axial(alt) and axiales["n"] >= MAX_AXIAL_SESION)):
                 filas.append(Fila(dia_sem, dia.nombre, "B - Volumen", orden, alt.nombre,
                                   "Tradicional", b.series_b, b.reps_b[0], b.reps_b[1],
                                   DESC["volumen"], alt.peso_base,
-                                  _nota_pc(alt, "S2: rotacion de angulo. RIR 2-3."),
+                                  nota_pc(alt, "S2: rotacion de angulo. RIR 2-3."),
                                   semanas=(2,)))
             orden += 1
 
@@ -454,7 +502,12 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
 
     def _queda_aisl(pat: str) -> bool:
         usados_sem = usados_c_semana or set()
-        disp = [e for e in db.por_patron(pat, "C") if e.equipo not in excluidos] or db.por_patron(pat, "C")
+        todos_c = db.por_patron(pat, "C")
+        if sin_estacion:
+            todos_c = [e for e in todos_c if e.nombre not in db.REQUIERE_ESTACION_GYM] or todos_c
+        if not (incluir_ligas or sin_estacion):
+            todos_c = [e for e in todos_c if not db.es_de_casa(e)] or todos_c
+        disp = [e for e in todos_c if e.equipo not in excluidos] or todos_c
         return any(e.nombre not in (usados | usados_sem) for e in disp)
 
     # Frecuencia extra del musculo prioritario (Seccion 6.1): todos los grupos
@@ -533,7 +586,7 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
             continue
         ej = _elegir(patron, "C", usados | (usados_c_semana or set()),
                      orden_pref=variante + ciclo, excluidos=excluidos,
-                     acumulado=est_dia)
+                     acumulado=est_dia, incluir_ligas=incluir_ligas, sin_estacion=sin_estacion)
         if not ej:
             continue
         # ANTI-SOBRECARGA del Bloque C: mismo guarda que ya tenia el Bloque B.
@@ -635,7 +688,8 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
         est_ante = dict(est_dia)  # parte de la fatiga real de agarre del dia
         for sem in (1, 2, 3, 4):
             ej = _elegir(db.ANTEBRAZO, "C", usados_ante, orden_pref=ciclo,
-                         excluidos=excluidos, acumulado=est_ante)
+                         excluidos=excluidos, acumulado=est_ante,
+                         incluir_ligas=incluir_ligas, sin_estacion=sin_estacion)
             if not ej:
                 break
             usados_ante.add(ej.nombre)
@@ -645,10 +699,18 @@ def _dia_pesas(dia: DiaPlan, dia_sem: int, enf: Enfoque, prioridades: list[str],
             filas.append(Fila(dia_sem, dia.nombre, "C - Aislamiento", orden, ej.nombre,
                               "Tradicional", 3,
                               None if sin_reps else 12, None if sin_reps else 15,
-                              DESC["aislamiento"], None,
+                              DESC["aislamiento"], ej.peso_base,
                               f"S{sem}: {ANTEBRAZO_NOTA.get(ej.nombre, 'RIR 2-3.')}",
                               semanas=(sem,)))
         orden += 1
+
+    if finisher_cardio:
+        filas.append(Fila(
+            dia_sem, dia.nombre, "Cardio", orden, "Cuerda para Saltar / HIIT en Casa",
+            "Zona 2", 1, 12, 15, None, None,
+            "Finisher metabolico post-torso (quema extra sin fatigar pierna antes del viernes): "
+            "12-15 min de cuerda continua o trote suave. Registrar minutos.",
+        ))
 
     return filas
 
@@ -658,27 +720,59 @@ CORE_ISOMETRICO = frozenset({"Plancha Frontal", "Pallof Press en Polea"})
 
 def _dia_cardio(dia_sem: int, enf: Enfoque, ciclo: int = 0,
                 excluidos: frozenset[str] = frozenset(),
-                usados_core: set[str] | None = None) -> list[Fila]:
-    """Cardio LISS + core. El core se ELIGE con el motor (patron CORE, rotacion
-    por mesociclo), no con una lista fija: antes eran 3 nombres hardcodeados y
-    la rueda abdominal y el Pallof press no salian nunca. Mismo volumen (3 x 3),
-    misma dosis: lo que cambia es que ahora rota y cubre el catalogo."""
-    nombre = "Cardio LISS + Core"
-    # la modalidad tambien rota por mesociclo (antes era siempre la eliptica y
-    # la bicicleta y la caminata no salian nunca). Zona 2 = mismo estimulo.
-    modalidades = db.por_patron(db.CARDIO, "C")
-    modo = modalidades[ciclo % len(modalidades)] if modalidades else None
-    filas = [
-        Fila(dia_sem, nombre, "Cardio", 1, modo.nombre if modo else "Eliptica",
-             "Zona 2", 1, 35, 45, None, None,
-             "Ritmo conversacional. Registrar minutos, no reps."),
-    ]
+                usados_core: set[str] | None = None,
+                incluir_ligas: bool = False,
+                sin_estacion: bool = False,
+                carrera_cuerda: bool = False,
+                idx_cardio: int = 0,
+                dias_pierna: set[int] | None = None) -> list[Fila]:
+    """Cardio + core. En modo clasico rota maquinas LISS (Zona 2); en modo
+    carrera_cuerda aplica cardio polarizado sin interferencia con pierna:
+      - lejos de pierna (ej. martes, 72 h antes del viernes): HIIT / intervalos
+        de carrera + rondas de cuerda para saltar;
+      - vispera de pierna (ej. jueves): carrera continua Zona 2 (bajo dano
+        excentrico para rendir al 100% en sentadilla/bisagra al dia siguiente)."""
+    manana = (dia_sem % 7) + 1
+    vispera_pierna = manana in (dias_pierna or set())
+    orden = 1
+    if carrera_cuerda:
+        if idx_cardio == 0 and not vispera_pierna:
+            nombre = "Cardio HIIT / Carrera + Core"
+            filas = [
+                Fila(dia_sem, nombre, "Cardio", 1, "Carrera por Intervalos (HIIT / Tempo)",
+                     "Intervalos", 1, 20, 25, None, None,
+                     "5 min trote suave + 6-8x (1 min rapido RPE 8-9 / 90 s trote suave) + enfriamiento. Registrar minutos."),
+                Fila(dia_sem, nombre, "Cardio", 2, "Cuerda para Saltar / HIIT en Casa",
+                     "HIIT", 1, 10, 15, None, None,
+                     "Rondas metabolicas: 45 s salto / 30 s aire (o haz 25-30 min solo cuerda/HIIT si no sales a correr). Registrar minutos."),
+            ]
+            orden = 3
+        else:
+            nombre = "Cardio Zona 2 + Core"
+            filas = [
+                Fila(dia_sem, nombre, "Cardio", 1, "Carrera Continua (Zona 2)",
+                     "Zona 2", 1, 35, 45, None, None,
+                     "Trote continuo a ritmo conversacional (hablas en frases completas; cuida las piernas para tu sesion de fuerza). Registrar minutos."),
+            ]
+            orden = 2
+    else:
+        nombre = "Cardio LISS + Core"
+        # las maquinas de cardio de siempre (eliptica, bici, caminadora): correr y
+        # la cuerda solo entran en modo carrera_cuerda
+        modalidades = [m for m in db.por_patron(db.CARDIO, "C") if not db.es_de_casa(m)]
+        modo = modalidades[ciclo % len(modalidades)] if modalidades else None
+        filas = [
+            Fila(dia_sem, nombre, "Cardio", 1, modo.nombre if modo else "Eliptica",
+                 "Zona 2", 1, 35, 45, None, None,
+                 "Ritmo conversacional. Registrar minutos, no reps."),
+        ]
+        orden = 2
     usados: set[str] = set()
     est_core: dict[str, float] = {}
-    orden = 2
     for i in range(3):
         ej = _elegir(db.CORE, "C", usados | (usados_core or set()),
-                     orden_pref=ciclo + i, excluidos=excluidos, acumulado=est_core)
+                     orden_pref=ciclo + i, excluidos=excluidos, acumulado=est_core,
+                     incluir_ligas=incluir_ligas, sin_estacion=sin_estacion)
         if not ej:
             break
         usados.add(ej.nombre)
@@ -689,7 +783,7 @@ def _dia_cardio(dia_sem: int, enf: Enfoque, ciclo: int = 0,
         iso = ej.nombre in CORE_ISOMETRICO
         filas.append(Fila(dia_sem, nombre, "Core", orden, ej.nombre, "Tradicional", 3,
                           None if iso else 15, None if iso else 20,
-                          DESC["core"], None,
+                          DESC["core"], ej.peso_base,
                           "Isometrico: aguanta sin perder la postura." if iso else ""))
         orden += 1
     return filas
@@ -732,8 +826,16 @@ def generar_plan(config: dict | None = None, ciclo: int | None = None) -> list[F
     split = SPLITS.get(cfg["split"], SPLITS["upper_lower"])
     prioridades = cfg.get("prioridades", [])
     excluidos = frozenset(cfg.get("equipo_excluido", []))
+    incluir_ligas = _usa_ligas(excluidos, cfg)
+    sin_estacion = _sin_estacion(excluidos, cfg)
+    from config_usuario import cardio_de_carrera
+    carrera_cuerda = cardio_de_carrera(cfg)
     layout = LAYOUTS[split.clave]
     antebrazo_dias = ANTEBRAZO_EN_DIAS.get(split.clave, [])
+
+    deporte = cfg.get("deporte") or {}
+    dias_deporte = {d for d in (deporte.get("dias") or [])}
+    dias_pierna = {d for dp, d in zip(split.dias_pesas, layout["pesas"]) if dp.foco in ("pierna", "full")}
 
     filas: list[Fila] = []
 
@@ -748,35 +850,33 @@ def generar_plan(config: dict | None = None, ciclo: int | None = None) -> list[F
     for i, (dia_plan, dia_sem) in enumerate(zip(split.dias_pesas, layout["pesas"])):
         variante = foco_visto.get(dia_plan.foco, 0)
         foco_visto[dia_plan.foco] = variante + 1
+        finisher = (carrera_cuerda and enf.clave == "cardio_recomposicion"
+                    and dia_plan.foco == "torso" and variante == 1
+                    and dia_sem not in dias_deporte)
         filas += _dia_pesas(dia_plan, dia_sem, enf, prioridades,
                             con_antebrazo=i in antebrazo_dias, variante=variante,
                             excluidos=excluidos, ciclo=ciclo,
                             usados_c_semana=usados_c_semana,
-                            usados_ab_semana=usados_ab_semana)
+                            usados_ab_semana=usados_ab_semana,
+                            incluir_ligas=incluir_ligas,
+                            sin_estacion=sin_estacion,
+                            finisher_cardio=finisher)
 
     # DEPORTE fuera del gym (basquet, futbol...): se pinta como dia propio.
-    deporte = cfg.get("deporte") or {}
-    dias_deporte = {d for d in (deporte.get("dias") or [])}
     for dia_sem in sorted(dias_deporte):
         filas += _dia_deporte(dia_sem, deporte,
                               choca_con_pesas=dia_sem in set(layout["pesas"]))
 
     # Dias libres -> cardio (hasta enf.cardio_dias) y luego descanso.
-    # Los dias de deporte se descuentan: el deporte YA es el acondicionamiento y
-    # mandarle 40 min de eliptica encima a hora y media de basquet es sumar
-    # fatiga sin estimulo nuevo.
-    # SIEMPRE se reserva al menos un dia de descanso real: el cardio no puede
-    # ocupar todos los dias libres. Con PPL (6 dias de pesas -> 1 solo libre) y
-    # un enfoque que pide 2 dias de cardio, la semana se quedaba con CERO dias
-    # de descanso: 7 dias seguidos de actividad. La recuperacion es parte del
-    # estimulo, no el hueco que sobra.
     libres = [d for d in layout["libres"] if d not in dias_deporte]
     n_cardio = min(enf.cardio_dias, max(0, len(libres) - 1))
     usados_core: set[str] = set()  # el core no repite entre dias de cardio
     for j, dia_sem in enumerate(libres):
         if j < n_cardio:
             filas += _dia_cardio(dia_sem, enf, ciclo=ciclo, excluidos=excluidos,
-                                 usados_core=usados_core)
+                                 usados_core=usados_core, incluir_ligas=incluir_ligas,
+                                 sin_estacion=sin_estacion, carrera_cuerda=carrera_cuerda,
+                                 idx_cardio=j, dias_pierna=dias_pierna)
         else:
             filas += _dia_descanso(dia_sem)
 
