@@ -217,20 +217,22 @@ export function delMotor(nombre: string): EjercicioMotor | undefined {
 /** Alternativas REALES: mismo patron de movimiento, primero las que encajan en
  *  el mismo bloque (compuesto por compuesto), por preferencia del motor. Solo si
  *  el ejercicio no esta en el catalogo, cae al mismo musculo primario. */
-export function alternativasDe(nombre: string): Alternativa[] {
+export function alternativasDe(nombre: string, enCasa = false): Alternativa[] {
+  // en casa, solo lo que se puede hacer con ligas y tu cuerpo; en el gym, nada de lo de casa
+  const sirve = (c: EjercicioMotor) => (enCasa ? c.casa : !c.soloCasa);
   const map = (items: EjercicioMotor[]) => items.map((c) => ({ nombre: c.nombre, musculos: musculosDe(c.nombre) }));
   const actual = delMotor(nombre);
   if (actual) {
     const comparte = (c: EjercicioMotor) => [...c.bloques].some((b) => actual.bloques.includes(b));
     return map(
-      CATALOGO_MOTOR.filter((c) => c.patron === actual.patron && c.nombre !== actual.nombre)
+      CATALOGO_MOTOR.filter((c) => c.patron === actual.patron && c.nombre !== actual.nombre && sirve(c))
         .sort((a, b) => Number(comparte(b)) - Number(comparte(a)) || a.pref - b.pref)
     );
   }
   const primario = musculosDe(nombre)[0];
   if (!primario) return [];
   const objetivo = norm(nombre);
-  return map(CATALOGO_MOTOR.filter((c) => c.musculo === primario && norm(c.nombre) !== objetivo)
+  return map(CATALOGO_MOTOR.filter((c) => c.musculo === primario && norm(c.nombre) !== objetivo && sirve(c))
     .sort((a, b) => a.pref - b.pref));
 }
 
@@ -506,8 +508,14 @@ function redondear(valor: number, paso = 2.5): number {
  *  En cargas altas (>80 kg) inserta escalones extra para que ningun salto
  *  supere ~15 kg: acercarse al maximo debe ser gradual, no un salto brusco
  *  que asuste al sistema nervioso antes del Top Set. */
-export function seriesAproximacion(peso: number): Array<{ label: string; peso: number; reps: number }> {
+export function seriesAproximacion(peso: number, liga = false): Array<{ label: string; peso: number; reps: number }> {
   if (!peso || peso < 10) return [];
+  if (liga) {
+    // con tubos solo existen de 10 en 10 lb: 50 / 70 / 90 % hacia abajo, sin repetir
+    const combos = combinacionesLigas().filter((c) => c < peso - 1e-6);
+    const pesos = [0.5, 0.7, 0.9].map((f) => combos.filter((c) => c <= peso * f + 1e-6).pop() ?? combos[0]);
+    return [...new Set(pesos.filter((p) => p > 0))].map((p, i) => ({ label: Math.round((p / peso) * 100) + '%', reps: [10, 5, 3][i], peso: p }));
+  }
   // Cargas moderadas: rampa clasica 50 / 70 / 90 %.
   if (peso <= 80) {
     return [
@@ -639,6 +647,38 @@ export interface AjusteIntra {
   peso: number;
   motivo: string;
   sube: boolean;
+  /** Ligas: mismo tubo, pero con mas reps (el siguiente aun es demasiado). */
+  masReps?: boolean;
+}
+
+/** Reps que saldrian con `carga` al RPE dado (inversa de la tabla RTS, como reps_con del motor). */
+export function repsConCarga(e1rm: number, carga: number, rpe: number): number {
+  const rir = Math.max(0, 10 - rpe) + (rpe < 10 ? SESGO_RPE : 0);
+  let reps = 0;
+  while (reps < 80 && e1rm * pct1RmRts(reps + 1 + rir) >= carga) reps++;
+  return reps;
+}
+
+/** Ligas: un tubo es un salto enorme (10 -> 20 lb = el doble). Solo se cambia si el
+ *  siguiente deja reps suficientes; si no, mismo tubo y mas reps. Misma regla que
+ *  carga_liga del motor (planificar.py). */
+export function ajusteLiga(o: { peso: number; reps: number; rpe: number; repsMin: number | null; rpeObjetivoMax: number;
+  facil: boolean; muyDuro: boolean }): AjusteIntra | null {
+  const combos = combinacionesLigas();
+  const piso = Math.min(8, o.repsMin ?? 8);
+  if (o.facil) {
+    const e1rm = o.peso / pct1RmRts(o.reps + Math.max(0, 10 - o.rpe) + (o.rpe < 10 ? SESGO_RPE : 0));
+    const sig = combos.find((c) => c > o.peso + 1e-6);
+    const exige = o.reps >= 25 ? piso : o.repsMin ?? 8;
+    if (sig && repsConCarga(e1rm, sig, o.rpeObjetivoMax) >= exige)
+      return { peso: sig, sube: true, motivo: `RPE ${o.rpe} con el rango completo: ya puedes con el siguiente tubo` };
+    return { peso: o.peso, sube: true, masReps: true, motivo: `RPE ${o.rpe}: te sobraron reps, pero un tubo mas seria demasiado` };
+  }
+  if (o.muyDuro && o.reps < piso) {
+    const menos = combos.filter((c) => c < o.peso - 1e-6).pop();
+    if (menos) return { peso: menos, sube: false, motivo: `solo ${o.reps} reps a RPE ${o.rpe}: demasiado` };
+  }
+  return null;
 }
 
 /** Numero maximo del objetivo de RPE ("RPE 7-8 · deja 2-3 reps" -> 8). */
@@ -658,6 +698,29 @@ const LB_A_KG = 0.45;
 
 export function esLiga(nombre: string): boolean {
   return delMotor(nombre)?.equipo === 'liga';
+}
+
+/** "Press de Pecho con Liga (Anclaje Medio)" -> titulo corto y como se coloca la liga.
+ *  Solo para mostrar: lo que se guarda es siempre el nombre completo. */
+export function partesNombre(nombre: string): { titulo: string; soporte: string | null } {
+  const m = /^(.*?)\s*\((Anclaje (?:Alto|Medio|Bajo)|Pisando|Tobillera|Agarre Corto)\)\s*$/i.exec(nombre);
+  return m ? { titulo: m[1], soporte: m[2] } : { titulo: nombre, soporte: null };
+}
+
+/** Color de cada tubo de TU kit (cambia por marca): lo eliges tu, no se adivina. */
+export const COLORES_LIGA: Array<{ id: string; nombre: string; hex: string }> = [
+  { id: 'amarillo', nombre: 'Amarillo', hex: '#f5d327' }, { id: 'naranja', nombre: 'Naranja', hex: '#f08a24' },
+  { id: 'rojo', nombre: 'Rojo', hex: '#d93636' }, { id: 'rosa', nombre: 'Rosa', hex: '#ee7fb2' },
+  { id: 'morado', nombre: 'Morado', hex: '#7d4bd1' }, { id: 'azul', nombre: 'Azul', hex: '#2f6fe0' },
+  { id: 'verde', nombre: 'Verde', hex: '#35a853' }, { id: 'gris', nombre: 'Gris', hex: '#9aa0a6' },
+  { id: 'negro', nombre: 'Negro', hex: '#1c1c1e' }
+];
+
+/** Texto negro o blanco, el que mas contraste sobre ese color (luminancia WCAG). */
+export function textoSobre(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
 }
 
 /** Todas las cargas en kg que se logran combinando tubos. */
@@ -718,6 +781,7 @@ export function pasoCarga(nombre: string, peso = 0): number {
 export function ajusteIntraSesion(o: {
   peso: number; reps: number; rpe: number; repsMin: number | null; repsMax: number | null;
   rpeObjetivoMax: number | null; tecnica: string | null; alFallo: boolean; barra: number | null; paso: number;
+  liga?: boolean;
 }): AjusteIntra | null {
   const t = norm(o.tecnica ?? '');
   if (o.alFallo || !o.peso || o.peso <= 0 || !o.rpe || o.rpeObjetivoMax == null) return null;
@@ -729,6 +793,7 @@ export function ajusteIntraSesion(o: {
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const facil = o.rpe <= o.rpeObjetivoMax - 2 && o.repsMax != null && o.reps >= o.repsMax;
   const muyDuro = (o.rpe >= 10 && o.repsMin != null && o.reps < o.repsMin) || o.rpe >= o.rpeObjetivoMax + 2;
+  if (o.liga) return ajusteLiga({ ...o, rpeObjetivoMax: o.rpeObjetivoMax, facil, muyDuro });
   if (facil) {
     const nuevo = r2(o.peso + saltos(0.05) * paso);
     return nuevo > o.peso ? { peso: nuevo, sube: true, motivo: `RPE ${o.rpe} con el rango completo: sobraba` } : null;

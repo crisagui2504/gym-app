@@ -303,7 +303,7 @@
         <button type="button" class="card-mini" *ngIf="!cartaAbierta(ej)" (click)="alternarCarta(ej)"
                 [attr.aria-label]="'Abrir ' + ej.ejercicio">
           <span class="cm-num" [class.ok]="ejercicioHecho(ej)">{{ ejercicioHecho(ej) ? '✓' : n + 1 }}</span>
-          <span class="cm-txt"><b>{{ ej.ejercicio | acentos }}</b><small>{{ resumenCarta(ej) | acentos }}</small></span>
+          <span class="cm-txt"><b>{{ titulo(ej.ejercicio) | acentos }}</b><small>{{ resumenCarta(ej) | acentos }}</small></span>
           <span class="chevron">▾</span>
         </button>
         <ng-container *ngIf="cartaAbierta(ej)">
@@ -311,11 +311,12 @@
           <div class="card-title">
             <p class="meta">
               <span class="block">{{ bloqueCorto(ej.bloque) }}</span>
+              <span class="chip soporte" *ngIf="soporte(ej.ejercicio) as a">{{ a.startsWith('Anclaje') ? '🚪 ' : '' }}{{ a }}</span>
               <button class="chip tecnica" type="button" (click)="abrirTecnica(t); $event.stopPropagation()" *ngFor="let t of ej.tecnicas">
                 {{ t }} <span class="info">?</span>
               </button>
             </p>
-            <h2>{{ ej.ejercicio | acentos }}</h2>
+            <h2>{{ titulo(ej.ejercicio) | acentos }}</h2>
             <p class="pareja" *ngIf="ej.pareja as p">🔗 Superserie con {{ p.nombre | acentos }}{{ p.primero ? ': sin descanso, pasa directo' : ': descansa al terminar las dos' }}</p>
           </div>
           <span class="chevron open" aria-hidden="true">▾</span>
@@ -333,8 +334,9 @@
           </p>
           <p class="discos" *ngIf="tubos(ej, sa.peso) as tb" [attr.aria-label]="'Tubos: ' + textoDeTubos(tb)">
             <span class="discos-lbl">🪢 Tubos</span>
-            <span class="tubo" *ngFor="let t of tb.tubos" [attr.data-lb]="t">{{ t }}</span>
+            <span class="tubo" *ngFor="let t of tb.tubos" [attr.data-lb]="t" [style.background]="colorDe(t)" [style.color]="textoDe(t)">{{ t }}</span>
             <span class="discos-barra">{{ tb.totalLb }} lb · {{ tb.kg }} kg</span>
+            <button type="button" class="tubo-colores" (click)="eligiendoColor.set(true)">🎨 Mis colores</button>
             <span class="discos-aviso" *ngIf="!tb.exacto">{{ sa.peso }} kg no sale con tus tubos: usa {{ tb.kg }} kg</span>
           </p>
         </ng-container>
@@ -356,7 +358,7 @@
 
         <ng-container *ngIf="ej.medida.rpe">
           <button class="alt-btn" type="button" (click)="toggleAlternativas(ej)">
-            🔄 {{ ej.mostrarAlt ? 'Cerrar alternativas' : 'Máquina ocupada · ver alternativas' }}
+            🔄 {{ ej.mostrarAlt ? 'Cerrar alternativas' : enCasa() ? 'Cambiar ejercicio · opciones en casa' : 'Máquina ocupada · ver alternativas' }}
           </button>
           <div class="alt-panel" *ngIf="ej.mostrarAlt">
             <p class="section-label">Mismo grupo muscular</p>
@@ -365,7 +367,7 @@
               ↩ Volver a {{ o | acentos }} (quitar “siempre”)
             </button>
             <div class="alt-item" *ngFor="let a of ej.alternativas">
-              <span>{{ a.nombre | acentos }}</span>
+              <span>{{ titulo(a.nombre) | acentos }}<small *ngIf="soporte(a.nombre) as so"> · {{ so }}</small></span>
               <span class="alt-botones">
                 <button type="button" class="alt-use" (click)="elegirAlternativa(ej, a); guardarEnCurso()">Hoy</button>
                 <button type="button" class="alt-use alt-siempre" (click)="usarSiempre(ej, a)"
@@ -417,6 +419,7 @@
                       (click)="repetir(ej, i); guardarEnCurso()" title="Repetir en las series siguientes">⟳ repetir</button>
             </div>
 
+            <button type="button" class="crono-abrir" *ngIf="ej.medida.cardio && !s.hecho" (click)="abrirCrono(ej, s)">▶ Abrir cronómetro</button>
             <p class="cardio-hint" *ngIf="ej.medida.nota">{{ ej.medida.nota | acentos }}</p>
 
             <!-- Rest-Pause / Drop Set: los tramos despues del primero van aparte (no inflan tu 1RM) -->
@@ -598,6 +601,27 @@
         <button type="button" class="modal-x" (click)="cerrarTecnica()">✕</button>
       </div>
       <p class="modal-text">{{ t.texto | acentos }}</p>
+    </div>
+  </div>
+
+  <app-cronometro *ngIf="crono() as c" [plan]="c.plan" [titulo]="c.ej.ejercicio"
+                  (listo)="cerrarCrono($event)" (cerrar)="cerrarCrono(null)"></app-cronometro>
+
+  <!-- Colores de tu kit de ligas -->
+  <div class="modal-overlay" *ngIf="eligiendoColor()" (click)="eligiendoColor.set(false)">
+    <div class="modal panel-strong" role="dialog" aria-modal="true" aria-label="Colores de tus tubos" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Colores de tus tubos</h3>
+        <button type="button" class="modal-x" (click)="eligiendoColor.set(false)" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="modal-text">Cada marca usa otros colores. Toca el de cada tubo y así los verás en tus ejercicios.</p>
+      <div class="kit-fila" *ngFor="let lb of ligas">
+        <span class="tubo" [style.background]="colorDe(lb)" [style.color]="textoDe(lb)" [attr.data-lb]="lb">{{ lb }} lb</span>
+        <span class="kit-opciones">
+          <button type="button" *ngFor="let c of paleta" [style.background]="c.hex" [class.on]="coloresLiga()[lb] === c.id"
+                  [attr.aria-label]="c.nombre + ' para ' + lb + ' lb'" [attr.aria-pressed]="coloresLiga()[lb] === c.id" (click)="ponerColor(lb, c.id)"></button>
+        </span>
+      </div>
     </div>
   </div>
 </main>

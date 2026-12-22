@@ -10,6 +10,8 @@ import { DemoApiService, ES_DEMO, entrarDemo, salirDemo } from './demo';
 import { NutricionService } from './nutricion';
 import { UltimaImportacion, leerExportSalud, resumenCorto } from './salud';
 import { ProteinaComponent } from './proteina.component';
+import { CronometroComponent } from './cronometro.component';
+import { PlanCardio, planCardio } from './intervalos';
 import { Carga as CargaMuscular, acomodar, cargaDeSesion, nombresMusculos, sinRecuperar } from './semana-plan';
 import { horarioValido } from './horario';
 import { DESCANSO_PAR_SEG, admiteTramos, esPesoCorporal, pesoSuave, sesionCorta, tecnicaSuave, textoTramos } from './sesion-hoy';
@@ -38,6 +40,10 @@ import {
   nSeriesDe,
   pasoCarga,
   esLiga,
+  COLORES_LIGA,
+  LIGAS_LB,
+  partesNombre,
+  textoSobre,
   tubosDe,
   textoTubos,
   Tubos,
@@ -122,7 +128,7 @@ interface EjercicioVM {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, MuscleMapComponent, AcentosPipe, ProteinaComponent],
+  imports: [CommonModule, FormsModule, MuscleMapComponent, AcentosPipe, ProteinaComponent, CronometroComponent],
   templateUrl: './app.component.html'
 })
 export class AppComponent implements OnInit, OnDestroy {
@@ -280,7 +286,7 @@ export class AppComponent implements OnInit, OnDestroy {
       }
     }
     if (!mejor || maxPeso < 10) return null;
-    const series = seriesAproximacion(maxPeso);
+    const series = seriesAproximacion(maxPeso, esLiga(mejor.ejercicio));
     return series.length ? { ejercicio: mejor.ejercicio, barra: mejor.barra, series } : null;
   });
 
@@ -1119,7 +1125,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const esAmrap = /amrap/i.test(ej.tecnica ?? '');
     const hayReps = ej.reps_min != null || ej.reps_max != null;
     const valor = hayReps ? (ej.reps_max ?? ej.reps_min ?? 0) : (med.cuenta?.def ?? 0);
-    const rango = ej.reps_min ? `${ej.reps_min}${ej.reps_max ? '-' + ej.reps_max : ''}` : '';
+    const rango = ej.reps_min ? `${ej.reps_min}${ej.reps_max && ej.reps_max !== ej.reps_min ? '-' + ej.reps_max : ''}` : '';
 
     for (let i = 0; i < n; i++) {
       const ultima = i === n - 1;
@@ -1127,7 +1133,7 @@ export class AppComponent implements OnInit, OnDestroy {
       const repsObjetivo = alFallo
         ? 'al fallo'
         : med.cardio && hayReps
-        ? `${rango} ${unidad} continuos`
+        ? `${rango} ${unidad} ${/interval|hiit|cuerda/i.test(ej.ejercicio) ? 'en total' : 'continuos'}`
         : hayReps && rango
         ? `${rango} ${unidad}`
         : med.objetivo;
@@ -1135,7 +1141,7 @@ export class AppComponent implements OnInit, OnDestroy {
         planId: ej.id,
         numeroSerie: i + 1,
         tecnica: ej.tecnica,
-        etiqueta: med.cardio ? 'Sesión continua' : this.etiquetaSerie(ej.tecnica, i, n, alFallo, card.series.length),
+        etiqueta: med.cardio ? (/interval|hiit|cuerda/i.test(ej.ejercicio) ? 'Por rondas' : 'Sesión continua') : this.etiquetaSerie(ej.tecnica, i, n, alFallo, card.series.length),
         alFallo,
         descanso: med.cardio ? 0 : (ej.descanso_seg && ej.descanso_seg > 0 ? ej.descanso_seg : descansoPorTecnica(ej.tecnica)),
         repsObjetivo,
@@ -1256,6 +1262,69 @@ export class AppComponent implements OnInit, OnDestroy {
   ajustarTramo(s: SerieVM, i: number, delta: number): void {
     s.tramos = s.tramos.map((r, k) => (k === i ? r + delta : r)).filter((r) => r > 0);
     this.guardarEnCurso();
+  }
+
+  // ----- Cronometro de cardio (HIIT, cuerda, Zona 2) -----
+  readonly crono = signal<{ ej: EjercicioVM; serie: SerieVM; plan: PlanCardio } | null>(null);
+
+  abrirCrono(ej: EjercicioVM, serie: SerieVM): void {
+    this.crono.set({ ej, serie, plan: planCardio(ej.ejercicio, ej.notasMotor.join(' '), serie.reps || 20) });
+    void this.fijarPantalla();
+  }
+
+  /** Terminar en el cronometro anota los minutos reales y marca la serie. */
+  cerrarCrono(minutos: number | null): void {
+    const c = this.crono();
+    this.crono.set(null);
+    if (!c || minutos === null) return;
+    c.serie.reps = minutos;
+    if (!c.serie.hecho) this.toggleSerie(c.ej, c.serie);
+    else this.guardarEnCurso();
+  }
+
+  // ----- Ligas: titulo corto, anclaje y colores de tu kit -----
+  titulo(nombre: string): string {
+    return partesNombre(nombre).titulo;
+  }
+
+  soporte(nombre: string): string | null {
+    return partesNombre(nombre).soporte;
+  }
+
+  readonly ligas = LIGAS_LB;
+  readonly paleta = COLORES_LIGA;
+  readonly eligiendoColor = signal(false);
+  readonly coloresLiga = signal<Record<string, string>>(this.leerColores());
+
+  private leerColores(): Record<string, string> {
+    try {
+      return JSON.parse(localStorage.getItem('ligas-colores') ?? '{}') as Record<string, string>;
+    } catch {
+      return {};
+    }
+  }
+
+  colorDe(lb: number): string | null {
+    return COLORES_LIGA.find((c) => c.id === this.coloresLiga()[lb])?.hex ?? null;
+  }
+
+  textoDe(lb: number): string | null {
+    const c = this.colorDe(lb);
+    return c ? textoSobre(c) : null;
+  }
+
+  ponerColor(lb: number, id: string): void {
+    this.coloresLiga.update((c) => {
+      const n = { ...c };
+      if (n[lb] === id) delete n[lb];         // tocar el elegido lo quita
+      else n[lb] = id;
+      return n;
+    });
+    try {
+      localStorage.setItem('ligas-colores', JSON.stringify(this.coloresLiga()));
+    } catch {
+      /* noop */
+    }
   }
 
   // ----- Una tarjeta a la vez: la que toca abierta, lo demas en una linea -----
@@ -1729,6 +1798,9 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   // ----- Alternativas -----
+  /** Entrenas en casa si el plan de hoy lleva ligas: cambia que se ofrece y como se llama el boton. */
+  readonly enCasa = computed(() => this.ejercicios().some((e) => esLiga(e.ejercicio)));
+
   toggleAlternativas(ej: EjercicioVM): void {
     ej.mostrarAlt = !ej.mostrarAlt;
     if (ej.mostrarAlt) {
@@ -1736,7 +1808,7 @@ export class AppComponent implements OnInit, OnDestroy {
       const otros = new Set(
         this.ejercicios().filter((e) => e !== ej).map((e) => norm(e.ejercicio))
       );
-      ej.alternativas = alternativasDe(ej.ejercicio).filter((a) => !otros.has(norm(a.nombre)));
+      ej.alternativas = alternativasDe(ej.ejercicio, this.enCasa()).filter((a) => !otros.has(norm(a.nombre)));
     }
   }
 
@@ -1856,9 +1928,13 @@ export class AppComponent implements OnInit, OnDestroy {
     const aj = ajusteIntraSesion({
       peso: s.peso, reps: s.reps, rpe: s.rpe, repsMin: s.repsMin, repsMax: s.repsMax,
       rpeObjetivoMax: rpeMaxDe(this.rpeObjetivo(s, i === ej.series.length - 1)),
-      tecnica: s.tecnica, alFallo: s.alFallo, barra: ej.barra, paso
+      tecnica: s.tecnica, alFallo: s.alFallo, barra: ej.barra, paso, liga: esLiga(ej.ejercicio)
     });
     if (!aj) return;
+    if (aj.masReps) {
+      ej.aviso = { texto: `↑ Mismo tubo y mas reps en las siguientes (hasta 30) · ${aj.motivo}`, sube: true };
+      return;
+    }
     if (this.esAsistida(ej)) {
       // asistida: "subir la carga" es QUITAR ayuda (y al reves), de 5 en 5
       const ayuda = Math.max(0, s.peso + (aj.sube ? -5 : 5));
@@ -1993,7 +2069,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (serie.hecho) serie.abierta = false; // al completarla se pliega y pasa la siguiente
     this.recalcularProgreso();
     if (serie.hecho) {
-      this.descansar(ej, serie);
+      if (!ej.medida.cardio) this.descansar(ej, serie);   // tras correr no hay "siguiente serie"
       this.fijarPantalla();
       this.marcarInicioSesion();
       this.autorregular(ej, serie);

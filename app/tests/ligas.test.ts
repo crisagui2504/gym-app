@@ -1,7 +1,7 @@
 // Pruebas de las ligas de resistencia y el cardio en casa en la app (entreno-data.ts).
 // Los tubos deben salir IGUAL que en el motor (python-engine/planificar.py: texto_tubos).
 //   cd app && npx esbuild tests/ligas.test.ts --bundle --platform=node --outfile=tests/.ligas.js && node tests/.ligas.js
-import { combinacionesLigas, esLiga, medidaDe, musculosDe, pasoCarga, textoTubos, tubosDe } from '../src/app/entreno-data';
+import { ajusteIntraSesion, alternativasDe, combinacionesLigas, esLiga, medidaDe, musculosDe, pasoCarga, seriesAproximacion, textoTubos, tubosDe } from '../src/app/entreno-data';
 import { CATALOGO_MOTOR } from '../src/app/catalogo.generado';
 
 const fallas: string[] = [];
@@ -26,6 +26,28 @@ check('con liga el salto es un tubo de 10 lb (4.5 kg)', pasoCarga('Press de Pech
 check('...y desde un peso intermedio llega a la siguiente combinacion', pasoCarga('Remo Sentado con Liga (Anclaje Bajo)', 20) === 2.5);
 check('las mancuernas siguen igual', pasoCarga('Curl con Mancuernas', 10) === 2 && pasoCarga('Press de Banca con Barra', 60) === 2.5);
 check('esLiga lee el catalogo del motor', esLiga('Curl Martillo con Liga') && !esLiga('Curl Martillo con Mancuernas'));
+
+// ── Dentro de la sesion ──────────────────────────────────────────────────────
+const intra = (peso: number, reps: number, rpe: number, repsMin = 15, repsMax = 20) =>
+  ajusteIntraSesion({ peso, reps, rpe, repsMin, repsMax, rpeObjetivoMax: 8, tecnica: 'Tradicional', alFallo: false, barra: null, paso: 4.5, liga: true });
+const f10 = intra(4.5, 20, 6);
+check('serie facil con 10 lb: mas reps, no el doble de carga', !!f10?.masReps && f10.peso === 4.5, JSON.stringify(f10));
+const f40 = intra(18, 25, 6, 10, 15);
+check('...pero si el siguiente tubo ya cabe, sube', !f40?.masReps && f40?.peso === 22.5, JSON.stringify(f40));
+check('serie dura con 10 reps: mismo tubo (quitar uno seria bajar a la mitad)', intra(9, 10, 10) === null);
+check('...con 5 reps si baja un tubo', intra(9, 5, 10)?.peso === 4.5);
+const normal = ajusteIntraSesion({ peso: 40, reps: 12, rpe: 6, repsMin: 8, repsMax: 12, rpeObjetivoMax: 8, tecnica: 'Tradicional', alFallo: false, barra: null, paso: 2.5 });
+check('las maquinas y mancuernas siguen igual', normal?.peso === 42.5 && !normal.masReps, JSON.stringify(normal));
+
+// ── En casa ──────────────────────────────────────────────────────────────────
+const cat = (n: string) => CATALOGO_MOTOR.find((e) => e.nombre === n)!;
+const enCasa = CATALOGO_MOTOR.filter((e) => e.equipo === 'liga').flatMap((e) => alternativasDe(e.nombre, true));
+check('en casa las alternativas son solo ligas y peso corporal', enCasa.length > 50 && enCasa.every((a) => ['liga', 'peso_corporal'].includes(cat(a.nombre).equipo)));
+check('...sin dominadas ni paralelas', !enCasa.some((a) => /dominadas|paralelas|rueda/i.test(a.nombre)));
+check('en el gym no salen ligas', !alternativasDe('Press de Banca con Barra').some((a) => cat(a.nombre).soloCasa) && alternativasDe('Press de Banca con Barra').length > 3);
+const rampa = seriesAproximacion(22.5, true);
+check('el calentamiento con ligas usa tubos que existen (22.5 kg -> 20, 30 y 40 lb)', rampa.map((s) => s.peso).join() === '9,13.5,18', JSON.stringify(rampa));
+check('...y con barra sigue igual', seriesAproximacion(60).length === 3 && seriesAproximacion(60)[0].peso === 30);
 
 // ── Musculos y medida ────────────────────────────────────────────────────────
 const sinMusculo = CATALOGO_MOTOR.filter((e) => e.equipo === 'liga' && !musculosDe(e.nombre).length).map((e) => e.nombre);
