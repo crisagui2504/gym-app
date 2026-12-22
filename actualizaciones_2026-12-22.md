@@ -33,3 +33,5 @@ El usuario descansó el lunes y la app reacomodó lo demás (Push A mar, Pull A 
 - `test_funcional` atrapó que Nutri usa el mismo `guardar_horario.php` y le faltaba el archivo nuevo: agregado a su despliegue.
 - Un descuido mío: la primera vez que abrí la app de prueba apuntaba a la API real. Solo leyó; se confirmó que el horario del usuario no cambió y se corrigió la copia.
 - **Pruebas:** 20+ de accesorios con 112 formas de mover un día, 18 del endpoint en una base temporal, y el recorrido completo en la app a 375 px (mover, volver a mover, Restaurar sin conexión, y con el entreno de hoy empezado).
+- **En vivo** (01:09): despliegue #59 en verde y revisado a 375 px: 0 avisos, el plan y el orden del usuario sin cambios, la tabla `plan_ajuste` creada y Nutri respondiendo igual.
+- El "No se pudo cargar la semana" que vi dos veces era de mi prueba: cambiar el navegador a modo celular **sin recargar** invalida la cookie del antibot de InfinityFree. Hay que recargar después de cambiar el tamaño.
