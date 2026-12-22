@@ -37,6 +37,10 @@ import {
   norm,
   nSeriesDe,
   pasoCarga,
+  esLiga,
+  tubosDe,
+  textoTubos,
+  Tubos,
   RPE_INFO,
   rpeMaxDe,
   rpeObjetivoDe,
@@ -1817,8 +1821,9 @@ export class AppComponent implements OnInit, OnDestroy {
 
   // ----- Series -----
   ajustar(serie: SerieVM, campo: 'peso' | 'reps', delta: number, ej?: EjercicioVM): void {
-    // con barra el salto minimo real es 2.5 kg (el disco mas chico, 1.25, por lado)
-    const paso = campo === 'peso' ? (ej?.barra ? 2.5 : 1.25) : 1;
+    // con barra el salto minimo real es 2.5 kg (el disco mas chico, 1.25, por lado);
+    // con ligas, un tubo de 10 lb (4.5 kg)
+    const paso = campo === 'peso' ? (ej?.barra ? 2.5 : ej && esLiga(ej.ejercicio) ? 4.5 : 1.25) : 1;
     serie[campo] = Math.max(0, Number((serie[campo] + delta * paso).toFixed(2)));
     if (campo === 'peso') serie.manual = true;
     this.guardarEnCurso();
@@ -1917,6 +1922,19 @@ export class AppComponent implements OnInit, OnDestroy {
     return textoDiscos(c);
   }
 
+  /** Ligas: que tubos enganchar para ese peso ("30 + 20 lb"). */
+  esLigaVM(ej: EjercicioVM): boolean {
+    return esLiga(ej.ejercicio);
+  }
+
+  tubos(ej: EjercicioVM, peso: number): Tubos | null {
+    return peso > 0 && esLiga(ej.ejercicio) ? tubosDe(peso) : null;
+  }
+
+  textoDeTubos(t: Tubos): string {
+    return textoTubos(t);
+  }
+
   /** Mancuernas (peso TOTAL de las dos): "2 × 12.5 kg" para saber que agarrar. */
   porMancuerna(ej: EjercicioVM, peso: number): string | null {
     if (!peso || !ej.ejercicio.toLowerCase().includes('mancuerna')) return null;
@@ -2009,6 +2027,7 @@ export class AppComponent implements OnInit, OnDestroy {
   /** Convencion del usuario: las mancuernas se registran como PESO TOTAL de las dos. */
   unidadPeso(ej: EjercicioVM): string {
     if (this.esAsistida(ej)) return 'kg ayuda';
+    if (esLiga(ej.ejercicio)) return 'kg · tubos';
     return ej.ejercicio.toLowerCase().includes('mancuerna') ? 'kg total' : 'kg';
   }
 

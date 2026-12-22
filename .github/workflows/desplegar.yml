@@ -98,6 +98,11 @@ jobs:
         run: |
           npx esbuild tests/sesion-hoy.test.ts --bundle --platform=node --log-level=warning --outfile=tests/.hoy.js
           node tests/.hoy.js
+      - name: Ligas y cardio en casa (tubos, salto de carga, musculos)
+        working-directory: app
+        run: |
+          npx esbuild tests/ligas.test.ts --bundle --platform=node --log-level=warning --outfile=tests/.ligas.js
+          node tests/.ligas.js
       - name: Armar deploy/ (igual que el .bat, sin config.php)
         run: bash servidor/armar_deploy.sh
       - name: Subir a InfinityFree (FTPS)

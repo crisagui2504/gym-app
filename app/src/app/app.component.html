@@ -331,6 +331,12 @@
           <p class="discos" *ngIf="porMancuerna(ej, sa.peso) as pm">
             <span class="discos-lbl">Agarra</span><span class="discos-barra">{{ pm }}</span>
           </p>
+          <p class="discos" *ngIf="tubos(ej, sa.peso) as tb" [attr.aria-label]="'Tubos: ' + textoDeTubos(tb)">
+            <span class="discos-lbl">🪢 Tubos</span>
+            <span class="tubo" *ngFor="let t of tb.tubos" [attr.data-lb]="t">{{ t }}</span>
+            <span class="discos-barra">{{ tb.totalLb }} lb · {{ tb.kg }} kg</span>
+            <span class="discos-aviso" *ngIf="!tb.exacto">{{ sa.peso }} kg no sale con tus tubos: usa {{ tb.kg }} kg</span>
+          </p>
         </ng-container>
         <!-- Autorregulacion: el peso de las series siguientes se corrigio solo -->
         <p class="auto-aviso" *ngIf="ej.aviso as av" [class.baja]="!av.sube">{{ av.texto | acentos }}</p>
@@ -394,7 +400,7 @@
                 <label>{{ esLastre(ej) ? 'Lastre' : 'Peso' }} ({{ unidadPeso(ej) }})</label>
                 <div class="stepper">
                   <button type="button" (click)="ajustar(s, 'peso', -1, ej)">−</button>
-                  <input type="number" inputmode="decimal" [attr.step]="ej.barra ? 2.5 : 1.25" min="0" [(ngModel)]="s.peso"
+                  <input type="number" inputmode="decimal" [attr.step]="ej.barra ? 2.5 : esLigaVM(ej) ? 4.5 : 1.25" min="0" [(ngModel)]="s.peso"
                          (ngModelChange)="s.manual = true; guardarEnCurso()" />
                   <button type="button" (click)="ajustar(s, 'peso', 1, ej)">+</button>
                 </div>

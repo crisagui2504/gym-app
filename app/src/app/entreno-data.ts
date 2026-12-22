@@ -127,11 +127,11 @@ export function musculosDe(nombre: string): MuscleId[] {
     add('isquios');
     add('lumbar');
   }
-  if (tiene('hip thrust', 'puente de gluteo', 'patada de gluteo')) {
+  if (tiene('hip thrust', 'puente de gluteo', 'patada de gluteo', 'patada diagonal', 'pull-through', 'pull through')) {
     add('gluteos');
     add('isquios');
   }
-  if (tiene('press militar', 'press arnold', 'arnold', 'militar', 'press de hombro', 'press hombro')) {
+  if (tiene('press militar', 'press arnold', 'arnold', 'militar', 'press de hombro', 'press hombro', 'press unilateral de hombro')) {
     add('hombros');
     add('triceps');
   }
@@ -143,8 +143,8 @@ export function musculosDe(nombre: string): MuscleId[] {
     add('hombros');
     add('trapecios');
   }
-  if (tiene('press de banca', 'banca', 'press inclinado', 'press plano', 'press pecho',
-            'pec deck', 'apertura', 'peck', 'cruce de poleas', 'cruce')) {
+  if (tiene('press de banca', 'banca', 'press inclinado', 'press plano', 'press pecho', 'press de pecho',
+            'pec deck', 'apertura', 'peck', 'cruce de poleas', 'cruce', 'flexiones', 'lagartijas')) {
     add('pecho');
     add('triceps');
     add('hombros');
@@ -169,13 +169,14 @@ export function musculosDe(nombre: string): MuscleId[] {
   if (tiene('curl') && !tiene('isquios', 'femoral')) add('biceps');
   if (tiene('triceps', 'press frances', 'frances', 'copa', 'patada de triceps', 'press cerrado', 'close grip')) add('triceps');
   if (tiene('sentadilla', 'prensa', 'hack', 'zancada', 'bulgara', 'split', 'step up', 'subida al cajon',
-            'extension de cuadriceps', 'extensiones de cuadriceps', 'cuadriceps')) {
+            'extension de cuadriceps', 'extensiones de cuadriceps', 'cuadriceps', 'spanish squat')) {
     add('cuadriceps');
     add('gluteos');
   }
   if (tiene('lumbar', 'hiperextension', 'extensiones lumbares', 'extension lumbar')) add('lumbar');
   if (tiene('pantorrilla', 'gemelo', 'soleo', 'talon', 'calf')) add('gemelos');
-  if (tiene('plancha', 'crunch', 'abdominal', 'rueda', 'ab wheel', 'elevaciones de piernas', 'elevacion de piernas', 'oblicuo', 'core')) {
+  if (tiene('plancha', 'crunch', 'abdominal', 'rueda', 'ab wheel', 'elevaciones de piernas', 'elevacion de piernas', 'oblicuo', 'core',
+            'lenador', 'woodchopper', 'dead bug')) {
     add('abdomen');
   }
   if (tiene('abduccion', 'abductor', 'caminata lateral')) add('gluteos');
@@ -187,6 +188,13 @@ export function musculosDe(nombre: string): MuscleId[] {
   if (tiene('rotacion externa', 'cubanos', 'manguito')) add('hombros');
   if (tiene('farmer', 'pinzamiento', 'agarre')) add('antebrazos');
 
+  // red de seguridad: un ejercicio del motor que ninguna regla reconoce toma
+  // al menos su musculo primario del catalogo (antes salia sin musculos)
+  if (!s.length) {
+    const m = CATALOGO_MOTOR.find((e) => norm(e.nombre) === n)?.musculo;
+    // el cardio esta en el catalogo como "abdomen" solo por relleno: ese no cuenta
+    if (m && !(m === 'abdomen' && /(carrera|cuerda|eliptica|bicicleta|caminata)/.test(n))) add(m as MuscleId);
+  }
   return s;
 }
 
@@ -256,8 +264,18 @@ export function medidaDe(nombre: string, bloque: string | null): Medida {
     };
   }
 
+  // --- Cardio de intervalos (HIIT, cuerda): minutos, otra nota ---
+  if ((b.startsWith('cardio') || /(carrera|cuerda)/.test(n)) && /(hiit|intervalo|tempo|cuerda)/.test(n)) {
+    return {
+      peso: false, rpe: false, cardio: true,
+      cuenta: { label: 'Minutos', unidad: 'min', paso: 5, def: 20 },
+      nota: '⚡ Intervalos: rápido a RPE 8-9 y suave para recuperar. Anota los minutos totales.',
+      objetivo: '20-25 min'
+    };
+  }
+
   // --- Cardio: minutos en Zona 2 ---
-  if (b.startsWith('cardio') || /(eliptica|bicicleta|bici|caminata|cinta|trotadora|remo ergometro|escaladora|spinning)/.test(n)) {
+  if (b.startsWith('cardio') || /(eliptica|bicicleta|bici|caminata|cinta|trotadora|remo ergometro|escaladora|spinning|carrera continua|trote)/.test(n)) {
     return {
       peso: false, rpe: false, cardio: true,
       cuenta: { label: 'Minutos', unidad: 'min', paso: 5, def: 40 },
@@ -311,7 +329,7 @@ export function medidaDe(nombre: string, bloque: string | null): Medida {
     /(crunch|abdominal|elevaciones de piernas|elevacion de piernas|rueda|ab wheel|oblicuo|encogimiento abdominal|colgado)/.test(n);
   if (esCore) {
     return {
-      peso: /(polea|cable|disco|con peso|mancuern|lastrad)/.test(n),
+      peso: /(polea|cable|disco|con peso|mancuern|lastrad|liga)/.test(n),
       rpe: false, cardio: false,
       cuenta: { label: 'Reps', unidad: 'reps', paso: 1, def: 15 },
       nota: '',
@@ -633,8 +651,62 @@ export function rpeMaxDe(objetivo: string): number | null {
  *  Igual que paso_carga() del motor: barra 2.5 (1.25 por lado); maquina / polea
  *  2.5; mancuernas (peso TOTAL de las dos) de 1 en 1 kg por mano hasta 10 kg y de
  *  2.5 por mano despues; a una mano se registra una sola. */
+// ===== Ligas de resistencia: kit de tubos apilables en lb =====
+// Misma regla que python-engine/planificar.py (texto_tubos): 10 lb = 4.5 kg.
+export const LIGAS_LB = [10, 20, 30, 40, 50];
+const LB_A_KG = 0.45;
+
+export function esLiga(nombre: string): boolean {
+  return delMotor(nombre)?.equipo === 'liga';
+}
+
+/** Todas las cargas en kg que se logran combinando tubos. */
+export function combinacionesLigas(ligasLb: number[] = LIGAS_LB): number[] {
+  let sumas = new Set<number>([0]);
+  for (const t of ligasLb) sumas = new Set([...sumas, ...[...sumas].map((s) => s + t)]);
+  sumas.delete(0);
+  return [...sumas].sort((a, b) => a - b).map((lb) => Math.round(lb * LB_A_KG * 100) / 100);
+}
+
+function menorQue(a: number[], b: number[]): boolean {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] < b[i];
+  return a.length < b.length;
+}
+
+export interface Tubos { tubos: number[]; totalLb: number; kg: number; exacto: boolean; }
+
+/** Los tubos cuya suma se acerca mas a `pesoKg`; a igual suma, menos tubos y los grandes primero. */
+export function tubosDe(pesoKg: number, ligasLb: number[] = LIGAS_LB): Tubos | null {
+  if (!pesoKg || pesoKg <= 0 || !ligasLb.length) return null;
+  const t = [...ligasLb].sort((a, b) => b - a);
+  const obj = pesoKg / LB_A_KG;
+  let mejor: number[] = [];
+  let clave: number[] | null = null;
+  for (let mask = 1; mask < 1 << t.length; mask++) {
+    const sub = t.filter((_, i) => mask & (1 << i));
+    const tot = sub.reduce((a, b) => a + b, 0);
+    // (diferencia, cuantos tubos, los grandes primero): a igual largo se comparan en orden
+    const k = [Math.round(Math.abs(tot - obj) * 1e4) / 1e4, sub.length, ...sub.map((x) => -x)];
+    if (clave === null || menorQue(k, clave)) { clave = k; mejor = sub; }
+  }
+  const totalLb = mejor.reduce((a, b) => a + b, 0);
+  const kg = Math.round(totalLb * LB_A_KG * 100) / 100;
+  return { tubos: mejor, totalLb, kg, exacto: Math.abs(kg - pesoKg) < 0.01 };
+}
+
+/** "50 lb" o "30 + 20 lb (50 lb)": igual que texto_tubos del motor. */
+export function textoTubos(t: Tubos): string {
+  return t.tubos.length === 1 ? `${t.totalLb} lb` : `${t.tubos.join(' + ')} lb (${t.totalLb} lb)`;
+}
+
 export function pasoCarga(nombre: string, peso = 0): number {
   const n = norm(nombre);
+  if (esLiga(nombre)) {
+    // con ligas el salto es a la siguiente combinacion de tubos (de 10 en 10 lb)
+    const c = combinacionesLigas();
+    const arriba = c.find((x) => x > peso + 1e-6);
+    return arriba !== undefined ? Math.round((arriba - peso) * 100) / 100 : 4.5;
+  }
   if (barraDe(nombre)) return 2.5;
   if (contieneClave(n, 'mancuerna')) {
     const manos = /1 mano|una mano|unilateral/.test(n) ? 1 : 2;

@@ -1503,6 +1503,30 @@ button:disabled {
   color: var(--on-accent);
 }
 
+/* tubos de liga: mas oscuro = mas resistencia (los colores reales cambian por marca) */
+.tubo {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-weight: 800;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tubo[data-lb='30'] {
+  background: var(--violet-2);
+  color: #ffffff;
+}
+
+.tubo[data-lb='40'],
+.tubo[data-lb='50'] {
+  background: var(--violet);
+  color: #ffffff;
+}
+
 .discos-barra {
   font-weight: 700;
   color: var(--muted);

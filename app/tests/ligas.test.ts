@@ -1,0 +1,47 @@
+// Pruebas de las ligas de resistencia y el cardio en casa en la app (entreno-data.ts).
+// Los tubos deben salir IGUAL que en el motor (python-engine/planificar.py: texto_tubos).
+//   cd app && npx esbuild tests/ligas.test.ts --bundle --platform=node --outfile=tests/.ligas.js && node tests/.ligas.js
+import { combinacionesLigas, esLiga, medidaDe, musculosDe, pasoCarga, textoTubos, tubosDe } from '../src/app/entreno-data';
+import { CATALOGO_MOTOR } from '../src/app/catalogo.generado';
+
+const fallas: string[] = [];
+function check(nombre: string, ok: boolean, detalle = ''): void {
+  console.log(`[${ok ? 'OK ' : 'X  '}] ${nombre}${!ok && detalle ? '  -> ' + detalle : ''}`);
+  if (!ok) fallas.push(nombre);
+}
+
+// ── Tubos ────────────────────────────────────────────────────────────────────
+const c = combinacionesLigas();
+check('10..150 lb en pasos de 10 = 4.5..67.5 kg', c.length === 15 && c[0] === 4.5 && c[14] === 67.5, JSON.stringify(c));
+const t27 = tubosDe(27)!;
+check('27 kg = 50 + 10 lb (60 lb), como en el motor', textoTubos(t27) === '50 + 10 lb (60 lb)' && t27.exacto, textoTubos(t27));
+check('22.5 kg = un tubo de 50 lb (no 30 + 20)', textoTubos(tubosDe(22.5)!) === '50 lb');
+check('150 lb = los cinco tubos', tubosDe(67.5)!.tubos.join(',') === '50,40,30,20,10');
+const raro = tubosDe(20)!;
+check('20 kg no sale exacto: avisa y propone la combinacion mas cercana', !raro.exacto && raro.kg === 18, JSON.stringify(raro));
+check('sin peso no hay tubos', tubosDe(0) === null);
+
+// ── Salto de carga ───────────────────────────────────────────────────────────
+check('con liga el salto es un tubo de 10 lb (4.5 kg)', pasoCarga('Press de Pecho con Liga (Anclaje Medio)', 13.5) === 4.5);
+check('...y desde un peso intermedio llega a la siguiente combinacion', pasoCarga('Remo Sentado con Liga (Anclaje Bajo)', 20) === 2.5);
+check('las mancuernas siguen igual', pasoCarga('Curl con Mancuernas', 10) === 2 && pasoCarga('Press de Banca con Barra', 60) === 2.5);
+check('esLiga lee el catalogo del motor', esLiga('Curl Martillo con Liga') && !esLiga('Curl Martillo con Mancuernas'));
+
+// ── Musculos y medida ────────────────────────────────────────────────────────
+const sinMusculo = CATALOGO_MOTOR.filter((e) => e.equipo === 'liga' && !musculosDe(e.nombre).length).map((e) => e.nombre);
+check('todo ejercicio con liga tiene musculos (antes 7 salian vacios)', !sinMusculo.length, sinMusculo.join(', '));
+check('press de pecho con liga = pecho, triceps y hombro',
+      ['pecho', 'triceps', 'hombros'].every((m) => musculosDe('Press de Pecho con Liga (Anclaje Medio)').includes(m as never)));
+check('spanish squat = cuadriceps', musculosDe('Spanish Squat con Liga (Anclaje Bajo)')[0] === 'cuadriceps');
+check('el cardio no marca abdomen', !musculosDe('Carrera Continua (Zona 2)').length && !musculosDe('Cuerda para Saltar / HIIT en Casa').length);
+const hiit = medidaDe('Carrera por Intervalos (HIIT / Tempo)', 'Cardio');
+check('HIIT: minutos y su propia nota (no "Zona 2")', hiit.cardio && hiit.cuenta?.unidad === 'min' && !/zona 2/i.test(hiit.nota), hiit.nota);
+const z2 = medidaDe('Carrera Continua (Zona 2)', 'Cardio');
+check('la carrera continua si es Zona 2', z2.cardio && /zona 2/i.test(z2.nota));
+check('el core con liga lleva peso (crunch, Pallof, lenador)',
+      ['Crunch Arrodillado con Liga (Anclaje Alto)', 'Pallof Press con Liga (Anclaje Medio)', 'Lenador (Woodchopper) con Liga']
+        .every((n) => medidaDe(n, 'Core').peso));
+check('el core de peso corporal sigue sin peso', !medidaDe('Dead Bug Abdominal', 'Core').peso && !medidaDe('Plancha Frontal', 'Core').peso);
+
+console.log(`\nRESULTADO: ${fallas.length ? fallas.length + ' pruebas FALLARON: ' + fallas.join('; ') : 'todas las pruebas pasaron.'}`);
+if (fallas.length) process.exit(1);
