@@ -572,6 +572,31 @@ def _panel_prueba_ligas(df: pd.DataFrame) -> html.Div | None:
     ], {"marginBottom": "16px"})
 
 
+def _panel_cardio(df: pd.DataFrame) -> html.Div | None:
+    """Cuanto aguantas trotando seguido, semana a semana (cardio.progreso)."""
+    if _es_demo():
+        return None
+    p = cardio.progreso(df)[-10:]
+    if not p:
+        return None
+    con = [x for x in p if x["trote"]]
+    frase = "Aún no registras un trote continuo."
+    if con:
+        frase = f"Tu trote más largo seguido: {max(x['trote'] for x in con)} min."
+        if len(con) > 1:
+            frase += f" Empezaste con {con[0]['trote']} y la última semana llegaste a {con[-1]['trote']}."
+    celda = {"padding": "6px 10px", "fontSize": "13px", "textAlign": "left", "color": TEXT}
+    return _card([
+        html.Div("🏃 Cuánto aguantas corriendo", style={"color": ACCENT, "fontWeight": "700", "fontSize": "14px", "marginBottom": "6px"}),
+        html.P(frase, style={"color": MUTED, "fontSize": "13px"}),
+        html.Table([
+            html.Thead(html.Tr([html.Th(x, style={**celda, "color": MUTED}) for x in ("Semana del", "Trote más largo", "Cardio total", "Días de sprint")])),
+            html.Tbody([html.Tr([html.Td(x["lunes"].isoformat(), style=celda), html.Td(f"{x['trote']} min" if x["trote"] else "—", style=celda),
+                                 html.Td(f"{x['minutos']} min", style=celda), html.Td(str(x["sprints"] or "—"), style=celda)]) for x in reversed(p)]),
+        ], style={"width": "100%", "borderCollapse": "collapse"}),
+    ], {"marginBottom": "16px"})
+
+
 def _panel_aprendido(df: pd.DataFrame) -> html.Div | None:
     """Cuantas series te funcionan a ti: cada ciclo completo es un experimento (aprendizaje.py)."""
     if _es_demo():
@@ -1505,6 +1530,13 @@ def _tab_config_children(estado: str = "real") -> html.Div:
                         id="cfg-cardio", clearable=False, className="dash-dropdown", style=_DD_STYLE),
                 ], style={"flex": "1", "minWidth": "200px"}),
                 html.Div([
+                    html.Label("Objetivo del cardio", style=_LABEL_STYLE),
+                    dcc.Dropdown(options=[{"label": "General (quemar y aguantar)", "value": "general"},
+                                          {"label": "Velocidad punta y resistencia", "value": "velocidad_resistencia"}],
+                                 value=cfg.get("cardio_objetivo") or "general",
+                                 id="cfg-objetivo", clearable=False, className="dash-dropdown", style=_DD_STYLE),
+                ], style={"flex": "1", "minWidth": "200px"}),
+                html.Div([
                     html.Label("¿Cuánto corres hoy?", style=_LABEL_STYLE),
                     dcc.Dropdown(options=[{"label": n["nombre"], "value": k} for k, n in cardio.NIVELES.items()],
                                  value=cfg.get("cardio_nivel") or "empezando",
@@ -2081,6 +2113,7 @@ def _build_layout(df: pd.DataFrame, estado: str) -> html.Div:
         dcc.Tab(label="Volumen", style=_TAB_STYLE, selected_style=_TAB_SELECTED_STYLE,
             children=html.Div([
                 *([_pe] if (_pe := _panel_encuesta()) else []),
+                *([_pc] if (_pc := _panel_cardio(df)) else []),
                 *([_pl] if (_pl := _panel_prueba_ligas(df)) else []),
                 *([_pa] if (_pa := _panel_aprendido(df)) else []),
                 _card(dcc.Graph(figure=_fig_volumen_musculo(df), config={"displayModeBar": False})),
@@ -2453,9 +2486,11 @@ app.clientside_callback(
     State("cfg-cardio", "value"),
     State("cfg-ligas", "value"),
     State("cfg-nivel", "value"),
+    State("cfg-objetivo", "value"),
     prevent_initial_call=True,
 )
-def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equipo, modo_cardio="auto", ligas=None, nivel=None):
+def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equipo, modo_cardio="auto", ligas=None, nivel=None,
+                     objetivo=None):
     if _es_demo():
         import demo_motor
         from dash import callback_context
@@ -2475,6 +2510,7 @@ def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equi
         "equipo_excluido": equipo or [],
         "cardio_modo": modo_cardio or "auto",
         "cardio_nivel": nivel if nivel in cardio.NIVELES else "empezando",
+        "cardio_objetivo": "velocidad_resistencia" if objetivo == "velocidad_resistencia" else "general",
         "incluir_ligas": bool(ligas),
     }
     guardar_config(cfg)

@@ -2657,6 +2657,54 @@ check("...y 'pendiente' mientras no llegue la S4", prl.comparar(_h71, date(2026,
 pl._cfg = _cfgp69
 
 print()
+print("== 72. Velocidad punta y resistencia (cardio_objetivo) ==")
+_vel = {**_casa, "cardio_objetivo": "velocidad_resistencia"}
+def _dias72(ej, dias, m=17): return pd.DataFrame([{"ejercicio": ej, "fecha_entreno": pd.Timestamp(d), "reps_hechas": m, "peso_kg": 0, "tecnica": "Sprints", "rpe": 8} for d in dias])
+_mar = [date(2026, 12, 29) + timedelta(days=7 * i) for i in range(5)]
+_et = [car.etapa_sprint(_dias72(car.SPRINTS, _mar[:i]), i + 1, _mar[i]) for i in range(4)]
+check("sprints por etapas: progresivos -> 85 % -> 90-95 % -> a tope", _et == [0, 1, 2, 3], str(_et))
+check("...la primera vez, nada a tope", "Nada a tope" in car.prescribir(car.SPRINTS, 1, None, _mar[0], _vel)[2])
+check("...si no los hiciste, NO avanzas de etapa por calendario", car.etapa_sprint(_dias72(car.SPRINTS, _mar[:1]), 4, _mar[3]) == 1
+      and car.etapa_sprint(None, 4, _mar[3]) == 0)
+check("...y si paras mas de 5 semanas, vuelves a empezar", car.etapa_sprint(_dias72(car.SPRINTS, _mar[:4]), 2, date(2027, 3, 9)) == 0)
+check("...otro ciclo no arranca a tope en la S1", car.etapa_sprint(_dias72(car.SPRINTS, _mar[:4]), 1, date(2027, 2, 2)) == 2)
+_desc = [d / s for _, s, d, _ in car.ETAPAS_SPRINT]
+check("los minutos de la tarjeta son los del cronometro (sin el ultimo descanso)",
+      car.prescribir(car.SPRINTS, 1, None, _mar[0], _vel)[1] == round((8 * 60 + 4 * 8 + 3 * 120) / 60))
+check("cada etapa descansa mas; a tope, 4 min (Haugen 2019)", car.ETAPAS_SPRINT[-1][2] == 240 and _desc == sorted(_desc))
+check("en la descarga vuelven los progresivos", "progresivos" in car.prescribir(car.SPRINTS, 5, _dias72(car.SPRINTS, _mar[:4]), _mar[4], _vel)[2])
+_iv = [car.prescribir(car.INTERVALOS, 1, None, _mar[0], _vel)]
+for _i in range(1, 4):
+    _iv.append(car.prescribir(car.INTERVALOS, _i + 1, _corre(car.INTERVALOS, _iv[-1][1], _mar[_i - 1].isoformat()), _mar[_i], _vel))
+_rv = [int(_re71.search(r"Rondas (\d+) x", x[2]).group(1)) for x in _iv]
+check("tras los sprints: 4-6 rondas, sin repetir el calentamiento", _rv == [4, 5, 6, 6] and all("Calienta" not in x[2] for x in _iv), str(_rv))
+_nv = car.prescribir(car.CONTINUA, 1, None, _mar[0], _vel)
+check("la resistencia sigue creciendo con el trote continuo", _nv[:2] == car.prescribir(car.CONTINUA, 1, None, _mar[0], {})[:2])
+pl._cfg = lambda: _vel
+for _c72 in range(4):
+    _p72 = generar_plan(_vel, ciclo=_c72)
+    _pi72 = {f.dia for f in _p72 if "Pierna" in f.nombre_dia}
+    _sp72 = [f for f in _p72 if f.ejercicio == car.SPRINTS]
+    _ok72 = (len(_sp72) == 1 and _sp72[0].dia == 2 and _sp72[0].orden == 1 and (_sp72[0].dia % 7 + 1) not in _pi72
+             and ((_sp72[0].dia - 2) % 7 + 1) not in _pi72 and not any(f.ejercicio == car.CUERDA and f.dia == 2 for f in _p72))
+    if not _ok72 or not any(f.ejercicio == "Curl Nordico" for f in _p72):
+        break
+else:
+    _c72 = "ok"
+check("sprints el martes, primero y sin pierna el dia antes ni despues; curl nordico en todos los ciclos", _c72 == "ok", f"ciclo {_c72}")
+_n72 = generar_plan(_vel, ciclo=2)
+check("...el nordico entra por otro curl de isquios, sin duplicar ejercicios",
+      len([f for f in _n72 if f.ejercicio == "Curl Nordico"]) == len([f for f in generar_plan(_casa, ciclo=2) if "Curl Femoral" in f.ejercicio and f.dia == next(x.dia for x in _n72 if x.ejercicio == "Curl Nordico")]))
+_f72 = pl.generar_filas(pd.DataFrame(), "2026-12-28", 1, plan=generar_plan(_vel, ciclo=0), duracion_min=90)
+check("las notas caben y la app puede leer las rondas", all(len(f["notas"] or "") <= 255 for f in _f72)
+      and all(_re71.search(r"Rondas \d+ x \d+/\d+ s", f["notas"]) for f in _f72 if f["ejercicio"] in (car.SPRINTS, car.INTERVALOS)))
+check("sin ese objetivo no hay sprints, ni en casa ni en el gym", not any(f.ejercicio == car.SPRINTS for p in (_pc69[0], *_gym69) for f in p))
+pl._cfg = _cfgp69
+_pg = car.progreso(pd.concat([_corre(car.CONTINUA, 20, "2026-12-31"), _corre(car.CONTINUA, 22, "2027-01-07"), _dias72(car.SPRINTS, _mar[:2])], ignore_index=True))
+check("progreso: trote mas largo y sprints por semana", [(x["trote"], x["sprints"]) for x in _pg] == [(20, 1), (22, 1)], str(_pg))
+check("nadie sin registros ve un panel vacio", car.progreso(pd.DataFrame()) == [] and car.progreso(None) == [])
+
+print()
 if FALLOS:
     print(f"RESULTADO: {len(FALLOS)} pruebas FALLARON: {FALLOS}")
     sys.exit(1)

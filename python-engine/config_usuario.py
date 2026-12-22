@@ -61,6 +61,7 @@ DEFAULT_CONFIG: dict = {
     "sin_estacion_gym": None,   # True = filtra dominadas/paralelas/banco lumbar/discos; None = auto si excluyes todo el gym
     "cardio_modo": "auto",      # "auto" | "carrera_cuerda" | "maquinas"
     "cardio_nivel": "empezando",  # de donde parte la carrera sin registros: "empezando" | "medio" | "corredor" (cardio.py)
+    "cardio_objetivo": "general",  # "general" | "velocidad_resistencia" (sprints + trote que crece; cardio.py)
     # Cambios programados por fecha: [{"id": "...", "desde": "YYYY-MM-DD", "hasta": "YYYY-MM-DD", "aplicado": False, "config": {...}}]
     "cambios_programados": [],
     "config_anterior": None,

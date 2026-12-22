@@ -20,6 +20,8 @@ motor de sobrecarga progresiva sigue funcionando sin cambios.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import ejercicios_db as db
 from config_usuario import cargar_config
 from enfoques import DESC, ENFOQUES, SPLITS, Enfoque, Split, DiaPlan
@@ -725,7 +727,8 @@ def _dia_cardio(dia_sem: int, enf: Enfoque, ciclo: int = 0,
                 sin_estacion: bool = False,
                 carrera_cuerda: bool = False,
                 idx_cardio: int = 0,
-                dias_pierna: set[int] | None = None) -> list[Fila]:
+                dias_pierna: set[int] | None = None,
+                velocidad: bool = False) -> list[Fila]:
     """Cardio + core. En modo clasico rota maquinas LISS (Zona 2); en modo
     carrera_cuerda aplica cardio polarizado sin interferencia con pierna:
       - lejos de pierna (ej. martes, 72 h antes del viernes): HIIT / intervalos
@@ -736,7 +739,16 @@ def _dia_cardio(dia_sem: int, enf: Enfoque, ciclo: int = 0,
     vispera_pierna = manana in (dias_pierna or set())
     orden = 1
     if carrera_cuerda:
-        if idx_cardio == 0 and not vispera_pierna:
+        if idx_cardio == 0 and not vispera_pierna and velocidad:
+            # velocidad punta: primero los sprints, con las piernas frescas; sin cuerda
+            # ese dia (ya hay bastante impacto). Los minutos y etapas los pone cardio.py
+            nombre = "Velocidad + Intervalos + Core"
+            filas = [
+                Fila(dia_sem, nombre, "Cardio", 1, "Sprints (Velocidad Maxima)", "Sprints", 1, 15, 32, None, None, ""),
+                Fila(dia_sem, nombre, "Cardio", 2, "Carrera por Intervalos (HIIT / Tempo)", "Intervalos", 1, 15, 21, None, None, ""),
+            ]
+            orden = 3
+        elif idx_cardio == 0 and not vispera_pierna:
             nombre = "Cardio HIIT / Carrera + Core"
             filas = [
                 Fila(dia_sem, nombre, "Cardio", 1, "Carrera por Intervalos (HIIT / Tempo)",
@@ -828,8 +840,10 @@ def generar_plan(config: dict | None = None, ciclo: int | None = None) -> list[F
     excluidos = frozenset(cfg.get("equipo_excluido", []))
     incluir_ligas = _usa_ligas(excluidos, cfg)
     sin_estacion = _sin_estacion(excluidos, cfg)
+    from cardio import velocidad as _quiere_velocidad
     from config_usuario import cardio_de_carrera
     carrera_cuerda = cardio_de_carrera(cfg)
+    velocidad = carrera_cuerda and _quiere_velocidad(cfg)
     layout = LAYOUTS[split.clave]
     antebrazo_dias = ANTEBRAZO_EN_DIAS.get(split.clave, [])
 
@@ -876,13 +890,32 @@ def generar_plan(config: dict | None = None, ciclo: int | None = None) -> list[F
             filas += _dia_cardio(dia_sem, enf, ciclo=ciclo, excluidos=excluidos,
                                  usados_core=usados_core, incluir_ligas=incluir_ligas,
                                  sin_estacion=sin_estacion, carrera_cuerda=carrera_cuerda,
-                                 idx_cardio=j, dias_pierna=dias_pierna)
+                                 idx_cardio=j, dias_pierna=dias_pierna, velocidad=velocidad)
         else:
             filas += _dia_descanso(dia_sem)
+
+    if velocidad:
+        filas = _asegurar_nordico(filas)
 
     # Ordenar por dia de la semana y luego por orden
     filas.sort(key=lambda f: (f.dia, f.orden))
     return filas
+
+
+def _asegurar_nordico(filas: list[Fila]) -> list[Fila]:
+    """Con sprints en el plan, el curl nordico va todas las semanas: incluirlo reduce a
+    la mitad las lesiones de isquios (van Dyk 2019, 8459 atletas). La rotacion por
+    ciclo podia dejarlo fuera justo cuando mas falta hace."""
+    if any(f.ejercicio == "Curl Nordico" for f in filas):
+        return filas
+    isquios = {e.nombre for e in db.por_patron(db.AISL_ISQUIOS)}
+    cambia = next((f for f in filas if f.ejercicio in isquios), None)
+    if cambia is None:
+        return filas
+    return [replace(f, ejercicio="Curl Nordico", tecnica="Tradicional", reps_min=3, reps_max=6, descanso=120, peso_base=None,
+                    notas="Protege tus isquios para los sprints. Excentrico: baja en 3-5 s y ayudate con las manos "
+                          "para subir. Nunca al fallo.")
+            if f.dia == cambia.dia and f.ejercicio == cambia.ejercicio else f for f in filas]
 
 
 def obtener_plan(fecha=None, historial=None, inicio=None) -> list[Fila]:

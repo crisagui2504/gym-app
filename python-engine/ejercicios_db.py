@@ -276,6 +276,7 @@ EJERCICIOS: list[Ejercicio] = [
     Ejercicio("Carrera Continua (Zona 2)",         CARDIO, "abdomen", "peso_corporal", ("C",), None, 4),
     Ejercicio("Carrera por Intervalos (HIIT / Tempo)", CARDIO, "abdomen", "peso_corporal", ("C",), None, 5),
     Ejercicio("Cuerda para Saltar / HIIT en Casa", CARDIO, "abdomen", "peso_corporal", ("C",), None, 6),
+    Ejercicio("Sprints (Velocidad Maxima)",        CARDIO, "abdomen", "peso_corporal", ("C",), None, 7),
 ]
 
 
@@ -459,6 +460,7 @@ ESTIMULOS: dict[str, dict[str, float]] = {
     "Carrera Continua (Zona 2)":          {},
     "Carrera por Intervalos (HIIT / Tempo)": {},
     "Cuerda para Saltar / HIIT en Casa":  {},
+    "Sprints (Velocidad Maxima)":         {},
     "Pallof Press en Polea":              {"abdomen": 1.0},
     # ── Ligas de resistencia (kit 10-50 lb + anclaje de puerta + tobilleras) ─
     "Press de Pecho con Liga (Anclaje Medio)":          {"pecho_inf": 1.0, "pecho_sup": 0.25, "delt_ant": 0.5, "triceps": 0.5},
@@ -574,6 +576,7 @@ SOLO_CASA: frozenset[str] = frozenset({
     "Carrera Continua (Zona 2)",
     "Carrera por Intervalos (HIIT / Tempo)",
     "Cuerda para Saltar / HIIT en Casa",
+    "Sprints (Velocidad Maxima)",
 })
 
 
