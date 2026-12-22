@@ -64,3 +64,26 @@ El usuario confirmó que los "Fondos en Banco" del 20-jul también fueron en la 
 - **Error encontrado al revisar la semana del 28 en seco:** al volver de una pausa, el −10 % se redondeaba al tubo de abajo y de 20 lb pasaba a 10 lb (**−50 %**). Ahora va a la combinación más cercana y, si es la misma, la nota dice "mismos tubos". El gym no cambia. Dos pruebas nuevas en la sección 69; una de ellas atrapó que algunos back-off seguían bajando 25 %, también corregido.
 - La app no tenía ese problema: en día suave deja el mismo tubo.
 - Pruebas: las 6 suites del motor (en paralelo, 5 min) y las 4 de la app pasan.
+
+### [2026-12-21 22:04] Empieza la tanda de mejoras para ligas y cardio
+El usuario aprobó todo lo propuesto, en este orden:
+1. **Urgente** (antes del dom 27-dic a las 22:00): el motor sube de tubo demasiado pronto; "Máquina ocupada" ofrece barra y máquinas en casa; el calentamiento pide pesos que no existen en tubos.
+2. **Motor:** cardio que progresa por semana y baja en la descarga; prueba de reps con el mismo tubo en la S1 y la S4.
+3. **Diseño:** cronómetro de HIIT, anclaje como etiqueta y menos cambios de anclaje, y los colores del kit.
+
+### [2026-12-21 22:28] 1. Urgente: ligas que no piden imposibles
+- **Subida de tubo:** tras 20 laterales con 10 lb el motor pedía 15-20 con 20 lb (el doble, 109 % del 1RM estimado). Simulado: rebotaba entre 10 lb fáciles y 20 lb con 0-2 reps. Venía del parche de "+1 escalón" que yo di por bueno en el Sprint 1; se quitó. Ahora `carga_liga` cambia de tubo solo si el siguiente deja reps suficientes; mientras, sube reps hasta 30 y después pide tensar más la liga. En la misma simulación: 0 pedidos imposibles. La app usa la misma regla dentro de la sesión.
+- **"Máquina ocupada" en casa** ahora es "Cambiar ejercicio · opciones en casa" y solo ofrece ligas y peso corporal. En el gym ya no salen ligas.
+- **Calentamiento** con tubos que existen (22.5 kg → 20, 30 y 40 lb; antes 12.5, 15 y 20 kg).
+- **Extra encontrado:** un dolor repetido en casa cambiaba una liga por press de banca con barra, y un "usar siempre" del gym podía meter una polea. Los dos respetan ya el equipo.
+
+### [2026-12-21 22:28] 2. Motor: cardio por semanas y prueba S1 contra S4
+- `cardio.py`: el cardio era igual las 5 semanas. Ahora parte del nivel más conservador (trote de 15-20 min y 5 rondas) y crece con los minutos registrados: trote +10 % como mucho, intervalos y cuerda una ronda más. En la descarga baja a cerca del 60 %. El nivel de partida se cambia en el dashboard, en "¿Cuánto corres hoy?".
+- `prueba_ligas.py`: en la S4 vuelve el tubo de la S1 y el dashboard (pestaña Volumen) dice si avanzaste.
+- Los aislamientos se ordenan para mover menos el anclaje de la puerta.
+
+### [2026-12-21 22:28] 3. Diseño
+- **Cronómetro de cardio** a pantalla completa. Probado en la app: fases, pausa, cerrar y retomar, terminar antes, y al final anota los minutos y marca la serie. Ya no arranca un descanso de 90 s después de correr.
+- **Anclaje como etiqueta** y títulos cortos; lo que se guarda sigue siendo el nombre completo.
+- **Colores del kit:** "🎨 Mis colores" en la tarjeta. Se guardan en el teléfono.
+- Corregido al revisarlo en pantalla: el panel de colores salía sin fondo, el acento de RÁPIDO tocaba la línea de arriba, el HIIT decía "Sesión continua" y el tubo negro no se veía en tema oscuro.

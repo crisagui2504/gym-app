@@ -53,7 +53,7 @@ Si solo quieres entender o usar el sistema, empieza por el [`README.md`](README.
   - 6 enfoques: Recomposición, Volumen, Definición, Powerbuilding, Fuerza y Cardio + Recomposición (bajar grasa con carrera y cuerda);
   - 4 splits: Upper/Lower de 4 y 5 días, Push/Piernas/Pull y Full Body;
   - duración de 60–120 min, deporte (por ejemplo básquetbol) y equipo disponible;
-  - **entreno en casa con ligas:** sin el equipo del gym, el plan sale solo con ligas (tubos de 10-50 lb) y peso corporal, sin dominadas ni nada que pida una estación. El cardio es de carrera y cuerda: HIIT lejos de pierna y Zona 2 la víspera;
+  - **entreno en casa con ligas:** sin el equipo del gym, el plan sale solo con ligas (tubos de 10-50 lb) y peso corporal, sin dominadas ni nada que pida una estación. Con ligas se sube de tubo solo cuando el siguiente deja reps suficientes; mientras, suben las reps. El cardio es de carrera y cuerda (HIIT lejos de pierna y Zona 2 la víspera) y crece según los minutos que registras;
   - **cambios programados por fecha** (`cambios_programados`): la config nueva entra sola el día indicado y, si cae a media semana, solo se rehacen los días que faltan.
 - **Pesos realistas:** discos de 1.25 kg, tu lista de mancuernas, el paso de la máquina asistida y las combinaciones reales de tus tubos de liga (10 lb = 4.5 kg).
 
@@ -227,7 +227,7 @@ copy .env.example .env
 `config_usuario.json` lo escribe el dashboard (pestaña Configuración). Contiene:
 
 - **Entreno:** enfoque, split, prioridades, peso, duración, equipo excluido, deporte, mancuernas, máquinas asistidas y tema.
-- **Casa y cardio:** `ligas_lb` (tus tubos en lb), `incluir_ligas`, `sin_estacion_gym` (sin barra fija, paralelas ni discos) y `cardio_modo` (`auto`, `carrera_cuerda` o `maquinas`).
+- **Casa y cardio:** `ligas_lb` (tus tubos en lb), `incluir_ligas`, `sin_estacion_gym` (sin barra fija, paralelas ni discos) `cardio_modo` (`auto`, `carrera_cuerda` o `maquinas`) y `cardio_nivel` (de dónde parte la carrera sin registros: `empezando`, `medio` o `corredor`).
 - **Cambios programados:** `cambios_programados` (lista de `{id, desde, hasta, config}`) y `config_anterior` (lo que había antes del cambio). El cambio se guarda el día que entra, en la corrida diaria. Se pospone o se cancela desde la pestaña Configuración.
 - **Nutrición:** ajuste de kcal y su fecha, alimentos excluidos, suplementos en el menú, presupuesto, adultos y niños, dieta, énfasis, estrategia, sobras, tiendas, refri (`menu_refrigerador`) y comidas libres (`menu_comidas_libres`, por ejemplo `"6:cena"`).
 - **Avisos:** `recordatorio_hora` (18 por defecto) y la marca del último enviado.
@@ -305,6 +305,7 @@ No se versionan:
 | `nutricion.ts` | `NutricionService`. Proteína del día por porciones (17 de casa y 20 de "Comí fuera"), meta del motor, creatina con racha, "Lo comí" del menú, menú de la semana, elección de comidas y "ya tengo en casa", peso de hoy (y cintura) con su tendencia. Guardado offline con reenvío. |
 | `semana-plan.ts` | Funciones puras del acomodo de la semana: carga por músculo de cada sesión (series; el básquet = gemelos, cuádriceps y glúteos), choque de recuperación (72 h músculos grandes, 48 h los demás, doble si es al día siguiente), y `acomodar`, que prueba todos los órdenes de los días de gym libres y se queda con el que menos choca. Pruebas en `app/tests/semana-plan.test.ts`. |
 | `sesion-hoy.ts` | Funciones puras de lo que se ajusta hoy sin tocar el plan: sesión de 30 o 45 min (`sesionCorta`), día suave, tramos extra de Rest-Pause y Drop Set, y ejercicios con lastre. |
+| `intervalos.ts` / `cronometro.component.ts` | Cronómetro de cardio: arma las fases desde la nota del motor ("Rondas 5 x 60/120 s", la escribe `cardio.py`) y las muestra a pantalla completa. |
 | `horario.ts` | Días movidos: valida el orden `[s1..s7]` y dice qué toca y cuántas kcal van cada día (`diaReal`). |
 | `menu-semana.ts` | Funciones puras que rehacen en el teléfono la lista del súper (por hogar) y la cocina por adelantado según las comidas elegidas, y el texto para compartir la lista. |
 | `proteina.component.ts` | Panel **Comida** con dos vistas: Proteína (barra, porciones, creatina, comí fuera) y Menú (resumen, días, cambiar, lo comí, cocina, lista). |
@@ -330,6 +331,8 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | `volumen.py` | Series efectivas por músculo (las indirectas cuentan la mitad) contra MEV/MAV/MRV. Una serie final de Rest-Pause o Drop Set cuenta 1.5. |
 | `simulador.py` | Atleta virtual: 9 perfiles para medir al motor como entrenador. |
 | `aprendizaje.py` | Cuántas series te funcionan a ti: repasa tus ciclos completos (sin guardar nada) y decide ±2 series por músculo con tu encuesta. La fuerza, comparada contra tus demás músculos para descontar la fatiga, solo frena. |
+| `cardio.py` | Minutos y rondas de carrera y cuerda por semana, según lo que ya registraste (máximo +10 % sobre tu trote más largo de 30 días). |
+| `prueba_ligas.py` | Compara la S1 y la S4 con el mismo tubo; la tabla sale en el dashboard, pestaña Volumen. |
 | `config_usuario.py` | `config_usuario.json` con sus valores por defecto. `mes_inicio` es el reinicio del mesociclo desde el dashboard y manda sobre `MES_INICIO`. Cambios por fecha: `config_para_fecha`, `aplicar_cambios_vencidos` y `vista` (planear una semana con su config sin escribirla). `cardio_de_carrera` es la regla única del cardio de carrera. |
 
 ### Nutrición

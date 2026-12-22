@@ -22,7 +22,7 @@ A partir del **26 de diciembre**, entrenar **en casa solo con ligas de resistenc
 
 | Lun | Mar | Mié | Jue | Vie | Sáb | Dom |
 |---|---|---|---|---|---|---|
-| Torso A (ligas) | **HIIT**: intervalos de carrera + cuerda + core | Torso Bombeo + *finisher* de cuerda 12-15 min | **Zona 2**: trote continuo 35-45 min + core | Pierna A (ligas) | Descanso | Pierna Bombeo (ligas) |
+| Torso A (ligas) | **HIIT**: intervalos de carrera + cuerda + core | Torso Bombeo + *finisher* de cuerda (4 rondas al empezar) | **Zona 2**: trote continuo (empieza en 15-20 min y crece según lo que registres) + core | Pierna A (ligas) | Descanso | Pierna Bombeo (ligas) |
 
 Lo que dicen los estudios: el cardio no frena la hipertrofia ni la fuerza máxima; solo baja la fuerza explosiva, y sobre todo cuando va en la misma sesión (con 3 h o más de separación, no) (Schumann 2022). A nivel de fibra hay un efecto negativo pequeño, mayor con carrera que con bici (Lundberg 2022). Por eso el cardio va en días propios, el HIIT lejos de pierna y la víspera de pierna toca Zona 2 suave. Ese reparto es criterio práctico apoyado en esos datos: ningún estudio lo probó tal cual.
 
@@ -186,7 +186,7 @@ Lo que dicen los estudios: el cardio no frena la hipertrofia ni la fuerza máxim
 | Regenerar la semana 21-dic cambia lo ya entrenado | Conservar las filas Lun–Vie bajadas de la API (Sprint 2) |
 | Las ligas "aparecen" en los planes de gym normales | Solo entran con `incluir_ligas` o si se excluye el equipo del gym; hay una prueba que compara con HEAD |
 | Pesos de partida absurdos en ligas | `peso_base` por ejercicio + proporción conservadora desde tu historial de gym + serie de calibración en la S1 |
-| Ligas sin progresión entre 10→20 lb (+100 %) | Tope de subida con al menos +1 escalón bajo 15 kg; además se progresa por reps (8-20) y por tempo |
+| Ligas sin progresión entre 10→20 lb (+100 %) | Se cambia de tubo solo si el siguiente deja 8+ reps; mientras, se sube de reps (hasta 30) y luego se tensa más la liga. El tope de "+1 escalón" original pedía cargas imposibles (tanda DB) |
 | El HIIT interfiere con la pierna | HIIT lejos de pierna, Zona 2 la víspera y el *finisher* solo en día de torso |
 | El déficit se come el músculo | Proteína de 2.0-2.4 g/kg, déficit de ~300 kcal y ajuste solo cada 2 semanas según la tendencia |
 | La nube y la laptop se pisan `cambios_programados` | Prueba específica de `config_nube.mezclar` (Sprint 2) |
