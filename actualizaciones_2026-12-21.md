@@ -55,3 +55,6 @@ Se comprobó cada dato del plan contra el código, la configuración y los estud
 - **Config en la nube:** `config_nube.alinear()` → "local". La nube ya tiene el cambio del 26-dic, pendiente y sin fecha de fin.
 - **App en vivo:** `main-HDPKMXIJ.js`, con el chip de tubos, la nota del HIIT y el enfoque nuevo en la demo.
 - **Pendiente sin intervención:** el 26 la corrida diaria activa el cambio y sube la meta de nutrición nueva. Tras el domingo 27 a las 22:00, la nube arma la S1 del 28-dic con ligas y su menú. GitHub no es puntual; la laptop sigue de respaldo.
+
+### [2026-12-21 18:48] Las series de julio de la máquina de tríceps
+El usuario confirmó que los "Fondos en Banco" del 20-jul también fueron en la máquina de tríceps. No se reenvió el día completo, como el 14-dic: la API no devuelve las notas viejas y se habrían perdido. Nuevo `api/renombrar_ejercicio.php`, que cambia solo el nombre (un UPDATE por fecha y ejercicio) y deja peso, reps, RPE, notas y enlace al plan como estaban.
