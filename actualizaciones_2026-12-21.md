@@ -58,3 +58,9 @@ Se comprobó cada dato del plan contra el código, la configuración y los estud
 
 ### [2026-12-21 18:48] Las series de julio de la máquina de tríceps
 El usuario confirmó que los "Fondos en Banco" del 20-jul también fueron en la máquina de tríceps. No se reenvió el día completo, como el 14-dic: la API no devuelve las notas viejas y se habrían perdido. Nuevo `api/renombrar_ejercicio.php`, que cambia solo el nombre (un UPDATE por fecha y ejercicio) y deja peso, reps, RPE, notas y enlace al plan como estaban.
+
+### [2026-12-21 21:18] Series de julio renombradas, y volver de una pausa con ligas
+- `renombrar_ejercicio.php` en vivo (**despliegue #55 en verde**). Se renombraron las 2 series del 20-jul a **Press Triceps en Maquina**. Comparado antes y después: todo el historial idéntico salvo ese nombre, y ya no queda ningún "Fondos en Banco".
+- **Error encontrado al revisar la semana del 28 en seco:** al volver de una pausa, el −10 % se redondeaba al tubo de abajo y de 20 lb pasaba a 10 lb (**−50 %**). Ahora va a la combinación más cercana y, si es la misma, la nota dice "mismos tubos". El gym no cambia. Dos pruebas nuevas en la sección 69; una de ellas atrapó que algunos back-off seguían bajando 25 %, también corregido.
+- La app no tenía ese problema: en día suave deja el mismo tubo.
+- Pruebas: las 6 suites del motor (en paralelo, 5 min) y las 4 de la app pasan.

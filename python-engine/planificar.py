@@ -1146,6 +1146,7 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         # serie por ejercicio y sin Bloque C: la vuelta se sentia vacia.
         if _fase and peso and peso > 0:
             factor, pct = (0.9, 10) if _fase == 1 else (0.95, 5)
+            bajada = f"-{pct}% de carga"
             # HACIA ABAJO a lo que se puede cargar: con la mancuerna "mas cercana"
             # 40 kg -10% = 36 volvia a 40 (de 15 a 20 por mano) y la bajada se perdia.
             # En peso corporal con lastre el descuento se aplica sobre la MASA TOTAL
@@ -1153,11 +1154,19 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
             if _es_lastre(f.ejercicio):
                 nuevo_lastre = (_pc + peso) * factor - _pc
                 peso = cargable_abajo(f.ejercicio, redondear(nuevo_lastre)) if nuevo_lastre >= 1.25 else None
+            elif _es_liga(f.ejercicio):
+                # el escalon de un tubo es enorme: redondear hacia abajo convertia
+                # el -10 % en -50 % (20 -> 10 lb). Aqui si va la mas CERCANA; si es
+                # el mismo tubo, la bajada la ponen las reps en reserva.
+                antes = cargable(f.ejercicio, peso)          # lo que tocaria, ya en tubos reales
+                peso = cargable(f.ejercicio, antes * factor)
+                if peso == antes:
+                    bajada = "mismos tubos (quitar uno seria bajar de mas)"
             else:
                 peso = cargable_abajo(f.ejercicio, redondear(peso * factor))
             sig = ("Mismas series, deja 2-3 reps en reserva." if _fase == 1
                    else "Ultima semana suave: la proxima ya es normal.")
-            nota = f"REINGRESO: -{pct}% de carga. {sig} {nota or ''}".strip()[:255]
+            nota = f"REINGRESO: {bajada}. {sig} {nota or ''}".strip()[:255]
 
         # ── Volumen: solo el deload baja a 1 serie (y ya quito el Bloque C) ─
         if semana == 5 and "C -" not in f.bloque and f.tecnica:

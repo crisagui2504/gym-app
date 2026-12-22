@@ -2465,6 +2465,18 @@ if True:
     check("los ejercicios con liga salen en una combinacion real de tubos",
           all(f["peso_sugerido"] in _combos for f in _fil69 if pl._es_liga(f["ejercicio"]) and f["peso_sugerido"]))
 pl._cfg = _cfgp69
+pl._cfg = lambda: _casa
+_norm69 = {(f["dia_semana"], f["ejercicio"], f["tecnica"]): f for f in pl.generar_filas(pd.DataFrame(), "2026-12-28", 1, plan=_pc69[0], duracion_min=90)}
+_rein69 = {(f["dia_semana"], f["ejercicio"], f["tecnica"]): f
+           for f in pl.generar_filas(pd.DataFrame(), "2026-12-28", 1, plan=_pc69[0], duracion_min=90, reingreso=1)}
+pl._cfg = _cfgp69
+_cae69 = {k[1]: (_norm69[k]["peso_sugerido"], f["peso_sugerido"]) for k, f in _rein69.items()
+          if k in _norm69 and pl._es_liga(k[1]) and _norm69[k]["peso_sugerido"]}
+check("al volver de una pausa, una liga nunca baja mas de 20 % (antes 20 -> 10 lb = -50 %)",
+      len(_cae69) > 10 and all(b >= a * 0.8 - 1e-6 and b <= a for a, b in _cae69.values()), str(_cae69))
+check("...y si el tubo no cambia, la nota no dice que bajo la carga",
+      all(("mismos tubos" in f["notas"]) == (f["peso_sugerido"] == _norm69[k]["peso_sugerido"])
+          for k, f in _rein69.items() if k in _norm69 and pl._es_liga(k[1]) and f["peso_sugerido"]))
 _gym69 = [generar_plan({"enfoque": e, "split": s, "equipo_excluido": ex}, ciclo=c)
           for e in ("recomposicion", "fuerza") for s in ("ppl", "upper_lower", "full_body")
           for ex in ([], ["maquina"], ["polea", "maquina"]) for c in range(5)]

@@ -3359,6 +3359,8 @@ Plan del usuario: del sábado 26-dic, un mesociclo en casa solo con ligas (tubos
 - **Cambios programados:** la config nueva entra el día indicado (`cambios_programados`) y se guarda en el disco ese día, en la corrida diaria, no al planear: un "Recalcular" el miércoles la activaba días antes. Si la marca de aplicado se pierde al mezclar laptop y nube, ya no pisa el respaldo. Al volver a la config anterior empieza una S1 nueva, no el ciclo viejo.
 - **Semana partida:** si el cambio entra a media semana, solo se suben los días nuevos (`actualizar_plan.php` con `solo_dias`). Antes se borraba y recreaba la semana entera: las series ya registradas perdían su enlace al plan y un teléfono con la rutina abierta no podía guardar. Además, `guardar_entreno.php` guarda sin enlace un `plan_id` que ya no existe en vez de fallar.
 - **App:** chip de tubos, + de tubo en tubo, nota propia para el HIIT, peso en el core con liga y músculos para los 7 ejercicios con liga que salían sin ninguno.
+- **Volver de una pausa con ligas:** el −10 % de carga se redondeaba al tubo de abajo, y de 20 lb pasaba a 10 lb (−50 %). Ahora va a la combinación más cercana. Si es la misma, la nota dice "mismos tubos" y el esfuerzo baja con las reps en reserva. Barra, mancuernas y máquinas siguen redondeando hacia abajo.
+- **Corregir un nombre ya registrado:** `renombrar_ejercicio.php` cambia solo el nombre de las series de un día. Reenviar el día entero borraría las notas viejas, que la API no devuelve.
 - **Correcciones del catálogo:** fuera la "elevación frontal con liga", que estaba en el patrón del deltoides lateral (le quitaba el hueco a las laterales con el frontal ya al tope por los press).
 
 ## Referencias principales
