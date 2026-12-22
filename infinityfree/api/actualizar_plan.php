@@ -12,6 +12,28 @@ if (!is_array($rutina) || count($rutina) === 0) {
     json_response(['ok' => false, 'error' => 'Payload sin rutina'], 400);
 }
 
+// solo_dias: [6, 7] -> reemplaza SOLO esos dias de la semana y deja los demas
+// tal cual (mismos id). Sirve para cambiar el fin de semana sin tocar lo que ya
+// se entreno: re-crear un dia le cambia el id y una serie guardada con el viejo
+// perderia su enlace al plan. Sin el campo: reemplazo de la semana completa.
+$soloDias = [];
+if (isset($data['solo_dias'])) {
+    if (!is_array($data['solo_dias'])) {
+        json_response(['ok' => false, 'error' => 'solo_dias debe ser una lista'], 400);
+    }
+    foreach ($data['solo_dias'] as $d) {
+        $d = (int) $d;
+        if ($d < 1 || $d > 7) {
+            json_response(['ok' => false, 'error' => 'solo_dias: dias de 1 a 7'], 400);
+        }
+        $soloDias[$d] = true;
+    }
+    $soloDias = array_keys($soloDias);
+    if (count($soloDias) === 0) {
+        json_response(['ok' => false, 'error' => 'solo_dias vacio'], 400);
+    }
+}
+
 $pdo = db();
 $pdo->beginTransaction();
 
@@ -25,7 +47,13 @@ try {
     foreach ($rutina as $item) {
         $semanas[$item['semana_inicio'] ?? $semanaInicio] = true;
     }
-    $del = $pdo->prepare('DELETE FROM plan_rutina WHERE semana_inicio = :s');
+    if ($soloDias) {
+        // los dias ya validados son enteros 1..7: van directo en el IN
+        $del = $pdo->prepare('DELETE FROM plan_rutina WHERE semana_inicio = :s AND dia_semana IN ('
+            . implode(',', $soloDias) . ')');
+    } else {
+        $del = $pdo->prepare('DELETE FROM plan_rutina WHERE semana_inicio = :s');
+    }
     foreach (array_keys($semanas) as $s) {
         $del->execute([':s' => $s]);
     }
@@ -43,6 +71,9 @@ try {
     foreach ($rutina as $item) {
         $ejercicio = trim((string) ($item['ejercicio'] ?? ''));
         if ($ejercicio === '' || !isset($item['dia_semana'], $item['orden'])) {
+            continue;
+        }
+        if ($soloDias && !in_array((int) $item['dia_semana'], $soloDias, true)) {
             continue;
         }
 
@@ -71,7 +102,8 @@ try {
     ]);
 
     $pdo->commit();
-    json_response(['ok' => true, 'procesados' => $procesados, 'semana_inicio' => $semanaInicio]);
+    json_response(['ok' => true, 'procesados' => $procesados, 'semana_inicio' => $semanaInicio,
+                   'solo_dias' => $soloDias ?: null]);
 } catch (Throwable $e) {
     $pdo->rollBack();
     json_response(['ok' => false, 'error' => $e->getMessage()], 400);

@@ -37,6 +37,23 @@ try {
         (:plan_id, :fecha_entreno, :ejercicio, :tecnica, :numero_serie, :peso_kg, :repeticiones, :rpe, :notas)'
     );
 
+    // Un plan_id que ya no existe (la semana se volvio a subir mientras la app
+    // tenia la rutina abierta) haria fallar TODO el guardado por la llave
+    // foranea. Mejor guardar la serie sin enlace que perder el entreno.
+    $ids = [];
+    foreach ($items as $item) {
+        if (isset($item['plan_id']) && (int) $item['plan_id'] > 0) {
+            $ids[(int) $item['plan_id']] = true;
+        }
+    }
+    $existen = [];
+    if ($ids) {
+        $q = $pdo->query('SELECT id FROM plan_rutina WHERE id IN (' . implode(',', array_keys($ids)) . ')');
+        foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $existen[(int) $id] = true;
+        }
+    }
+
     $inserted = 0;
     foreach ($items as $item) {
         $rpe = (int) ($item['rpe'] ?? 0);
@@ -45,7 +62,7 @@ try {
         }
 
         $stmt->execute([
-            ':plan_id' => isset($item['plan_id']) ? (int) $item['plan_id'] : null,
+            ':plan_id' => isset($item['plan_id']) && isset($existen[(int) $item['plan_id']]) ? (int) $item['plan_id'] : null,
             ':fecha_entreno' => $fecha,
             ':ejercicio' => trim((string) ($item['ejercicio'] ?? '')),
             ':tecnica' => $item['tecnica'] ?? null,
