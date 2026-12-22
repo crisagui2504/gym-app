@@ -2940,6 +2940,11 @@ button.menu-li.tengo span {
 }
 
 /* ── Cronometro de cardio: se lee desde el piso o corriendo ── */
+/* sin linea de tubos o discos en medio, el Coach quedaba pegado al titulo */
+.card-head + .coach {
+  margin-top: 10px;
+}
+
 .crono-abrir {
   width: 100%;
   min-height: 48px;

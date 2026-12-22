@@ -272,8 +272,10 @@ export class AppComponent implements OnInit, OnDestroy {
     const e = this.ejercicios();
     return e.length > 0 && e.every((x) => /deporte/i.test(x.bloque || ''));
   });
-  readonly calentamiento = computed<Calentamiento>(() => calentamientoDe(this.nombreDia()));
+  readonly calentamiento = computed<Calentamiento>(() => calentamientoDe(this.nombreDia(), this.enCasa()));
   readonly aproximacion = computed<{ ejercicio: string; barra: number | null; series: ReturnType<typeof seriesAproximacion> } | null>(() => {
+    // en un dia de cardio no hay nada pesado que aproximar (salia una rampa para el crunch)
+    if (this.ejercicios()[0]?.medida.cardio) return null;
     // la rampa es para el Top Set del dia (el peso mas alto puede ser el de una polea)
     const conTop = this.ejercicios().filter((e) => e.tecnicas.some((x) => /top set/i.test(x)) && !this.esAsistida(e));
     let mejor: EjercicioVM | null = null;
@@ -1133,7 +1135,7 @@ export class AppComponent implements OnInit, OnDestroy {
       const repsObjetivo = alFallo
         ? 'al fallo'
         : med.cardio && hayReps
-        ? `${rango} ${unidad} ${/interval|hiit|cuerda/i.test(ej.ejercicio) ? 'en total' : 'continuos'}`
+        ? `${rango} ${unidad} ${/interval|hiit|cuerda|sprint/i.test(ej.ejercicio) ? 'en total' : 'continuos'}`
         : hayReps && rango
         ? `${rango} ${unidad}`
         : med.objetivo;
@@ -1141,7 +1143,7 @@ export class AppComponent implements OnInit, OnDestroy {
         planId: ej.id,
         numeroSerie: i + 1,
         tecnica: ej.tecnica,
-        etiqueta: med.cardio ? (/interval|hiit|cuerda/i.test(ej.ejercicio) ? 'Por rondas' : 'Sesión continua') : this.etiquetaSerie(ej.tecnica, i, n, alFallo, card.series.length),
+        etiqueta: med.cardio ? (/interval|hiit|cuerda|sprint/i.test(ej.ejercicio) ? 'Por rondas' : 'Sesión continua') : this.etiquetaSerie(ej.tecnica, i, n, alFallo, card.series.length),
         alFallo,
         descanso: med.cardio ? 0 : (ej.descanso_seg && ej.descanso_seg > 0 ? ej.descanso_seg : descansoPorTecnica(ej.tecnica)),
         repsObjetivo,

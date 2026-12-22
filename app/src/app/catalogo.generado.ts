@@ -168,5 +168,6 @@ export const CATALOGO_MOTOR: EjercicioMotor[] = [
   {"nombre": "Caminata Inclinada", "patron": "cardio", "musculo": "abdomen", "equipo": "maquina", "bloques": "C", "pref": 3, "casa": false, "soloCasa": false},
   {"nombre": "Carrera Continua (Zona 2)", "patron": "cardio", "musculo": "abdomen", "equipo": "peso_corporal", "bloques": "C", "pref": 4, "casa": true, "soloCasa": true},
   {"nombre": "Carrera por Intervalos (HIIT / Tempo)", "patron": "cardio", "musculo": "abdomen", "equipo": "peso_corporal", "bloques": "C", "pref": 5, "casa": true, "soloCasa": true},
-  {"nombre": "Cuerda para Saltar / HIIT en Casa", "patron": "cardio", "musculo": "abdomen", "equipo": "peso_corporal", "bloques": "C", "pref": 6, "casa": true, "soloCasa": true}
+  {"nombre": "Cuerda para Saltar / HIIT en Casa", "patron": "cardio", "musculo": "abdomen", "equipo": "peso_corporal", "bloques": "C", "pref": 6, "casa": true, "soloCasa": true},
+  {"nombre": "Sprints (Velocidad Maxima)", "patron": "cardio", "musculo": "abdomen", "equipo": "peso_corporal", "bloques": "C", "pref": 7, "casa": true, "soloCasa": true}
 ];

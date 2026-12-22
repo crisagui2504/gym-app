@@ -193,7 +193,7 @@ export function musculosDe(nombre: string): MuscleId[] {
   if (!s.length) {
     const m = CATALOGO_MOTOR.find((e) => norm(e.nombre) === n)?.musculo;
     // el cardio esta en el catalogo como "abdomen" solo por relleno: ese no cuenta
-    if (m && !(m === 'abdomen' && /(carrera|cuerda|eliptica|bicicleta|caminata)/.test(n))) add(m as MuscleId);
+    if (m && !(m === 'abdomen' && /(carrera|cuerda|sprint|eliptica|bicicleta|caminata)/.test(n))) add(m as MuscleId);
   }
   return s;
 }
@@ -267,6 +267,14 @@ export function medidaDe(nombre: string, bloque: string | null): Medida {
   }
 
   // --- Cardio de intervalos (HIIT, cuerda): minutos, otra nota ---
+  if (/sprint/.test(n)) {
+    return {
+      peso: false, rpe: false, cardio: true,
+      cuenta: { label: 'Minutos', unidad: 'min', paso: 1, def: 15 },
+      nota: '⚡ Velocidad: pocas repeticiones, rápidas y relajadas. Descansa completo: si llegas cansado al siguiente, ya no entrenas velocidad.',
+      objetivo: '15-30 min'
+    };
+  }
   if ((b.startsWith('cardio') || /(carrera|cuerda)/.test(n)) && /(hiit|intervalo|tempo|cuerda)/.test(n)) {
     return {
       peso: false, rpe: false, cardio: true,
@@ -488,9 +496,42 @@ const CAL_GENERAL: Calentamiento = {
   activacion: [{ nombre: 'Activacion de core', detalle: 'Plancha 2 x 20 seg + gato-camello 10 reps.', meta: '2 series' }]
 };
 
-/** Rutina de calentamiento adaptada al enfoque del dia. */
-export function calentamientoDe(nombreDia: string): Calentamiento {
+// En casa no hay barra vacia, polea ni eliptica: la activacion va con tu cuerpo y el tubo ligero.
+const EN_CASA: Record<'torso' | 'pierna' | 'general', PasoCalentamiento[]> = {
+  torso: [
+    { nombre: 'Flexiones en la pared', detalle: 'O en el piso si te salen faciles. Codos a 45 grados.', meta: '2 x 12' },
+    { nombre: 'Remo con el tubo de 10 lb', detalle: 'Junta los omoplatos al final, sin prisa.', meta: '2 x 15' }
+  ],
+  pierna: [
+    { nombre: 'Sentadilla sin peso', detalle: 'Baja a paralelo, rodillas siguiendo los pies.', meta: '2 x 15' },
+    { nombre: 'Buenos dias sin peso', detalle: 'Manos en la nuca, empuja la cadera hacia atras.', meta: '1 x 12' }
+  ],
+  general: [{ nombre: 'Entrar en calor', detalle: 'Trote suave o marcha en el lugar, subiendo rodillas.', meta: '3-5 min' }]
+};
+
+// Sprints: subir de velocidad por pasos. Es la parte que cuida los isquios.
+const CAL_SPRINT: Calentamiento = {
+  movilidad: [
+    { nombre: 'Trote suave', detalle: 'De menos a mas, sin prisa. Termina sudando un poco.', meta: '4 min' },
+    { nombre: 'Balanceo de pierna', detalle: '10 al frente y 10 de lado con cada pierna, sin forzar.', meta: '1 min' },
+    { nombre: 'Zancadas caminando', detalle: '8 por pierna, con el torso erguido.', meta: '1 min' }
+  ],
+  activacion: [
+    { nombre: 'Skipping y talones al gluteo', detalle: '20 m de cada uno, pasos cortos y rapidos.', meta: '2 vueltas' },
+    { nombre: 'Aceleraciones suaves', detalle: '40 m subiendo hasta la mitad de tu velocidad. Camina de regreso.', meta: '2 veces' }
+  ]
+};
+
+/** Rutina de calentamiento adaptada al enfoque del dia (y a si entrenas en casa). */
+export function calentamientoDe(nombreDia: string, enCasa = false): Calentamiento {
   const n = norm(nombreDia);
+  if (n.includes('velocidad')) return CAL_SPRINT;
+  if (enCasa) {
+    const gym = calentamientoDe(nombreDia);
+    if (gym === CAL_PIERNA) return { movilidad: gym.movilidad, activacion: EN_CASA.pierna };
+    if (gym === CAL_TORSO) return { movilidad: gym.movilidad, activacion: EN_CASA.torso };
+    return { movilidad: [...EN_CASA.general, ...gym.movilidad.slice(1)], activacion: gym.activacion };
+  }
   // Los dias de PPL se llaman en ingles ("Legs A", "Push B", "Pull A"): sin estas
   // claves los seis caian en el calentamiento GENERICO, y un "Legs A" con sentadilla
   // pesada no proponia movilidad de tobillo ni cadera. Pierna va antes que torso

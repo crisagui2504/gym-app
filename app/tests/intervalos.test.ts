@@ -1,7 +1,7 @@
 // Pruebas del cronometro de cardio (app/src/app/intervalos.ts) y de los nombres y colores de las ligas.
 // El formato "Rondas N x a/b s" lo escribe python-engine/cardio.py; test_motor (seccion 71) prueba el otro lado.
 //   cd app && npx esbuild tests/intervalos.test.ts --bundle --platform=node --outfile=tests/.int.js && node tests/.int.js
-import { COLORES_LIGA, partesNombre, textoSobre } from '../src/app/entreno-data';
+import { COLORES_LIGA, calentamientoDe, medidaDe, musculosDe, partesNombre, textoSobre } from '../src/app/entreno-data';
 import { CATALOGO_MOTOR } from '../src/app/catalogo.generado';
 import { inicioFase, minutosHechos, mmss, planCardio, posicion } from '../src/app/intervalos';
 
@@ -29,8 +29,22 @@ const z = planCardio('Carrera Continua (Zona 2)', 'Continuo a ritmo de platica.'
 check('Zona 2: una sola parte de 20 min', z.fases.length === 1 && z.total === 1200 && z.rondas === 0);
 const v = planCardio('Carrera por Intervalos (HIIT / Tempo)', '5 min trote suave + 6-8x (1 min rapido RPE 8-9 / 90 s trote suave)', 25);
 check('un plan viejo sin el formato nuevo tambien arma sus rondas', v.rondas === 7 && v.fases[0].tipo === 'calienta', `${v.rondas}`);
+const s = planCardio('Sprints (Velocidad Maxima)', 'Rondas 4 x 8/120 s progresivos: acelera suave hasta un 75 % y suelta. Calienta 8 min: trote, movilidad y skipping.', 17);
+check('sprints: calienta 8 min, 4 sprints de 8 s y caminar 2 min entre ellos', s.fases.length === 8 && s.fases[0].seg === 480 && s.fases[1].nombre === 'Sprint' && s.fases[1].seg === 8 && s.fases[2].nombre === 'Camina' && s.fases[2].seg === 120 && s.fases[7].nombre === 'Sprint');
+const tras = planCardio('Carrera por Intervalos (HIIT / Tempo)', 'Rondas 4 x 60/120 s: rapido a RPE 8. Ya vienes caliente de los sprints. Afloja 3 min. Usa el cronometro de la app.', 15);
+check('intervalos tras los sprints: sin calentar otra vez', tras.fases[0].tipo === 'rapido' && minutosHechos(tras.total) === 15 && tras.fases.at(-1)!.tipo === 'afloja');
+const med = medidaDe('Sprints (Velocidad Maxima)', 'Cardio');
+check('sprints: su propia nota y sin peso ni RPE', med.cardio && !med.peso && /velocidad/i.test(med.nota) && !musculosDe('Sprints (Velocidad Maxima)').length);
 check('mm:ss', mmss(65) === '1:05' && mmss(0) === '0:00' && mmss(600) === '10:00');
 check('nunca anota 0 minutos', minutosHechos(10) === 1 && minutosHechos(95) === 2);
+
+// ── Calentamiento ────────────────────────────────────────────────────────────
+const textoCal = (d: string, casa: boolean) => JSON.stringify(calentamientoDe(d, casa));
+check('en casa el calentamiento no pide barra, polea ni eliptica',
+      ['Torso A - Fuerza', 'Torso Bombeo', 'Pierna A - Fuerza', 'Pierna con Ligas (Inicio)', 'Cardio Zona 2 + Core', 'Velocidad + Intervalos + Core']
+        .every((d) => !/barra|jalon|polea|eliptica|cinta/i.test(textoCal(d, true))));
+check('...y en el gym sigue igual', /barra vacia/.test(textoCal('Push A', false)) && /Eliptica/.test(textoCal('Cardio LISS + Core', false)));
+check('el dia de velocidad calienta para correr rapido', /Skipping/.test(textoCal('Velocidad + Intervalos + Core', true)));
 
 // ── Nombres y colores ────────────────────────────────────────────────────────
 check('el anclaje sale del titulo', JSON.stringify(partesNombre('Press de Pecho con Liga (Anclaje Medio)')) === JSON.stringify({ titulo: 'Press de Pecho con Liga', soporte: 'Anclaje Medio' }));
