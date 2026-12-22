@@ -3347,7 +3347,23 @@ Un entreno real quedó mal leído: el usuario hizo fondos sentado en una máquin
 - **En los ejercicios de peso corporal el campo dice "Lastre (kg)"**, no "Peso". Al cambiar a uno de ellos desde otro ejercicio, las series que faltan empiezan en 0: el peso del original no sirve como lastre.
 - **El entreno se corrigió** reenviándolo igual que la app al tocar "Actualizar": las mismas series y la misma nota, solo con el nombre correcto. Se comparó antes y después: sin otras diferencias.
 
+## DA. Entreno en casa con ligas, cardio de carrera y cambios programados por fecha (2026-12-21)
+
+Plan del usuario: del sábado 26-dic, un mesociclo en casa solo con ligas (tubos de 10-50 lb) y peso corporal, con más cardio para bajar grasa sin frenar el músculo. Detalle en [PLAN_SPRINTS_LIGAS_CARDIO.md](PLAN_SPRINTS_LIGAS_CARDIO.md).
+
+- **Enfoque `cardio_recomposicion`:** reps de 8-20 (las ligas rinden mejor en rangos medios y altos), proteína de 2.0-2.4 g/kg, déficit de unos 300 kcal y tendencia de −0.15 a −0.65 %/sem.
+- **Ligas:** 53 ejercicios en todos los patrones. El peso sale en una combinación real de tubos (10 lb = 4.5 kg; hasta 150 lb = 67.5 kg). Entre 10 y 20 lb hay +100 %, así que con ligas el tope de subida permite al menos un tubo más. Solo con ligas: en mancuernas chicas ese cambio movía planes que ya funcionaban (la simulación de principiante lo detectó).
+- **En casa:** fuera dominadas, paralelas y todo lo que pide una estación de gym. El peso corporal no lleva lastre (no hay discos): progresa con reps y bajando en 3 s.
+- **Cardio polarizado:** HIIT de carrera + cuerda el martes, Zona 2 el jueves (víspera de pierna) y finisher de cuerda tras el segundo torso. El cardio no frena la hipertrofia ni la fuerza máxima; solo baja la fuerza explosiva, y sobre todo en la misma sesión (Schumann 2022). En fibras hay un efecto pequeño, mayor con carrera que con bici (Lundberg 2022). De ahí los días propios y el HIIT lejos de pierna; ese reparto es criterio práctico, no algo medido tal cual. Los días de carrera cuentan unos 7 MET (trote general en el Compendio de Ainsworth), no los 4 de la elíptica.
+- **El gym queda intacto:** las ligas y lo de casa (`SOLO_CASA`) nunca entran a un plan de gym, ni a su rotación. Comparado contra la versión anterior: **0 de 1,000** combinaciones de enfoque, split, equipo y prioridades cambian, y el plan real del usuario sale idéntico en las 3 semanas siguientes. Sin esto, el cardio de los gyms sin máquinas pasaba a correr y la pantorrilla y el core rotaban distinto.
+- **Cambios programados:** la config nueva entra el día indicado (`cambios_programados`) y se guarda en el disco ese día, en la corrida diaria, no al planear: un "Recalcular" el miércoles la activaba días antes. Si la marca de aplicado se pierde al mezclar laptop y nube, ya no pisa el respaldo. Al volver a la config anterior empieza una S1 nueva, no el ciclo viejo.
+- **Semana partida:** si el cambio entra a media semana, solo se suben los días nuevos (`actualizar_plan.php` con `solo_dias`). Antes se borraba y recreaba la semana entera: las series ya registradas perdían su enlace al plan y un teléfono con la rutina abierta no podía guardar. Además, `guardar_entreno.php` guarda sin enlace un `plan_id` que ya no existe en vez de fallar.
+- **App:** chip de tubos, + de tubo en tubo, nota propia para el HIIT, peso en el core con liga y músculos para los 7 ejercicios con liga que salían sin ninguno.
+- **Correcciones del catálogo:** fuera la "elevación frontal con liga", que estaba en el patrón del deltoides lateral (le quitaba el hueco a las laterales con el frontal ya al tope por los press).
+
 ## Referencias principales
+- Schumann M, Feuerbacher JF, Sünkeler M, et al. (2022). *Compatibility of Concurrent Aerobic and Strength Training for Skeletal Muscle Size and Function: An Updated Systematic Review and Meta-Analysis.* Sports Med 52. doi:10.1007/s40279-021-01587-7
+- Lundberg TR, Feuerbacher JF, Sünkeler M, Schumann M (2022). *The Effects of Concurrent Aerobic and Strength Training on Muscle Fiber Hypertrophy: A Systematic Review and Meta-Analysis.* Sports Med 52(10). doi:10.1007/s40279-022-01688-x
 
 - Refalo MC et al. (2023). *Influence of resistance training proximity-to-failure on skeletal muscle hypertrophy: systematic review with meta-analysis.* Sports Med.
 - Robinson ZP et al. (2024). *Exploring the dose-response relationship between estimated resistance training proximity to failure, strength gain, and muscle hypertrophy.* Meta-analysis.

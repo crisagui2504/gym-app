@@ -1,0 +1,47 @@
+# Actualizaciones del 2026-12-21 — Ligas de resistencia + cardio para bajar grasa
+
+Bitácora de la tanda que sigue el plan [docs/PLAN_SPRINTS_LIGAS_CARDIO.md](docs/PLAN_SPRINTS_LIGAS_CARDIO.md). Cada entrada lleva la hora en que se hizo.
+
+### [2026-12-21 17:26] Revisión del plan antes de seguir
+Se comprobó cada dato del plan contra el código, la configuración y los estudios citados.
+
+**Correcto:** fechas (sáb 26-dic, lun 28-dic, 5 semanas hasta el dom 31-ene, revisión el lun 1-feb), peso corporal y duración de la config, PPL actual, semana tipo Torso/Pierna (Lun/Mié torso, Vie/Dom pierna, Mar HIIT, Jue Zona 2, Sáb descanso), metas de nutrición (déficit de ~300 kcal y proteína de 2.0-2.4 g/kg), MET de cardio 4.0 → 7.0, tubos de 10-50 lb (hasta 150 lb = 67.5 kg), etiquetas S1-S5 y los 8 archivos editados sin probar.
+
+**Se corrigió en el plan:**
+1. **Citas.** Schumann 2022 encontró que el cardio no frena la hipertrofia ni la fuerza máxima; solo baja la fuerza explosiva, sobre todo si van en la misma sesión (con 3 h o más de separación, no). Lundberg 2022 vio un efecto negativo pequeño en las fibras, mayor con carrera que con bici. Ninguno probó "HIIT lejos de pierna y Zona 2 la víspera": eso es criterio práctico apoyado en esos datos, no un resultado de los estudios.
+2. **La bitácora** va en la raíz del repo, como la del 14-dic, no en docs/.
+3. **Subir la semana del 21-dic** con `actualizar_plan.php` borra y vuelve a crear la semana entera. Las filas de Lun-Vie cambian de id: las series ya registradas pierden su enlace al plan, y un teléfono con la rutina vieja abierta no podría guardar. Se resuelve subiendo solo Sáb y Dom.
+4. **"Buenos días con liga"** no está en el catálogo nuevo: se quitó de la lista del Sprint 3.
+5. **El despliegue** de la app es automático al subir a GitHub; no hay procedimiento manual.
+6. **GitHub Actions no es puntual:** la S1 del 28-dic se genera en la primera corrida después del domingo 22:00, no a las 22:00 exactas. La laptop sigue de respaldo.
+
+**Decisiones del usuario:**
+- 1-feb: **sin fecha de fin** (`hasta: null`). Se decide con los resultados en mano. Así tampoco aplica el regreso automático, que habría devuelto la fecha de inicio del ciclo viejo.
+- Duración: hasta el 25-ene hay horario libre; se elige la que dé mejores resultados de recomposición.
+- **Sin músculos prioritarios** durante la prueba.
+
+**Estado de la semana del 21-dic en el servidor:** PPL S2 (Sáb 26 = Legs B, Dom 27 = Pull B). Aún no hay series registradas esta semana.
+
+### [2026-12-21 18:10] Sprint 1 — El motor verificado y el gym intacto
+- Las 6 suites corrieron sobre lo ya editado. Fallaron 4 cosas, todas corregidas:
+  - el catálogo y la demo de la app estaban sin regenerar;
+  - la prueba de antebrazo exigía que las ligas salieran en el gym;
+  - la simulación de principiante empeoró por el tope de "+1 escalón": ahora aplica **solo a ligas**.
+- **Regresión encontrada y corregida:** los planes de gym cambiaban. Los ejercicios nuevos de casa que no son con liga (pantorrilla a 1 pierna, dead bug, carrera, cuerda) entraban a la rotación del gym, y en gyms sin máquinas las ligas se colaban y el cardio pasaba a correr. Se creó `SOLO_CASA` y una sola regla de cardio de carrera (`cardio_de_carrera`) para el generador y nutrición. Resultado: **0 de 1,000** combinaciones de gym cambian y tu plan real sale idéntico en las próximas 3 semanas.
+- **Revisado el plan de casa con tu historial real:**
+  - fuera la "elevación frontal con liga", mal clasificada como deltoides lateral;
+  - en casa los fondos en banco ya no piden 25 kg de lastre;
+  - duración elegida: **90 min**. Con 90 cabe todo el volumen que receta el motor (sesiones de 74 a 84 min); con 60 o 70, hombro posterior, pantorrilla y pecho quedan bajo su mínimo útil.
+- Pruebas nuevas: sección 69 de `test_motor.py` (tubos, modo casa, cardio polarizado, sin lastre, el gym sin ligas y las metas de proteína y kcal del enfoque nuevo).
+
+### [2026-12-21 18:10] Sprint 2 — Transición programada y semana partida
+- En tu config quedó el cambio del **26-dic**, sin fecha de fin: Cardio + Recomposición, Upper/Lower con ligas, carrera y cuerda, **90 min**, sin prioridades y S1 el 28-dic. Antes del 26 no hace nada.
+- **Problema encontrado y corregido:** `planificar.main()` guardaba el cambio en tu config en cuanto planeaba la semana del 28. Un "Recalcular" el miércoles lo habría activado días antes, con la meta de nutrición nueva incluida. Ahora cada semana se planea con su config solo en memoria (`vista`), y el cambio se guarda el día que entra.
+- Si la marca de "aplicado" se pierde al mezclar laptop y nube, ya no pisa el respaldo. Volver a la config anterior empieza una S1 nueva.
+- Semana partida: `tramo_cambio_media_semana` genera solo Sáb (Pierna con ligas) y Dom (Zona 2 + core). `actualizar_plan.php` acepta `solo_dias`. `guardar_entreno.php` ya no falla con un `plan_id` viejo.
+- Pruebas en seco: la semana del 21 sube solo los días 6 y 7 (14 filas), y la del 28 sale completa con ligas (52 filas). Tu config no se modificó en ninguna de las dos.
+- Pruebas nuevas: sección 70 (fechas del cambio, una sola activación, respaldo a salvo, mezcla laptop-nube y Lun-Vie exactos a lo subido).
+
+### [2026-12-21 18:10] Sprint 3 — App y dashboard
+- App: chip **🪢 Tubos** con la misma regla que el motor, + de tubo en tubo, "Peso (kg · tubos)", nota propia para HIIT y cuerda, peso en el core con liga y músculos para los 7 ejercicios con liga que salían sin ninguno. Nuevo `app/tests/ligas.test.ts` (18 pruebas), también en CI. Revisado a 375 px: 22.5 kg + un tubo = 50 + 10 lb (27 kg).
+- Dashboard: aviso del cambio programado con "Posponer 1 semana" y "Cancelar cambio" (probados sobre una copia de tu config), más los controles de cardio e "Incluir ligas".

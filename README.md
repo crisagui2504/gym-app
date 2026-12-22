@@ -69,7 +69,7 @@ Trabaja como lo haría un entrenador con tu libreta:
 - **Solo pide pesos que existen** en tu gym: discos, mancuernas y máquinas asistidas.
 - **Ajusta tus calorías** con la tendencia de tu peso y lo que de verdad comes, y arma el menú más barato que las cumple.
 
-Opciones: 5 enfoques (recomposición, volumen, definición, powerbuilding y fuerza), 4 formas de repartir la semana (Full Body, Upper/Lower de 4 o 5 días, Push/Piernas/Pull) y sesiones de 60 a 120 minutos.
+Opciones: 6 enfoques (recomposición, volumen, definición, powerbuilding, fuerza y cardio + recomposición), 4 formas de repartir la semana (Full Body, Upper/Lower de 4 o 5 días, Push/Piernas/Pull) y sesiones de 60 a 120 minutos. También arma planes **en casa con ligas** y peso corporal, y cambios de configuración programados por fecha.
 
 Explicado sin código, con ejemplos: [**Cómo funcionan los motores (PDF)**](docs/Como_funcionan_los_motores.pdf).
 

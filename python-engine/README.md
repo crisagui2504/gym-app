@@ -58,7 +58,7 @@ python exportar_demo.py        # regenera app/src/app/demo.generado.ts
 
 | Área | Módulos |
 |---|---|
-| Plan de entreno | `planificar.py` (la semana) · `generador.py` (qué ejercicios) · `entrenador.py` (cuánto peso) · `volumen.py` (cuántas series) · `feedback.py` (encuesta, dolor, preferencias) · `aprendizaje.py` (cuántas series te funcionan) · `reloj.py` (sueño, pulso, HRV, duración real, pasos, deporte) · `ejercicios_db.py` (99 ejercicios) · `enfoques.py` (5 enfoques, 4 splits) |
+| Plan de entreno | `planificar.py` (la semana) · `generador.py` (qué ejercicios) · `entrenador.py` (cuánto peso) · `volumen.py` (cuántas series) · `feedback.py` (encuesta, dolor, preferencias) · `aprendizaje.py` (cuántas series te funcionan) · `reloj.py` (sueño, pulso, HRV, duración real, pasos, deporte) · `ejercicios_db.py` (157 ejercicios, 53 con liga) · `enfoques.py` (6 enfoques, 4 splits) |
 | Nutrición | `nutricion.py` (metas y calorías adaptativas) · `menu.py` (menú semanal) · `recetas_mx.py` y `pasos_mx.py` (339 recetas) · `alimentos_mx.py` (95 alimentos) · `productos_mx.py` (precios por tienda) |
 | Correr solo | `nube.py` (GitHub Actions) · `respaldo_semanal.py` y `motor_semanal.py` (la semana, solo si falta) · `exportar_local.py` (datos) · `config_nube.py` (la config en MySQL) · `avisos.py` y `recordatorio.py` (avisos push) |
 | Dashboard y demo | `dashboard.py` · `demo_motor.py` · `simulador.py` (atleta virtual) · `exportar_demo.py` · `exportar_catalogo.py` |

@@ -6,6 +6,7 @@ Qué hace cada archivo: [`../DOCUMENTACION.md`, sección 6](../DOCUMENTACION.md#
 
 ## App de entreno
 
+- **Ligas de resistencia:** en los ejercicios con liga, un chip dice qué tubos enganchar (**🪢 Tubos 30 + 20 · 50 lb · 22.5 kg**) y el + sube de tubo en tubo (10 lb = 4.5 kg). El HIIT y la cuerda tienen su propia nota.
 - **Rutina del día, un ejercicio a la vez:** el que toca está abierto, con la serie actual en grande y editable ahí mismo; lo hecho y lo que viene quedan en una línea. Al terminar uno, pasa solo al siguiente.
 - **¿Cómo te sientes hoy?** se cierra en una línea al contestarlo (o con **Saltar**) y se puede cambiar cuando quieras.
 - **Cada ejercicio pide lo suyo:** peso, reps y RPE; minutos en el cardio; segundos en la plancha; metros en las caminatas con carga.

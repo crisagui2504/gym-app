@@ -50,10 +50,12 @@ Si solo quieres entender o usar el sistema, empieza por el [`README.md`](README.
 - **Volumen que aprende** (`aprendizaje.py`): al cerrar cada ciclo, la encuesta de recuperación decide ±2 series por músculo (hasta ±4); la fuerza comparada con tus demás músculos deshace una subida que no sirvió.
 - **Selección de ejercicios** por estímulo de submúsculo, con topes por región, protección lumbar y rotación.
 - **Configuración:**
-  - 5 enfoques: Recomposición, Volumen, Definición, Powerbuilding y Fuerza;
+  - 6 enfoques: Recomposición, Volumen, Definición, Powerbuilding, Fuerza y Cardio + Recomposición (bajar grasa con carrera y cuerda);
   - 4 splits: Upper/Lower de 4 y 5 días, Push/Piernas/Pull y Full Body;
-  - duración de 60–120 min, deporte (por ejemplo básquetbol) y equipo disponible.
-- **Pesos realistas:** discos de 1.25 kg, tu lista de mancuernas y el paso de la máquina asistida.
+  - duración de 60–120 min, deporte (por ejemplo básquetbol) y equipo disponible;
+  - **entreno en casa con ligas:** sin el equipo del gym, el plan sale solo con ligas (tubos de 10-50 lb) y peso corporal, sin dominadas ni nada que pida una estación. El cardio es de carrera y cuerda: HIIT lejos de pierna y Zona 2 la víspera;
+  - **cambios programados por fecha** (`cambios_programados`): la config nueva entra sola el día indicado y, si cae a media semana, solo se rehacen los días que faltan.
+- **Pesos realistas:** discos de 1.25 kg, tu lista de mancuernas, el paso de la máquina asistida y las combinaciones reales de tus tubos de liga (10 lb = 4.5 kg).
 
 ### Lo que hace la parte de nutrición
 
@@ -225,6 +227,8 @@ copy .env.example .env
 `config_usuario.json` lo escribe el dashboard (pestaña Configuración). Contiene:
 
 - **Entreno:** enfoque, split, prioridades, peso, duración, equipo excluido, deporte, mancuernas, máquinas asistidas y tema.
+- **Casa y cardio:** `ligas_lb` (tus tubos en lb), `incluir_ligas`, `sin_estacion_gym` (sin barra fija, paralelas ni discos) y `cardio_modo` (`auto`, `carrera_cuerda` o `maquinas`).
+- **Cambios programados:** `cambios_programados` (lista de `{id, desde, hasta, config}`) y `config_anterior` (lo que había antes del cambio). El cambio se guarda el día que entra, en la corrida diaria. Se pospone o se cancela desde la pestaña Configuración.
 - **Nutrición:** ajuste de kcal y su fecha, alimentos excluidos, suplementos en el menú, presupuesto, adultos y niños, dieta, énfasis, estrategia, sobras, tiendas, refri (`menu_refrigerador`) y comidas libres (`menu_comidas_libres`, por ejemplo `"6:cena"`).
 - **Avisos:** `recordatorio_hora` (18 por defecto) y la marca del último enviado.
 
@@ -235,6 +239,7 @@ Comandos:
 ```powershell
 python dashboard.py               # http://127.0.0.1:8050  (o GymTracker.bat)
 python planificar.py              # calcula y sube la semana
+python planificar.py --tramo-cambio 2026-12-21   # semana en curso: sube solo los dias de un cambio a media semana
 python menu.py                    # imprime el menú de la semana
 python exportar_local.py          # baja historial y demás CSV
 ```
@@ -315,8 +320,8 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 
 | Módulo | Qué hace |
 |---|---|
-| `ejercicios_db.py` | 99 ejercicios con patrón, músculo, equipo, bloque y estímulo por submúsculo. |
-| `enfoques.py` | 5 enfoques (reps, técnicas, macros en g/kg, tendencia de peso objetivo) y 4 splits. |
+| `ejercicios_db.py` | 157 ejercicios (53 con liga) con patrón, músculo, equipo, bloque y estímulo por submúsculo. `SOLO_CASA` y las ligas nunca entran a un plan de gym. |
+| `enfoques.py` | 6 enfoques (reps, técnicas, macros en g/kg, tendencia de peso objetivo) y 4 splits. |
 | `generador.py` | Arma el plan: ganancia marginal por submúsculo, topes por región, bisagras axiales, rotación, deporte y duración. |
 | `planificar.py` | Motor semanal: semana del mesociclo (por semanas entrenadas; tras una pausa vuelve a S1), recorte por tiempo según volumen y prioridades y relleno del tiempo que sobra, descargas (rendimiento, bienestar), reingreso tras pausas (todas las series, carga −10 % y −5 %), progresión por ejercicio, redondeo a pesos reales, preferencias y encuesta. Sube el plan, la meta de nutrición y el menú. Incluye helpers de API y antibot. |
 | `entrenador.py` | `ModeloFuerza`: e1RM por ejercicio con RPE, tendencia, desentrenamiento y calibración. Con lastre cuenta tu cuerpo más el disco; un Rest-Pause sumado no infla el 1RM. |
@@ -325,7 +330,7 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | `volumen.py` | Series efectivas por músculo (las indirectas cuentan la mitad) contra MEV/MAV/MRV. Una serie final de Rest-Pause o Drop Set cuenta 1.5. |
 | `simulador.py` | Atleta virtual: 9 perfiles para medir al motor como entrenador. |
 | `aprendizaje.py` | Cuántas series te funcionan a ti: repasa tus ciclos completos (sin guardar nada) y decide ±2 series por músculo con tu encuesta. La fuerza, comparada contra tus demás músculos para descontar la fatiga, solo frena. |
-| `config_usuario.py` | `config_usuario.json` con sus valores por defecto. `mes_inicio` es el reinicio del mesociclo desde el dashboard y manda sobre `MES_INICIO`. |
+| `config_usuario.py` | `config_usuario.json` con sus valores por defecto. `mes_inicio` es el reinicio del mesociclo desde el dashboard y manda sobre `MES_INICIO`. Cambios por fecha: `config_para_fecha`, `aplicar_cambios_vencidos` y `vista` (planear una semana con su config sin escribirla). `cardio_de_carrera` es la regla única del cardio de carrera. |
 
 ### Nutrición
 
@@ -402,8 +407,8 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 |---|---|---|---|
 | `get_rutina_hoy.php` | GET | `fecha` (YYYY-MM-DD, opcional; hoy) | `{ok, fecha, semana_inicio, dia_semana, rutina: [{id, nombre_dia, bloque, orden, ejercicio, tecnica, series_objetivo, reps_min, reps_max, descanso_seg, peso_sugerido, notas}]}`. Es el plan más reciente con `semana_inicio` ≤ esa semana. |
 | `get_historial.php` | GET | `dias` (1–90, defecto 30) | `{ok, dias, series: [{fecha_entreno, ejercicio, tecnica, numero_serie, peso_kg, repeticiones, rpe}]}`, más recientes primero. |
-| `guardar_entreno.php` | POST | `{fecha_entreno, items: [{plan_id?, ejercicio, tecnica, numero_serie, peso_kg, repeticiones, rpe (1–10), notas?}]}` | `{ok, inserted}` |
-| `actualizar_plan.php` | POST | `{semana_inicio, rutina: [filas del plan]}` | Reemplaza la semana completa (DELETE + INSERT): `{ok, procesados, semana_inicio}` |
+| `guardar_entreno.php` | POST | `{fecha_entreno, items: [{plan_id?, ejercicio, tecnica, numero_serie, peso_kg, repeticiones, rpe (1–10), notas?}]}` | `{ok, inserted}`. Un `plan_id` que ya no existe se guarda sin enlace en vez de tumbar el guardado. |
+| `actualizar_plan.php` | POST | `{semana_inicio, rutina: [filas del plan], solo_dias?: [6, 7]}` | Reemplaza la semana completa (DELETE + INSERT) o, con `solo_dias`, solo esos días; los demás conservan sus id: `{ok, procesados, semana_inicio, solo_dias}` |
 | `exportar_csv.php` | GET | — | CSV del historial unido al plan: `id, fecha_entreno, ejercicio, tecnica, numero_serie, peso_kg, reps_hechas, rpe, tonelaje_serie, semana_inicio, dia_semana, nombre_dia, bloque, series_objetivo, reps_min, reps_max, peso_sugerido` |
 | `get_notas.php` | GET | — | `{ok, notas: [{ejercicio, notas, fecha_entreno}]}`: la última nota por ejercicio de los últimos 180 días |
 
