@@ -116,10 +116,11 @@ def _por_nombre() -> dict[str, db.Ejercicio]:
     return {_norm(e.nombre): e for e in db.EJERCICIOS}
 
 
-def sustituir_por_dolor(plan: list, dolor: dict[str, int]) -> tuple[list, list[str]]:
+def sustituir_por_dolor(plan: list, dolor: dict[str, int], permitido=None) -> tuple[list, list[str]]:
     """Cambia los ejercicios con dolor articular repetido por otro del MISMO
     patron que encaje en su bloque y no este ya ese dia. Antes que el resto de
-    la logica: el peso del sustituto sale del historial o de estimar_peso."""
+    la logica: el peso del sustituto sale del historial o de estimar_peso.
+    `permitido(ej)`: solo cambia por algo que tengas (en casa, nada de barra)."""
     if not dolor:
         return plan, []
     cat = _por_nombre()
@@ -137,6 +138,8 @@ def sustituir_por_dolor(plan: list, dolor: dict[str, int]) -> tuple[list, list[s
             letra = (f.bloque or "")[:1]
             if ej is not None:
                 for alt in db.por_patron(ej.patron, letra if letra in "ABC" else None):
+                    if permitido is not None and not permitido(alt):
+                        continue
                     if _norm(alt.nombre) not in usados_dia[f.dia] and _norm(alt.nombre) not in dolor:
                         cambio[clave] = alt.nombre
                         usados_dia[f.dia].add(_norm(alt.nombre))
@@ -312,10 +315,12 @@ def leer_preferencias_csv(carpeta) -> dict[str, str]:
         return {}
 
 
-def aplicar_preferencias(plan: list, prefs: dict[str, str]) -> tuple[list, list[str]]:
+def aplicar_preferencias(plan: list, prefs: dict[str, str], permitido=None) -> tuple[list, list[str]]:
     """Cambia cada ejercicio por el que elegiste "para siempre" en la app.
     Solo si el reemplazo existe en el catalogo, es del MISMO patron de movimiento
-    y no esta ya ese dia (evita un dia con dos veces el mismo ejercicio)."""
+    y no esta ya ese dia (evita un dia con dos veces el mismo ejercicio).
+    `permitido(ej)`: lo que se puede hacer donde entrenas; una preferencia del gym
+    no aplica en casa (y vuelve a aplicar al regresar)."""
     if not prefs:
         return plan, []
     cat = _por_nombre()
@@ -335,6 +340,8 @@ def aplicar_preferencias(plan: list, prefs: dict[str, str]) -> tuple[list, list[
         if not reemplazo:
             continue
         orig, alt = cat.get(n), cat.get(_norm(reemplazo))
+        if alt is not None and permitido is not None and not permitido(alt):
+            continue
         if orig is None or alt is None or alt.patron != orig.patron:
             if n not in descartadas:
                 descartadas.add(n)

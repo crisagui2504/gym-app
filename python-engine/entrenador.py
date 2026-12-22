@@ -191,12 +191,6 @@ def _es_extendida(tecnica) -> bool:
     return any(k in t for k in ("rest", "drop"))
 
 
-
-def _es_liga(ejercicio: str) -> bool:
-    from ejercicios_db import EJERCICIOS, nombre_canonico
-    n = str(nombre_canonico(ejercicio)).strip().lower()
-    return any(e.equipo == "liga" and e.nombre.lower() == n for e in EJERCICIOS)
-
 class ModeloFuerza:
     """Estado de fuerza por ejercicio a partir del historial."""
 
@@ -396,13 +390,8 @@ class ModeloFuerza:
             # 2016: el RPE es mas preciso cerca del fallo) -> se salta al peso
             # correcto; una cota inferior solo permite sondear
             fiable = est.rir_ultima is not None and est.rir_ultima <= RIR_FIABLE
-            lim_sub = (SUBIDA_MAX_FIABLE if fiable else
-                       SUBIDA_MAX_FACIL if facil else SUBIDA_MAX)
-            # Con ligas el escalon real es enorme (10 -> 20 lb = +100 %): con +10 % el
-            # peso no subiria nunca. Ahi se permite al menos +1 escalon. Solo ligas: en
-            # mancuernas chicas el tope de siempre ya funciona y cambiarlo movia planes.
-            techo = (max(ultimo_peso + paso, ultimo_peso * (1 + lim_sub))
-                     if ultimo_peso < 15.0 and _es_liga(ejercicio) else ultimo_peso * (1 + lim_sub))
+            techo = ultimo_peso * (1 + (SUBIDA_MAX_FIABLE if fiable else
+                                        SUBIDA_MAX_FACIL if facil else SUBIDA_MAX))
             suelo = ultimo_peso * (1 - bajada_max)
             if objetivo > techo:
                 objetivo, motivo = techo, motivo + (", subida grande limitada" if facil else ", subida limitada")

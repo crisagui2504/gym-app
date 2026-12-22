@@ -581,6 +581,11 @@ def es_de_casa(e: "Ejercicio") -> bool:
     return e.equipo == "liga" or e.nombre in SOLO_CASA
 
 
+def se_puede_en_casa(e: "Ejercicio") -> bool:
+    """Ligas, lo de casa y el peso corporal que no pide barra fija, paralelas ni discos."""
+    return es_de_casa(e) or (e.equipo == "peso_corporal" and e.nombre not in REQUIERE_ESTACION_GYM)
+
+
 # Ejercicios de peso_corporal que requieren estacion fija o accesorios de gym
 # (barra de dominadas, paralelas, banco lumbar, disco, rodillo o rueda). Cuando
 # entrenas en casa solo con ligas + anclaje de puerta + tobilleras, se filtran.

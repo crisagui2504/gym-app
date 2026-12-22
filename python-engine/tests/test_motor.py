@@ -2483,9 +2483,41 @@ _gym69 = [generar_plan({"enfoque": e, "split": s, "equipo_excluido": ex}, ciclo=
 check("en el gym nunca salen ligas ni lo de casa (aunque falte equipo)",
       not {f.ejercicio for p in _gym69 for f in p
            if (x := next((y for y in db.EJERCICIOS if y.nombre == f.ejercicio), None)) and db.es_de_casa(x)})
-from entrenador import _es_liga as _esl69
-check("el tope de +1 escalon solo aplica a ligas (mancuernas chicas como siempre)",
-      _esl69("Elevaciones Laterales con Liga (Pisando)") and not _esl69("Elevaciones Laterales Mancuernas"))
+# progresion con ligas: un tubo es un salto enorme (10 -> 20 lb = el doble)
+import entrenador as _ent69
+_LAT, _CURL = "Elevaciones Laterales con Liga (Pisando)", "Curl Martillo con Liga"
+def _h69(ej, kg, reps, rpe, dia="2026-12-30"):
+    return [{"fecha_entreno": pd.Timestamp(dia), "ejercicio": ej, "tecnica": "Tradicional", "numero_serie": i + 1,
+             "peso_kg": kg, "reps_hechas": reps, "rpe": rpe, "tonelaje_serie": kg * reps} for i in range(3)]
+def _sig69(ej, kg, reps, rpe, sem=2, rmin=15, rmax=20, bloque="C - Aislamiento"):
+    f = Fila(1, "Dia", bloque, 1, ej, "Tradicional", 3, rmin, rmax, 90, None, "")
+    r = pl.generar_filas(pd.DataFrame(_h69(ej, kg, reps, rpe)), "2027-01-04", sem, plan=[f], duracion_min=300)[0]
+    return r["peso_sugerido"], r["reps_min"], r["reps_max"], r["notas"] or ""
+pl._cfg = lambda: _casa
+_a69 = _sig69(_LAT, 4.5, 20, 8)
+check("20 laterales con 10 lb NO mandan a 20 lb: mismo tubo y mas reps", _a69[:3] == (4.5, 17, 22) and "Mismo tubo" in _a69[3], str(_a69))
+_b69 = _sig69(_CURL, 9.0, 30, 8)
+check("...y se cambia de tubo cuando el siguiente ya deja 8+ reps (20 -> 30 lb tras 30 reps)",
+      _b69[0] == 13.5 and _b69[1] == 8, str(_b69))
+_c69 = _sig69(_LAT, 4.5, 30, 8)
+check("...a las 30 reps con el siguiente aun lejos: tensar la liga", _c69[0] == 4.5 and _c69[2] == 30 and "tensala" in _c69[3], str(_c69))
+_d69b = _sig69(_CURL, 13.5, 5, 10)
+check("...y si con el tubo nuevo salen menos de 8, se regresa uno", _d69b[0] == 9.0, str(_d69b))
+check("...en la descarga no se mueve el tubo", _sig69("Press de Pecho con Liga (Anclaje Medio)", 18.0, 25, 7, sem=5, rmin=10, rmax=15, bloque="B - Volumen")[0] == 18.0)
+_imp69 = []
+for _ej, _rmin, _rmax, _base, _rm in ((_LAT, 15, 20, 4.5, 9.5), (_CURL, 15, 20, 9.0, 20.0), ("Press de Pecho con Liga (Anclaje Medio)", 10, 15, 18.0, 34.0)):
+    _hist, _l = [], date(2026, 12, 28)
+    for _w in range(10):
+        _f = Fila(1, "Dia", "C - Aislamiento", 1, _ej, "Tradicional", 3, _rmin, _rmax, 90, _base, "")
+        _r = pl.generar_filas(pd.DataFrame(_hist), _l.isoformat(), _w % 4 + 1, plan=[_f], duracion_min=300)[0]
+        _p = _ent69.reps_con(_rm, _r["peso_sugerido"], 8.0)
+        if _p < 8:
+            _imp69.append((_ej, _w, _r["peso_sugerido"], round(_p)))
+        _n = max(1, min(int(_p), _r["reps_max"]))
+        _hist += _h69(_ej, _r["peso_sugerido"], _n, 8 if _p <= _r["reps_max"] else 6, _l.isoformat())
+        _l += timedelta(days=7)
+check("simulado 10 semanas: nunca pide un tubo con el que no salgan 8 reps (antes rebotaba a 0)", not _imp69, str(_imp69))
+pl._cfg = _cfgp69
 _m69 = nut69.metas({"enfoque": "cardio_recomposicion", "peso_corporal": 80})
 _d69 = nut69.kcal_por_dia({**_casa, "peso_corporal": 80})
 check("cardio_recomposicion a 80 kg: proteina 2.0-2.4 g/kg = 160-192 g", (_m69["proteina_min"], _m69["proteina_max"]) == (160, 192), str(_m69))
@@ -2556,6 +2588,73 @@ check("...y lunes a viernes quedan EXACTOS a lo ya subido",
       [f for f in _unida70 if f["dia_semana"] < 6] == [f for f in _semana70 if f["dia_semana"] < 6])
 check("una semana sin cambio a media semana no se toca",
       pl.tramo_cambio_media_semana(pd.DataFrame(), date(2026, 12, 28), _gym70) == (None, []))
+
+print()
+print("== 71. Cardio que progresa, prueba S1/S4, anclaje y dolor en casa ==")
+import re as _re71
+import cardio as car
+import prueba_ligas as prl
+_l71 = date(2027, 1, 7)
+def _corre(ej, minutos, dia): return pd.DataFrame([{"ejercicio": ej, "fecha_entreno": pd.Timestamp(dia), "reps_hechas": minutos, "peso_kg": 0, "tecnica": "Zona 2", "rpe": 5}])
+check("sin registros, parte del nivel mas conservador (15-20 min)", car.prescribir(car.CONTINUA, 1, None, _l71, {})[:2] == (15, 20))
+check("...y cada nivel arranca donde toca", [car.prescribir(car.CONTINUA, 1, None, _l71, {"cardio_nivel": n})[1] for n in car.NIVELES] == [20, 28, 40])
+check("trote: nunca mas de +10 % sobre tu sesion mas larga de 30 dias",
+      all(car.prescribir(car.CONTINUA, s, _corre(car.CONTINUA, m, "2026-12-31"), _l71, {})[1] <= m * 1.10 + 1e-9 for m in range(10, 60) for s in (2, 3, 4)))
+check("...lo que corriste hace mas de 30 dias ya no cuenta", car.prescribir(car.CONTINUA, 2, _corre(car.CONTINUA, 45, "2026-11-20"), _l71, {})[1] == 20)
+check("...si corriste mas de lo pedido, parte de lo que de verdad corriste", car.prescribir(car.CONTINUA, 2, _corre(car.CONTINUA, 35, "2026-12-31"), _l71, {})[1] == 38)
+_i71 = [car.prescribir(car.INTERVALOS, 1, None, _l71, {})]
+for _s in (2, 3, 4):
+    _i71.append(car.prescribir(car.INTERVALOS, _s, _corre(car.INTERVALOS, _i71[-1][1], "2026-12-31"), _l71, {}))
+_rondas = [int(_re71.search(r"Rondas (\d+) x 60/120 s", x[2]).group(1)) for x in _i71]
+check("intervalos: una ronda mas por semana (5, 6, 7, 8)", _rondas == [5, 6, 7, 8], str(_rondas))
+check("...los minutos cuadran con las rondas que lee la app", [x[1] for x in _i71] == [round(8 + 3 * r) for r in _rondas])
+check("la descarga tambien baja el cardio", all(car.prescribir(e, 5, _corre(e, m, "2026-12-31"), _l71, {})[1] < m
+      for e, m in ((car.CONTINUA, 30), (car.INTERVALOS, 32), (car.CUERDA, 10))))
+check("las maquinas de cardio del gym no se tocan", car.prescribir("Eliptica", 1, None, _l71, {}) is None)
+pl._cfg = lambda: _casa
+_f71 = pl.generar_filas(pd.DataFrame(), "2026-12-28", 1, plan=_pc69[0], duracion_min=90)
+check("el plan de casa lleva las rondas en la nota y cabe en la columna",
+      sum("Rondas " in (f["notas"] or "") for f in _f71) == 3 and all(len(f["notas"] or "") <= 255 for f in _f71))
+def _cambios71(filas):
+    n = 0
+    for d in range(1, 8):
+        a = [x for x in (pl._anclaje(f["ejercicio"]) for f in filas if f["dia_semana"] == d) if x]
+        n += sum(x != y for x, y in zip(a, a[1:]))
+    return n
+_orig71, pl._ordenar_por_anclaje = pl._ordenar_por_anclaje, lambda f: f
+_sin71 = pl.generar_filas(pd.DataFrame(), "2026-12-28", 1, plan=_pc69[0], duracion_min=90)
+pl._ordenar_por_anclaje = _orig71
+check("ordenado por anclaje: menos cambios en la puerta y los mismos ejercicios y series",
+      _cambios71(_f71) < _cambios71(_sin71)
+      and sorted((f["dia_semana"], f["ejercicio"], f["tecnica"] or "", f["series_objetivo"]) for f in _f71)
+      == sorted((f["dia_semana"], f["ejercicio"], f["tecnica"] or "", f["series_objetivo"]) for f in _sin71), f"{_cambios71(_sin71)} -> {_cambios71(_f71)}")
+check("...los Bloques A y B no se mueven", [(f["dia_semana"], f["orden"], f["ejercicio"]) for f in _f71 if f["bloque"][0] in "AB"]
+      == [(f["dia_semana"], f["orden"], f["ejercicio"]) for f in _sin71 if f["bloque"][0] in "AB"])
+_ss71 = [f["ejercicio"] for f in _f71 if f["dia_semana"] == 3 and "Superserie" in (f["tecnica"] or "")]
+_o71 = [f["ejercicio"] for f in _f71 if f["dia_semana"] == 3]
+check("...y una superserie sigue junta", len(_ss71) == 2 and abs(_o71.index(_ss71[0]) - _o71.index(_ss71[1])) == 1, str(_ss71))
+import feedback as fbk71
+_press = pl._norm("Press de Pecho con Liga (Anclaje Medio)")
+_pd71, _ = fbk71.sustituir_por_dolor(_pc69[0], {_press: 9}, permitido=pl._se_puede)
+_eq71 = {next(x for x in db.EJERCICIOS if x.nombre == f.ejercicio).equipo for f in _pd71 if f.bloque[0] in "ABC"}
+check("dolor en casa: se cambia por otra liga, nunca por barra o maquina",
+      _eq71 <= {"liga", "peso_corporal"} and not any(pl._norm(f.ejercicio) == _press for f in _pd71), str(_eq71))
+_pp71, _ = fbk71.aplicar_preferencias(_pc69[0], {pl._norm("Plancha Frontal"): "Crunch en Polea Alta"}, permitido=pl._se_puede)
+check("'usar siempre' del gym no mete una polea en casa", not any(f.ejercicio == "Crunch en Polea Alta" for f in _pp71))
+# prueba S1 vs S4
+_top71 = "Remo Sentado con Liga (Anclaje Bajo)"
+def _sesion71(dia, kg, reps, rpe, tec="Top Set"):
+    return {"fecha_entreno": pd.Timestamp(dia), "ejercicio": _top71, "tecnica": tec, "numero_serie": 1, "peso_kg": kg, "reps_hechas": reps, "rpe": rpe, "tonelaje_serie": kg * reps}
+_h71 = pd.DataFrame([_sesion71("2026-12-28", 18.0, 12, 8), _sesion71("2027-01-04", 18.0, 14, 8), _sesion71("2027-01-11", 22.5, 10, 8)])
+_plan71 = [f for f in _pc69[0] if f.ejercicio == _top71]
+_s4 = [f for f in pl.generar_filas(_h71, "2027-01-18", 4, plan=_plan71, duracion_min=300)]
+_pr71 = [f for f in _s4 if "PRUEBA" in (f["notas"] or "")]
+check("S4: vuelve el tubo de la S1 (40 lb) con lo que hiciste entonces", len(_pr71) == 1 and _pr71[0]["peso_sugerido"] == 18.0 and "12 a RPE 8" in _pr71[0]["notas"], str([(f["tecnica"], f["peso_sugerido"], f["notas"][:60]) for f in _s4]))
+check("...solo en la S4", not any("PRUEBA" in (f["notas"] or "") for f in pl.generar_filas(_h71, "2027-01-18", 3, plan=_plan71, duracion_min=300)))
+_c71 = prl.comparar(pd.concat([_h71, pd.DataFrame([_sesion71("2027-01-18", 18.0, 17, 9, "Back-off")])], ignore_index=True), date(2026, 12, 28), pl._es_liga)
+check("comparar: 12@8 contra 17@9 con el mismo tubo = +4, avanzaste", len(_c71) == 1 and _c71[0]["dif"] == 4 and _c71[0]["veredicto"] == "avanzaste", str(_c71))
+check("...y 'pendiente' mientras no llegue la S4", prl.comparar(_h71, date(2026, 12, 28), pl._es_liga)[0]["veredicto"] == "pendiente")
+pl._cfg = _cfgp69
 
 print()
 if FALLOS:

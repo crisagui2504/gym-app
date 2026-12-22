@@ -161,7 +161,8 @@ _r = _cli.post("/_dash-update-component", json={
               {"id": "cfg-duracion", "property": "value", "value": 60},
               {"id": "cfg-equipo", "property": "value", "value": []},
               {"id": "cfg-cardio", "property": "value", "value": "auto"},
-              {"id": "cfg-ligas", "property": "value", "value": []}],
+              {"id": "cfg-ligas", "property": "value", "value": []},
+              {"id": "cfg-nivel", "property": "value", "value": "medio"}],
     "changedPropIds": ["cfg-guardar.n_clicks"]})
 _sc = _r.headers.get("Set-Cookie", "")
 check("en demo, guardar la configuracion la pone en la cookie de la demo",

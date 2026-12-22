@@ -21,6 +21,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 from dash import Dash, Input, Output, State, dash_table, dcc, html, callback
 
+import cardio
 from config_usuario import cargar_config, guardar_config
 from enfoques import ENFOQUES, SPLITS, MUSCULOS_PRIORIZABLES, EQUIPOS_FILTRABLES
 from generador import generar_plan
@@ -536,6 +537,39 @@ def _ajuste_aprendido(df: pd.DataFrame, objetivo: date, inicio: date, encuesta) 
     import aprendizaje
     from planificar import volumen_aprendido
     return aprendizaje.ajustes(volumen_aprendido(df, objetivo, inicio, encuesta))
+
+
+def _panel_prueba_ligas(df: pd.DataFrame) -> html.Div | None:
+    """S1 contra S4 con el mismo tubo (prueba_ligas.py). None si el ciclo no lleva ligas."""
+    if _es_demo():
+        return None
+    try:
+        import prueba_ligas as prl
+        from planificar import _es_liga, inicio_configurado, texto_tubos
+        res = prl.comparar(df, inicio_configurado(), _es_liga)
+    except Exception as e:  # noqa: BLE001
+        print(f"Prueba de ligas no disponible ({e.__class__.__name__}).")
+        return None
+    if not res:
+        return None
+    color = {"avanzaste": ACCENT, "bajaste": WARN}
+    celda = {"padding": "6px 10px", "fontSize": "13px", "textAlign": "left"}
+    def m(x):
+        return "—" if not x else f"{x['reps']} reps a RPE {x['rpe']:.0f}"
+    return _card([
+        html.Div("🪢 ¿Avanzaste con las ligas?", style={"color": ACCENT, "fontWeight": "700", "fontSize": "14px", "marginBottom": "6px"}),
+        html.P("Los kilos de una liga no se comparan con los del gym. Aquí se compara lo mismo contra lo mismo: "
+               "cuántas reps te salían con cada tubo en la S1 y cuántas en la S4. Hasta 2 reps de diferencia es ruido.",
+               style={"color": MUTED, "fontSize": "13px"}),
+        html.Div(html.Table([
+            html.Thead(html.Tr([html.Th(x, style={**celda, "color": MUTED}) for x in ("Ejercicio", "Tubos", "S1", "S4", "Cambio")])),
+            html.Tbody([html.Tr([
+                html.Td(r["ejercicio"], style={**celda, "color": TEXT}), html.Td(texto_tubos(r["peso"]), style=celda),
+                html.Td(m(r["s1"]), style=celda), html.Td(m(r["s4"]), style=celda),
+                html.Td("pendiente" if r["dif"] is None else f"{r['veredicto']} ({r['dif']:+.0f})",
+                        style={**celda, "color": color.get(r["veredicto"], MUTED), "fontWeight": "700"})]) for r in res]),
+        ], style={"width": "100%", "color": TEXT, "borderCollapse": "collapse"}), style={"overflowX": "auto"}),
+    ], {"marginBottom": "16px"})
 
 
 def _panel_aprendido(df: pd.DataFrame) -> html.Div | None:
@@ -1471,6 +1505,14 @@ def _tab_config_children(estado: str = "real") -> html.Div:
                         id="cfg-cardio", clearable=False, className="dash-dropdown", style=_DD_STYLE),
                 ], style={"flex": "1", "minWidth": "200px"}),
                 html.Div([
+                    html.Label("¿Cuánto corres hoy?", style=_LABEL_STYLE),
+                    dcc.Dropdown(options=[{"label": n["nombre"], "value": k} for k, n in cardio.NIVELES.items()],
+                                 value=cfg.get("cardio_nivel") or "empezando",
+                                 id="cfg-nivel", clearable=False, className="dash-dropdown", style=_DD_STYLE),
+                    html.Div("Solo es el punto de partida: después manda lo que registres (máximo +10 % por semana).",
+                             style={"color": MUTED, "fontSize": "11.5px", "marginTop": "4px"}),
+                ], style={"flex": "1", "minWidth": "200px"}),
+                html.Div([
                     html.Label("Ligas de resistencia", style=_LABEL_STYLE),
                     dcc.Checklist(id="cfg-ligas", options=[{"label": " Incluir ligas en el plan", "value": "si"}],
                                   value=["si"] if cfg.get("incluir_ligas") else [],
@@ -2039,6 +2081,7 @@ def _build_layout(df: pd.DataFrame, estado: str) -> html.Div:
         dcc.Tab(label="Volumen", style=_TAB_STYLE, selected_style=_TAB_SELECTED_STYLE,
             children=html.Div([
                 *([_pe] if (_pe := _panel_encuesta()) else []),
+                *([_pl] if (_pl := _panel_prueba_ligas(df)) else []),
                 *([_pa] if (_pa := _panel_aprendido(df)) else []),
                 _card(dcc.Graph(figure=_fig_volumen_musculo(df), config={"displayModeBar": False})),
                 _card([
@@ -2409,9 +2452,10 @@ app.clientside_callback(
     State("cfg-equipo", "value"),
     State("cfg-cardio", "value"),
     State("cfg-ligas", "value"),
+    State("cfg-nivel", "value"),
     prevent_initial_call=True,
 )
-def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equipo, cardio="auto", ligas=None):
+def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equipo, modo_cardio="auto", ligas=None, nivel=None):
     if _es_demo():
         import demo_motor
         from dash import callback_context
@@ -2429,7 +2473,8 @@ def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equi
         "peso_corporal": peso or 75,
         "duracion_min": duracion or 90,
         "equipo_excluido": equipo or [],
-        "cardio_modo": cardio or "auto",
+        "cardio_modo": modo_cardio or "auto",
+        "cardio_nivel": nivel if nivel in cardio.NIVELES else "empezando",
         "incluir_ligas": bool(ligas),
     }
     guardar_config(cfg)

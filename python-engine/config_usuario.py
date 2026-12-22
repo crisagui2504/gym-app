@@ -60,6 +60,7 @@ DEFAULT_CONFIG: dict = {
     "incluir_ligas": False,     # True = incluye ligas aunque no excluyas todo el gym
     "sin_estacion_gym": None,   # True = filtra dominadas/paralelas/banco lumbar/discos; None = auto si excluyes todo el gym
     "cardio_modo": "auto",      # "auto" | "carrera_cuerda" | "maquinas"
+    "cardio_nivel": "empezando",  # de donde parte la carrera sin registros: "empezando" | "medio" | "corredor" (cardio.py)
     # Cambios programados por fecha: [{"id": "...", "desde": "YYYY-MM-DD", "hasta": "YYYY-MM-DD", "aplicado": False, "config": {...}}]
     "cambios_programados": [],
     "config_anterior": None,

@@ -641,6 +641,15 @@ def _en_casa() -> bool:
     return _sin_estacion(frozenset(c.get("equipo_excluido") or []), c)
 
 
+def _se_puede(ej) -> bool:
+    """Si ese ejercicio del catalogo se puede hacer donde entrenas hoy."""
+    from ejercicios_db import es_de_casa, se_puede_en_casa
+    if _en_casa():
+        return se_puede_en_casa(ej)
+    c = _cfg()
+    return ej.equipo not in (c.get("equipo_excluido") or []) and (bool(c.get("incluir_ligas")) or not es_de_casa(ej))
+
+
 def _es_lastre(ejercicio: str) -> bool:
     """Ejercicio de peso corporal libre (no en maquina asistida): cuando peso_kg > 0,
     ese peso es LASTRE externo y la masa real levantada es peso_corporal + lastre."""
@@ -807,6 +816,69 @@ def peso_volumen(fila: Fila, lp, micro) -> float | None:
     return redondear(peso)
 
 
+# ── Progresion con ligas ─────────────────────────────────────────────────────
+# Un tubo de 10 lb es un escalon enorme: de 10 a 20 lb la carga se DUPLICA. La
+# doble progresion de siempre ("cerraste el rango -> +1 escalon") mandaba de 20
+# laterales con 10 lb a 15-20 con 20 lb, por encima del 1RM estimado. Aqui manda
+# cuantas reps saldrian con el tubo siguiente; mientras no alcancen, se progresa
+# en reps con el mismo (Chaves 2024: reps o carga, mismas ganancias; Lopez 2021:
+# la hipertrofia no depende de la carga si la serie llega cerca del fallo).
+REPS_PISO_LIGA = 8        # menos que esto con el tubo nuevo: todavia no toca
+REPS_LARGAS_LIGA = 25     # desde aqui basta con que el siguiente deje en 8+
+REPS_TOPE_LIGA = 30       # mas largo ya es resistencia: toca tensar la liga
+
+
+def carga_liga(ejercicio: str, lp: tuple, modelo, rpe_obj: float, reps_min: int, reps_max: int,
+               umbral: float = 8) -> tuple[float, int, int, str]:
+    """(peso, reps_min, reps_max, nota) de un ejercicio con liga, desde la ultima
+    marca `lp` = (peso, reps, rpe). `umbral`: RPE hasta el que la serie cuenta como
+    ganada (8; 9 en el Top Set)."""
+    import entrenador as _ent
+    combos = combinaciones_ligas_kg() or [cargable(ejercicio, lp[0]) or lp[0]]
+    reps, rpe = int(lp[1] or 0), float(lp[2] or 8)
+    tubo = min(combos, key=lambda c: (abs(c - lp[0]), c))
+    est = modelo.estado(ejercicio)
+    if est is not None and modelo.rpe_ok:
+        e1rm = est.tendencia
+    else:
+        e1rm = tubo / _ent.pct_1rm(max(1, reps) + max(0.0, 10 - rpe) + (modelo.sesgo if rpe < 10 else 0.0))
+
+    def saldrian(c: float) -> float:
+        return _ent.reps_con(e1rm, c, rpe_obj, modelo.sesgo)
+
+    piso = min(REPS_PISO_LIGA, reps_min)
+    arriba = [c for c in combos if c > tubo + 1e-6]
+    if arriba and reps >= piso:
+        exige = piso if reps >= REPS_LARGAS_LIGA else reps_min
+        # como mucho un tubo mas, o +30 % si ya cargas varios (el tope de siempre)
+        tope = max(arriba[0], tubo * (1 + _ent.SUBIDA_MAX_FIABLE))
+        caben = [c for c in arriba if c <= tope + 1e-6 and saldrian(c) >= exige]
+        if caben:
+            r = saldrian(caben[-1])
+            rango = (reps_min, reps_max) if r >= reps_min else (piso, max(piso + 4, int(r) + 2))
+            return caben[-1], *rango, f"Ya puedes con {texto_tubos(caben[-1])}: te saldrian unas {min(int(r), REPS_TOPE_LIGA)} reps."
+    if reps < piso:
+        menos = [c for c in combos if c < tubo - 1e-6]
+        if menos:
+            caben = [c for c in menos if saldrian(c) >= reps_min]
+            return (caben[-1] if caben else menos[-1]), reps_min, reps_max, "Un tubo menos para volver al rango."
+        return tubo, piso, reps_max, "Es tu tubo mas ligero: acerca el anclaje o pisa mas cerrado para aflojarla."
+    if reps < reps_min:                      # recien cambiado de tubo: subir reps poco a poco
+        return tubo, max(piso, reps), max(reps + 4, piso + 4), ""
+    ganada = rpe <= umbral
+    # +2 reps, mas las que sobraron hasta el RPE objetivo (a RPE 5 sobran 3)
+    mas = 2 + int(max(0.0, umbral - rpe)) if ganada else 0
+    tope_reps = max(reps_max, min(REPS_TOPE_LIGA, reps + mas))
+    if ganada and reps >= REPS_TOPE_LIGA:
+        return tubo, max(reps_min, REPS_LARGAS_LIGA), REPS_TOPE_LIGA, (
+            "Tope de reps con este tubo y el siguiente aun es demasiado: tensala mas "
+            "(pisa mas abierto o alejate un paso del anclaje).")
+    nota = ""
+    if ganada and tope_reps > reps_max and arriba:
+        nota = f"Mismo tubo y mas reps: con {texto_tubos(arriba[0])} aun te quedarias corto."
+    return tubo, (reps_min if tope_reps == reps_max else max(reps_min, tope_reps - 5)), tope_reps, nota
+
+
 def nota_semana(semana: int) -> str:
     return {
         1: "S1: establece tu base, no al maximo absoluto.",
@@ -934,7 +1006,9 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
     df = a_carga_real(df, _asist, _pc)
     ultima, record, estancados = ultimas_y_records(df, hoy=date.fromisoformat(semana_inicio))
     # el "entrenador": 1RM estimado por ejercicio con RPE (ver entrenador.py)
+    import cardio as _cardio
     import entrenador as _ent
+    import prueba_ligas as _prueba
     # hoy: hasta donde mira el modelo. Por defecto el lunes de la semana (plan
     # semanal); la replanificacion diaria pasa el dia en curso
     modelo = _ent.ModeloFuerza(df, hoy or date.fromisoformat(semana_inicio), peso_corporal=_pc)
@@ -953,10 +1027,10 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
     if plan is None:
         plan = obtener_plan()
     # "Usar siempre" de la app: primero tus preferencias...
-    plan, _pref = _fb.aplicar_preferencias(plan, preferencias or {})
+    plan, _pref = _fb.aplicar_preferencias(plan, preferencias or {}, permitido=_se_puede)
     _avisos.extend(_pref)
     # ...y el dolor articular repetido cambia el ejercicio SIEMPRE (tambien en deload)
-    plan, _cambios = _fb.sustituir_por_dolor(plan, dolor or {})
+    plan, _cambios = _fb.sustituir_por_dolor(plan, dolor or {}, permitido=_se_puede)
     _avisos.extend(_cambios)
 
     # semana efectiva para la logica de progresion: deload (S5) usa S4 como referencia
@@ -1037,9 +1111,27 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         # reingreso SI: el modelo ve todo tu historial reciente (no solo la ultima
         # serie de ese tipo, que puede ser de hace meses) y luego se le quita el
         # 10 % o el 5 %.
+        _liga_reps = None
+        _con_marca = bool(_es_liga(f.ejercicio) and lp and lp[0] and lp[0] > 0 and f.reps_max and f.tecnica)
+        if _con_marca and semana == 5:
+            peso = cargable(f.ejercicio, lp[0])           # descarga: los mismos tubos
+        elif _con_marca:
+            peso, _rmin, _rmax, _nl = carga_liga(
+                f.ejercicio, lp, modelo, rpe_objetivo(f.tecnica, semana_prog), f.reps_min or 8, f.reps_max,
+                umbral=9 if _es(f.tecnica, "top set") else 8)
+            _liga_reps = (_rmin, _rmax)
+            if _nl:
+                nota = f"{_nl} {nota or ''}".strip()
+        if _con_marca:
+            if _es(f.tecnica, "top set"):
+                top_del_dia[(f.dia, _norm(f.ejercicio))] = peso
+            elif _es(f.tecnica, "back-off", "back off"):
+                _ts = top_del_dia.get((f.dia, _norm(f.ejercicio)))
+                if _ts and peso > _ts:
+                    peso, _liga_reps = _ts, None
         _tiene_lastre_prev = (_es_lastre(f.ejercicio) and modelo.estado(f.ejercicio) is not None
                               and ((lp and (lp[0] or 0) > 0) or top_del_dia.get((f.dia, _norm(f.ejercicio)))))
-        if (semana != 5 and ((peso and peso > 0) or _tiene_lastre_prev) and f.tecnica and f.reps_max
+        if (not _con_marca and semana != 5 and ((peso and peso > 0) or _tiene_lastre_prev) and f.tecnica and f.reps_max
                 and _es(f.tecnica, "top set", "back-off", "back off", "tradicional", "amrap",
                         "drop", "rest-pause", "rest pause", "superserie")):
             _ult = lp[0] if lp and lp[0] and lp[0] > 0 else None
@@ -1106,6 +1198,7 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
             calibrados.add((f.ejercicio, ))
             nota = (f"{_ent.NOTA_CALIBRAR} en la ULTIMA serie haz todas las reps que puedas "
                     f"dejando 1-2 en reserva y anota el RPE real (el motor ajusta tu peso con eso). "
+                    f"{'En la S4 repites con estos tubos para comparar. ' if semana == 1 and _es_liga(f.ejercicio) and _es(f.tecnica, 'top set') else ''}"
                     f"{nota or ''}").strip()
 
         # ── POR QUE no subio la carga ────────────────────────────────────────
@@ -1114,7 +1207,7 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         # y no habia forma de saber que la causa era el propio esfuerzo: uno
         # entrena mas duro para progresar y eso es justo lo que lo impide.
         # No se avisa en deload ni en reingreso: ahi la carga baja a proposito.
-        if (semana != 5 and not _fase and lp and f.tecnica and f.reps_max
+        if (semana != 5 and not _fase and lp and f.tecnica and f.reps_max and not _con_marca
                 and not _es(f.tecnica, "back-off", "back off")
                 and f.bloque not in ("Cardio", "Descanso")):
             umbral = 9 if _es(f.tecnica, "top set") else 8
@@ -1127,7 +1220,25 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         # Sin carga externa la unica sobrecarga es hacer mas reps: si el rango
         # se completo lejos del fallo, el rango objetivo sube (hasta 30 reps;
         # despues, lastre).
-        reps_min_out, reps_max_out = f.reps_min, f.reps_max
+        reps_min_out, reps_max_out = _liga_reps or (f.reps_min, f.reps_max)
+
+        # ── Cardio de carrera y cuerda: sale de lo que ya corriste (cardio.py) ──
+        if f.bloque == "Cardio":
+            _c = _cardio.prescribir(f.ejercicio, semana, df,
+                                    date.fromisoformat(semana_inicio) + timedelta(days=int(f.dia) - 1), _cfg())
+            if _c:
+                reps_min_out, reps_max_out, nota = _c
+
+        # ── Prueba S1 vs S4 con el mismo tubo (prueba_ligas.py) ──────────────
+        if semana == 4 and not _fase and _es_liga(f.ejercicio) and peso and _es(f.tecnica, "top set", "back-off", "back off"):
+            _m1 = _prueba.marca_s1(df, f.ejercicio, date.fromisoformat(semana_inicio))
+            _top = top_del_dia.get((f.dia, _norm(f.ejercicio)))
+            _toca = _m1 and _top and (abs(_m1["peso"] - _top) < 0.3 if _es(f.tecnica, "top set") else _m1["peso"] < _top - 0.3)
+            if _toca:
+                peso = _m1["peso"]
+                reps_min_out, reps_max_out = max(REPS_PISO_LIGA, _m1["reps"]), max(REPS_PISO_LIGA + 4, min(REPS_TOPE_LIGA, _m1["reps"] + 6))
+                nota = (f"PRUEBA con el tubo de la S1 ({texto_tubos(peso)}): ahi hiciste {_m1['reps']} a RPE {_m1['rpe']:.0f}. "
+                        f"En la ultima serie haz todas las que puedas dejando 1-2. {nota or ''}").strip()
         if (semana != 5 and lp and (lp[0] or 0) <= 0 and not peso and f.reps_max
                 and f.bloque not in ("Cardio", "Descanso")
                 and lp[1] >= f.reps_max and lp[2] <= 8):
@@ -1223,6 +1334,58 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
     # series imposibles subian de 6 % a 10 %).
     if semana != 5 and _fase != 1 and modelo.rpe_ok:
         _rellenar_duracion(filas, int(duracion_min), ajustes=_ajustes, dolor=dolor, ritmo=ritmo, personal=_personal)
+    return _ordenar_por_anclaje(filas)
+
+
+def _anclaje(ejercicio: str) -> str | None:
+    """A que altura va la liga en la puerta (None: no usa la puerta). Las tobilleras van abajo."""
+    m = re.search(r"\((?:Anclaje (Alto|Medio|Bajo)|(Tobillera))\)", ejercicio)
+    return (m.group(1) or "Bajo") if m else None
+
+
+def _ordenar_por_anclaje(filas: list[dict]) -> list[dict]:
+    """Ordena los aislamientos (Bloque C) de cada dia para mover menos el anclaje de
+    la puerta. Los Bloques A y B no se tocan (ahi el orden SI importa), una
+    superserie viaja junta y el antebrazo se queda al final (cansa el agarre)."""
+    import itertools
+    from ejercicios_db import ANTEBRAZO
+    for dia in {f["dia_semana"] for f in filas}:
+        del_dia = sorted((f for f in filas if f["dia_semana"] == dia), key=lambda f: f["orden"])
+        if not any(_es_liga(f["ejercicio"]) for f in del_dia):
+            continue
+        c = [f for f in del_dia if (f["bloque"] or "").startswith("C -")]
+        grupos: list[list[dict]] = []
+        for f in c:
+            ss = "superserie" in _norm(f["tecnica"] or "")
+            if grupos and (grupos[-1][-1]["ejercicio"] == f["ejercicio"]
+                           or (ss and "superserie" in _norm(grupos[-1][-1]["tecnica"] or "") and len({x["ejercicio"] for x in grupos[-1]}) < 2)):
+                grupos[-1].append(f)
+            else:
+                grupos.append([f])
+        def _ante(g: list[dict]) -> bool:
+            ej = _catalogo().get(_norm(g[0]["ejercicio"]))
+            return ej is not None and ej.patron == ANTEBRAZO
+        mover, fijos = [g for g in grupos if not _ante(g)], [g for g in grupos if _ante(g)]
+        if not 2 <= len(mover) <= 6:
+            continue
+        antes = [_anclaje(f["ejercicio"]) for f in del_dia if f not in c and not (f["bloque"] or "").startswith("C") ]
+        previo = next((a for a in reversed(antes) if a), None)
+
+        def cambios(orden) -> int:
+            n, actual = 0, previo
+            for i in orden:
+                for f in mover[i]:
+                    a = _anclaje(f["ejercicio"])
+                    if a and a != actual:
+                        n, actual = n + (actual is not None), a
+            return n
+        # el orden del generador gana los empates (permutations va en orden lexicografico)
+        mejor = min(itertools.permutations(range(len(mover))), key=cambios)
+        if cambios(mejor) < cambios(range(len(mover))):
+            huecos = sorted(f["orden"] for f in c)
+            for f, o in zip([f for i in mejor for f in mover[i]] + [f for g in fijos for f in g], huecos):
+                f["orden"] = o
+    filas.sort(key=lambda f: (f["dia_semana"], f["orden"]))
     return filas
 
 

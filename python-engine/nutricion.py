@@ -160,8 +160,9 @@ def gasto_actividad(cfg: dict, tipo: str) -> float:
     elif tipo == "deporte":
         horas = float((cfg.get("deporte") or {}).get("minutos") or 60) / 60
     elif tipo == "cardio":
-        horas = MIN_CARDIO / 60
+        from cardio import minutos_dia
         from config_usuario import cardio_de_carrera
+        horas = (minutos_dia(cfg) if cardio_de_carrera(cfg) else MIN_CARDIO) / 60
         # trote/intervalos/cuerda ~7 MET (Compendio de Ainsworth: "jogging, general")
         met_c = MET_CARRERA if cardio_de_carrera(cfg) else MET["cardio"]
         return (met_c - 1) * peso * horas
