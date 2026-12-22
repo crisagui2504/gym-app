@@ -1314,6 +1314,54 @@ def _kpi_card(titulo: str, valor: str, icono: str = "") -> html.Div:
 _DD_STYLE = {"marginTop": "6px"}
 
 
+def _cambio_vigente(cfg: dict) -> dict | None:
+    """El cambio programado que todavia cuenta: pendiente o activo, no cancelado."""
+    for c in cfg.get("cambios_programados") or []:
+        if isinstance(c, dict) and not c.get("cancelado") and not c.get("finalizado"):
+            return c
+    return None
+
+
+def _panel_cambio_programado(cfg: dict) -> html.Div:
+    """Aviso del cambio por fecha (ej. ligas + cardio desde el 26-dic) con
+    posponer y cancelar mientras no haya entrado. Siempre existe (oculto si no
+    hay cambio) para que sus botones tengan callback."""
+    c = _cambio_vigente(cfg) if not _es_demo() else None
+    if not c:
+        return html.Div(id="cfg-cambio", style={"display": "none"}, children=[
+            html.Button(id="cfg-cambio-posponer"), dcc.ConfirmDialogProvider(html.Button(), id="confirmar-cancelar-cambio"),
+            html.Div(id="cfg-cambio-estado")])
+    nuevo = c.get("config") or {}
+    enf = ENFOQUES.get(nuevo.get("enfoque"))
+    spl = SPLITS.get(nuevo.get("split"))
+    partes = [x for x in (enf.nombre if enf else None, spl.nombre if spl else None) if x]
+    if nuevo.get("incluir_ligas") or "liga" in str(nuevo.get("equipo_excluido")):
+        partes.append("con ligas")
+    hasta = f" hasta el {c['hasta']}" if c.get("hasta") else " sin fecha de fin"
+    activo = bool(c.get("aplicado"))
+    titulo = (f"📅 Activo desde el {c.get('desde')}{hasta}" if activo
+              else f"📅 Cambio programado desde el {c.get('desde')}{hasta}")
+    botones = [
+        html.Button("Posponer 1 semana", id="cfg-cambio-posponer", n_clicks=0, className="gym-btn-ghost",
+                    style={"marginRight": "10px"}),
+        dcc.ConfirmDialogProvider(
+            html.Button("Cancelar cambio", className="gym-btn-ghost"),
+            id="confirmar-cancelar-cambio",
+            message="El cambio programado no entrará y sigues con tu configuración actual. ¿Cancelarlo?"),
+    ]
+    if activo:
+        botones = [html.Button(id="cfg-cambio-posponer", style={"display": "none"}),
+                   dcc.ConfirmDialogProvider(html.Button(style={"display": "none"}), id="confirmar-cancelar-cambio")]
+    return html.Div(id="cfg-cambio", style={"marginBottom": "16px"}, children=[_card([
+        html.Div(titulo, style={"color": TEXT, "fontWeight": "700", "fontSize": "15px"}),
+        html.Div(" · ".join(partes) or (c.get("nombre") or ""), style={"color": MUTED, "fontSize": "13px", "margin": "4px 0 12px"}),
+        *([html.Div("Para volver al gym, cambia el enfoque y el equipo aquí abajo.",
+                    style={"color": MUTED, "fontSize": "12px"})] if activo else []),
+        html.Div(botones, style={"display": "flex", "alignItems": "center", "flexWrap": "wrap"}),
+        html.Div(id="cfg-cambio-estado", style={"marginTop": "8px", "fontSize": "13px", "color": ACCENT, "fontWeight": "600"}),
+    ])])
+
+
 def _tab_config_children(estado: str = "real") -> html.Div:
     if _es_demo():
         # demo: el mismo formulario, con la config DE LA DEMO; guardar no toca tu archivo
@@ -1325,6 +1373,7 @@ def _tab_config_children(estado: str = "real") -> html.Div:
     return html.Div([
         *([_aviso_demo("Modo demo: prueba cualquier tipo de entreno. Se guarda solo en esta demo "
                        "(una cookie de tu navegador); tu configuración real no se toca.")] if _es_demo() else []),
+        _panel_cambio_programado(cfg),
         _card([
             html.Div("Configura tu entrenamiento",
                      style={"color": TEXT, "fontWeight": "700", "fontSize": "16px",
@@ -1410,6 +1459,25 @@ def _tab_config_children(estado: str = "real") -> html.Div:
                 labelStyle={"color": TEXT, "marginRight": "16px", "cursor": "pointer",
                             "display": "inline-flex", "alignItems": "center", "gap": "5px"},
             ),
+
+            html.Div([
+                html.Div([
+                    html.Label("Cardio", style=_LABEL_STYLE),
+                    dcc.Dropdown(
+                        options=[{"label": "Automático", "value": "auto"},
+                                 {"label": "Carrera + cuerda / HIIT", "value": "carrera_cuerda"},
+                                 {"label": "Máquinas (elíptica, bici, caminadora)", "value": "maquinas"}],
+                        value=cfg.get("cardio_modo") or "auto",
+                        id="cfg-cardio", clearable=False, className="dash-dropdown", style=_DD_STYLE),
+                ], style={"flex": "1", "minWidth": "200px"}),
+                html.Div([
+                    html.Label("Ligas de resistencia", style=_LABEL_STYLE),
+                    dcc.Checklist(id="cfg-ligas", options=[{"label": " Incluir ligas en el plan", "value": "si"}],
+                                  value=["si"] if cfg.get("incluir_ligas") else [],
+                                  style={"fontSize": "14px", "marginTop": "10px"},
+                                  labelStyle={"color": TEXT, "cursor": "pointer"}),
+                ], style={"flex": "1", "minWidth": "200px"}),
+            ], style={"display": "flex", "gap": "16px", "flexWrap": "wrap", "marginTop": "18px"}),
 
             html.Button("Generar y guardar plan", id="cfg-guardar", n_clicks=0,
                         className="gym-btn", style={"marginTop": "26px"}),
@@ -2339,9 +2407,11 @@ app.clientside_callback(
     State("cfg-peso", "value"),
     State("cfg-duracion", "value"),
     State("cfg-equipo", "value"),
+    State("cfg-cardio", "value"),
+    State("cfg-ligas", "value"),
     prevent_initial_call=True,
 )
-def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equipo):
+def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equipo, cardio="auto", ligas=None):
     if _es_demo():
         import demo_motor
         from dash import callback_context
@@ -2359,6 +2429,8 @@ def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equi
         "peso_corporal": peso or 75,
         "duracion_min": duracion or 90,
         "equipo_excluido": equipo or [],
+        "cardio_modo": cardio or "auto",
+        "incluir_ligas": bool(ligas),
     }
     guardar_config(cfg)
     _subir_config()
@@ -2377,6 +2449,50 @@ def _guardar_enfoque(n_clicks, enfoque, split, prioridades, peso, duracion, equi
                  style={"color": MUTED, "fontSize": "12px", "marginTop": "10px",
                         "textAlign": "center"}),
     ])
+
+
+def _editar_cambio(accion: str) -> str:
+    """Pospone una semana o cancela el cambio programado pendiente (y lo sube a la nube)."""
+    from datetime import date as _d, timedelta as _td
+    cfg = cargar_config()
+    c = _cambio_vigente(cfg)
+    if not c or c.get("aplicado"):
+        return "No hay un cambio pendiente."
+    if accion == "cancelar":
+        c["cancelado"] = True
+        msg = "✓ Cambio cancelado: sigues con tu configuración actual."
+    else:
+        nuevo = _d.fromisoformat(str(c["desde"])[:10]) + _td(days=7)
+        c["desde"] = nuevo.isoformat()
+        cfg_n = c.get("config") or {}
+        if cfg_n.get("mes_inicio"):
+            cfg_n["mes_inicio"] = (_d.fromisoformat(str(cfg_n["mes_inicio"])[:10]) + _td(days=7)).isoformat()
+        msg = f"✓ Pospuesto: ahora entra el {nuevo.isoformat()}."
+    guardar_config({"cambios_programados": cfg["cambios_programados"]})
+    _subir_config()
+    return msg
+
+
+@callback(
+    Output("cfg-cambio-estado", "children"),
+    Input("cfg-cambio-posponer", "n_clicks"),
+    prevent_initial_call=True,
+)
+def _posponer_cambio(n):
+    if _es_demo() or not n:
+        return ""
+    return _editar_cambio("posponer")
+
+
+@callback(
+    Output("cfg-cambio-estado", "children", allow_duplicate=True),
+    Input("confirmar-cancelar-cambio", "submit_n_clicks"),
+    prevent_initial_call=True,
+)
+def _cancelar_cambio(n):
+    if _es_demo() or not n:
+        return ""
+    return _editar_cambio("cancelar")
 
 
 @callback(
