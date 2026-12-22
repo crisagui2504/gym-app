@@ -45,3 +45,13 @@ Se comprobó cada dato del plan contra el código, la configuración y los estud
 ### [2026-12-21 18:10] Sprint 3 — App y dashboard
 - App: chip **🪢 Tubos** con la misma regla que el motor, + de tubo en tubo, "Peso (kg · tubos)", nota propia para HIIT y cuerda, peso en el core con liga y músculos para los 7 ejercicios con liga que salían sin ninguno. Nuevo `app/tests/ligas.test.ts` (18 pruebas), también en CI. Revisado a 375 px: 22.5 kg + un tubo = 50 + 10 lb (27 kg).
 - Dashboard: aviso del cambio programado con "Posponer 1 semana" y "Cancelar cambio" (probados sobre una copia de tu config), más los controles de cardio e "Incluir ligas".
+
+### [2026-12-21 18:42] Sprint 4 — Publicado y verificado en vivo
+- Después de la limpieza de datos personales, pasan las **6 suites** del motor, las **4 pruebas de la app** (incluida `ligas.test.ts`), las dos compilaciones y `php -l`. `test_funcional` tuvo que mandar los dos campos nuevos del dashboard.
+- Se quitaron de lo publicado el peso, las kcal y las fechas personales; el repo es público. Las pruebas usan 80 kg sintéticos.
+- 5 commits por bloques (motor, servidor, app, dashboard y docs), una sola subida: **despliegue #54 en verde**.
+- Antes de subir se comprobó que el servidor ya tenía el PHP nuevo, con una petición de prueba que no toca datos (la rechaza con "solo_dias: dias de 1 a 7"). Así no había riesgo de borrar la semana entera.
+- **Semana del 21-dic:** se subieron solo los días 6 y 7 (14 filas). Lunes a viernes quedaron **idénticos, con los mismos id**. Sáb 26 = Pierna con Ligas (Inicio); Dom 27 = Cardio Zona 2 + Core.
+- **Config en la nube:** `config_nube.alinear()` → "local". La nube ya tiene el cambio del 26-dic, pendiente y sin fecha de fin.
+- **App en vivo:** `main-HDPKMXIJ.js`, con el chip de tubos, la nota del HIIT y el enfoque nuevo en la demo.
+- **Pendiente sin intervención:** el 26 la corrida diaria activa el cambio y sube la meta de nutrición nueva. Tras el domingo 27 a las 22:00, la nube arma la S1 del 28-dic con ligas y su menú. GitHub no es puntual; la laptop sigue de respaldo.

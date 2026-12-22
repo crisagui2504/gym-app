@@ -45,7 +45,7 @@ Lo que dicen los estudios: el cardio no frena la hipertrofia ni la fuerza máxim
 | Servidor (`actualizar_plan.php` con `solo_dias`, `guardar_entreno.php` robusto) | Hecho; se publica con el despliegue |
 | App GymTracker (tubos, HIIT, core con liga, músculos) | Hecho, con 18 pruebas nuevas |
 | Dashboard (aviso, posponer o cancelar, cardio e "Incluir ligas") | Hecho |
-| Subida de Sáb 26 y Dom 27, y config a la nube | Sprint 4 |
+| Subida de Sáb 26 y Dom 27, y config a la nube | Hecho y verificado. Pendiente solo lo que pasa sin intervención: el cambio se activa solo el 26 y la nube arma la S1 y el menú del 28 tras el domingo 27 a las 22:00 |
 
 ---
 
@@ -129,14 +129,14 @@ Lo que dicen los estudios: el cardio no frena la hipertrofia ni la fuerza máxim
 
 **Meta:** dejar todo publicado **antes del sábado 26** sin tocar lo entrenado.
 
-- [ ] Nutrición: confirmar la meta nueva con tu peso de la config: déficit de **≈ −300 kcal/día** frente a la de ahora y proteína de **2.0-2.4 g/kg**. Las kcal por día se suben los días de HIIT y Zona 2 y se bajan el sábado de descanso, sin mover el promedio semanal.
+- [x] Nutrición: confirmar la meta nueva con tu peso de la config: déficit de **≈ −300 kcal/día** frente a la de ahora y proteína de **2.0-2.4 g/kg**. Las kcal por día se suben los días de HIIT y Zona 2 y se bajan el sábado de descanso, sin mover el promedio semanal.
 - [ ] El menú de la semana 28-dic se regenera con la meta nueva (el de esta semana no cambia porque el súper ya está comprado).
-- [ ] Commit por bloques (motor / app / dashboard / docs) con mensajes en español.
-- [ ] Subir `config_usuario.json` con el cambio programado → `config_nube.alinear()`.
-- [ ] Subir la semana 21-dic **solo con Sáb/Dom nuevos** (Sprint 2) y verificar en el teléfono que el lunes 21 al viernes 25 siguen iguales.
-- [ ] Desplegar la app: es automático al subir a GitHub (`.github/workflows/desplegar.yml`); revisar que termine en verde.
+- [x] Commit por bloques (motor / app / dashboard / docs) con mensajes en español.
+- [x] Subir `config_usuario.json` con el cambio programado → `config_nube.alinear()`.
+- [x] Subir la semana 21-dic **solo con Sáb/Dom nuevos** (Sprint 2) y verificar que el lunes 21 al viernes 25 siguen iguales: idénticos, con los mismos id (comparado contra lo que lee el teléfono).
+- [x] Desplegar la app: es automático al subir a GitHub (`.github/workflows/desplegar.yml`); revisar que termine en verde.
 - [ ] Revisar que GitHub Actions (`nube.py auto`) genere la S1 del 28-dic con la config nueva en la **primera corrida después del domingo 27 a las 22:00**. No es puntual: la laptop sigue de respaldo.
-- [ ] Cerrar la bitácora `actualizaciones_2026-12-21.md` con la verificación en vivo.
+- [x] Cerrar la bitácora `actualizaciones_2026-12-21.md` con la verificación en vivo.
 
 **Listo cuando:** el teléfono muestra Sáb 26 = Pierna con ligas y la nube tiene la config con `cambios_programados`.
 
