@@ -28,7 +28,8 @@ La app hermana de comida, con su propio sitio y su propia base de datos. Es la f
 
 - **Hoy:** calorías y macros por comida contra tu meta, creatina y peso. Si moviste tu semana, la meta es la del día que de verdad te toca.
 - **＋ Agregar:** el menú de hoy, porciones de casa y "Comí fuera".
-- **Menú:** los 7 días, qué cocinar por adelantado y la lista del súper por tienda, con lo de tu refri y tus comidas libres.
+- **Menú:** los 7 días con 6 opciones para cambiar cada comida, qué cocinar por adelantado y la lista del súper por tienda, con lo de tu refri, lo que quedó de la semana pasada y tus comidas libres.
+- **📖 Recetario** (dentro de Menú): los 1,400+ platillos con buscador, filtros, ingredientes, pasos y costo. Se marcan ❤️ (el menú los repite y pone cosas parecidas) o 👎. Vive en `nutri/recetario.component.ts` y `nutri/libro.ts`; los datos (`nutri/public/recetario.json`) los genera `python-engine/exportar_recetario.py` y se bajan solo al abrirlo.
 - **Progreso:** peso y proteína.
 - **Check-in:** tu peso contra tu objetivo, tu gasto real y la sugerencia de calorías con **Aplicar**. El motor la aplica en la hora siguiente.
 

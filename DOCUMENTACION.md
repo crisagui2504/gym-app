@@ -63,7 +63,9 @@ Si solo quieres entender o usar el sistema, empieza por el [`README.md`](README.
 - **Calorías adaptativas:** se ajustan según la pendiente del peso de 21 días, de ±100 a ±300 kcal, con 14 días de espera entre ajustes. Si la báscula se frenó porque caminas menos, primero pide recuperar los pasos; y si fue porque comes fuera de tu meta, pide cumplirla antes de cambiarla.
 - **Gasto real (TDEE):** cruza lo que anotas en Nutri con el cambio de tu peso suavizado (EWMA). Necesita 5 días completos (3 o más comidas) de cada 14.
 - **Reparto de calorías:** por tipo de día (pesas, deporte, cardio, descanso) con el mismo total semanal.
-- **Menú semanal más barato** con comida mexicana (339 recetas), con:
+- **Menú semanal variado y de presupuesto moderado** con comida mexicana (1,438 recetas; 1,265 son desayunos, comidas y cenas), con:
+  - memoria de 8 semanas: no repite lo que ya comiste, salvo tus **favoritos ❤️**, y pone cosas parecidas a ellos;
+  - precios de las tiendas donde compras y fruta y verdura de temporada;
   - 7 tipos de dieta: mexicana, DASH, mediterránea, vegetariana, flexitariana, baja en carbohidratos y control de glucosa;
   - énfasis: equilibrado, más proteína o más carbohidratos;
   - estrategia por objetivo: proteína repartida (músculo y recomposición) o saciedad (pérdida de grasa); por defecto, la de tu enfoque;
@@ -341,9 +343,11 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | Módulo | Qué hace |
 |---|---|
 | `nutricion.py` | Metas (proteína y kcal), tendencia de peso, gasto real (`estimar_tdee`), calorías adaptativas (`evaluar`), kcal por tipo de día (MET del Compendium), adherencia de 7 días, resumen semanal para el push, y subida y descarga con la API. |
-| `alimentos_mx.py` | 95 alimentos: nutrimentos, fibra, hierro, calcio, grasa saturada, sodio, precios (Profeco o estimado), unidades legibles. Tus precios van en `precios_alimentos.json`. |
-| `recetas_mx.py` / `pasos_mx.py` | 339 recetas mexicanas (78 desayunos, 111 comidas, 77 cenas y 73 colaciones) con porciones base y su paso a paso. |
-| `productos_mx.py` | Productos reales y precios por tienda, para la lista del súper con paquetes enteros. |
+| `alimentos_mx.py` | 108 alimentos: nutrimentos, fibra, hierro, calcio, grasa saturada, sodio, precio de las tiendas que usas, unidades legibles y meses de temporada. Tus precios van en `precios_alimentos.json`. |
+| `recetas_mx.py` / `pasos_mx.py` | El recetario: 1,438 recetas (292 desayunos, 606 comidas, 367 cenas y 173 colaciones). Aquí están las 339 originales y se juntan con las variaciones. |
+| `variantes_mx.py` y `variantes_{desayuno,comida,cena,colacion}.py` | 1,099 variaciones de platillos de diario, escritas por piezas (guiso, salsa, verdura, con qué se sirve). Las combinaciones se eligen a mano: si no está en la lista, no sale. |
+| `platillos.py` | Reconoce a qué platillo pertenece cada receta (tacos, crema, guiso en salsa verde…) y qué tanto se parecen dos. Lo usan la rotación, los favoritos y los filtros del recetario. |
+| `productos_mx.py` | Productos reales y precios por tienda (Profeco, Central de Abasto, tiendas en línea), para la lista del súper con paquetes enteros. |
 | `menu.py` | Generador del menú semanal (sección 7.1). |
 
 ### Servidor, datos y demo
@@ -356,33 +360,39 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | `config_nube.py` | `config_usuario.json` también en MySQL. Si la laptop y la nube cambiaron algo, las mezcla campo por campo con la última versión en común (`.config_sincronizada`). |
 | `respaldo_semanal.py` / `motor_semanal.py` | Generan la semana solo si falta (nube, laptop o a mano) y sincronizan la config. |
 | `avisos.py` / `recordatorio.py` | Web Push (VAPID): rutina lista, revisión semanal de nutrición, lo que vio el reloj y el recordatorio de las 6 pm. |
-| `demo_motor.py` / `exportar_demo.py` / `exportar_catalogo.py` | Escenarios de la demo (cualquier enfoque y split), respaldo de demo para la app y catálogo para la app. |
+| `demo_motor.py` / `exportar_demo.py` / `exportar_catalogo.py` / `exportar_recetario.py` | Escenarios de la demo (cualquier enfoque y split), respaldo de demo, catálogo de ejercicios y recetario para la app. |
 
 ### 7.1 Cómo se arma el menú (`menu.py`)
 
-1. **Combinaciones:** de las 77–111 recetas de cada comida fuerte, cada día entran 18 (y 24 de las 73 colaciones): las 5 más baratas por kcal, las 3 con más kcal y las 2 con más proteína, las 4 que mejor cumplen la dieta, las 4 con más proteína o carbos si hay énfasis, y el resto al azar. Prueba desayuno × comida × cena × porción (0.75–2.5×) × colación, ~1.1 millones, con numpy (~1 s el menú).
+1. **Combinaciones:** de las 290–600 recetas de cada comida fuerte, cada día entran 18 (y 24 de las 173 colaciones): tus ❤️ y lo que se les parece, algunas de las baratas, de las llenadoras, de las que más proteína tienen y de las que mejor cumplen la dieta, y el resto de una muestra al azar de la que se quedan las que aprovechan lo ya comprado. Nunca entran más de 3 del mismo platillo. Prueba desayuno × comida × cena × porción (0.75–2.5×) × colación, ~1.1 millones, con numpy (~1 s el menú; hasta 9 s si hay que apretar el presupuesto).
    - **Dieta:** cambia ingredientes (DASH: leche descremada, arroz y pasta integrales, res magra, pechuga, panela; mediterránea: aceite de oliva, res magra) y pone reglas. Las otras dietas están en `menu.DIETAS`, con su fuente. DASH: sodio ≤ 2,300/1,500 mg al día, grasa saturada ≤ 7 % de las kcal, ≥ 600 g de verdura y fruta, 2-3 lácteos y carne roja ≤ 2/semana. Mediterránea: saturada ≤ 9 %, ≥ 500 g de verdura y fruta, pescado ≥ 2/semana y carne roja ≤ 1/semana. `menu["dieta"]["cumple"]` compara cada regla con lo que trae el menú.
    - **Énfasis:** "más proteína" pide el tope del rango de proteína del enfoque; "más carbohidratos" el tope del rango de carbos (g/kg × peso). Las kcal no cambian.
-2. **Elección:** se queda con la **más barata** que queda a ±5 % de las kcal del día y llega a la proteína mínima. Revisa los 600 mejores candidatos con las cantidades ya redondeadas (huevos y tortillas enteros).
+2. **Elección:** entre las que quedan a ±5 % de las kcal del día y llegan a la proteína mínima, se queda con la que mejor equilibra **precio y variedad** (el precio pesa `PESO_COSTO`). Revisa los 600 mejores candidatos con las cantidades ya redondeadas (huevos y tortillas enteros).
 3. **Variedad:**
    - la comida se cocina para 2 días: la del lunes es también la del martes, y así miércoles-jueves y viernes-sábado;
    - cada semana se cocina pollo hasta 2 veces, y res, cerdo, pescado y una sin carne, una vez cada una;
-   - $9 virtuales por cada repetición;
-   - tope de usos por receta;
+   - **memoria** (`recientes`): el menú guarda lo que comiste las 8 semanas pasadas. Lo de las últimas 4 a 8 semanas ni entra mientras haya de dónde escoger; lo más viejo cuesta de $11 a $2 virtuales. En una simulación de 5 semanas, 0 platillos repetidos de una semana a la siguiente (antes, 62 % de los desayunos);
+   - **mismo platillo** en la semana (tres cremas, cuatro tacos): $8 virtuales por cada vez, y el mismo día tampoco;
+   - **temporada** (`alimentos_mx.TEMPORADA`): el mango no sale en enero;
+   - **carnes procesadas** con tope semanal: salchicha 1, chorizo 2, jamón 4;
+   - ninguna receta dos veces en la semana (las sobras no cuentan);
    - comida y cena sin la misma proteína;
    - como máximo 4 huevos al día.
    - **Sal en DASH:** el límite de sodio es de todo el día, y la mayor parte viene de la sal. A los alimentos les toca el límite menos la sal de cocinar: ≤ 1,500 mg con 2 g de sal (⅓ de cucharadita) para 2,300, y ≤ 1,200 mg con 0.75 g para 1,500. Cada día dice cuánta sal cabe (`sal_g`).
-   - **Reusar ingredientes (como Mealime):** $5 virtuales por cada ingrediente que aún no está en la lista de la semana. La lista baja ~19 % (34 → 28 cosas en promedio) con la misma variedad.
+   - **Aprovechar lo que ya abriste:** cada ingrediente nuevo cuesta $2 virtuales más lo que se echaría a perder del paquete si lo usas una sola vez (`costo_de_abrir`). Así la lechuga o el yogur griego salen en varias comidas de la misma semana.
    - **Estrategia (`menu_estrategia`, "auto" por defecto):** "músculo" pide ≥ 0.4 g/kg de proteína en desayuno, comida y cena y una colación con ≥ 0.24 g/kg (tope 20 g): 4 tomas. "Saciedad" pide la misma proteína por comida, fibra ≥ 14 g/1,000 kcal, ≥ 500 g de verdura y fruta y grasa ≤ 30 %. "auto": definición → saciedad; el resto → músculo. Se combina con cualquier dieta y énfasis; "Cambiar" respeta la proteína por comida.
+   - **Favoritos ❤️** (app, recetario o dashboard; copia local en `favoritos.json`): $30 virtuales de descuento ($12 si ya salieron la semana pasada), hasta 3 desayunos, 2 comidas, 3 cenas y 3 colaciones por semana. Lo **parecido** a un favorito (`platillos.parecido`: mismo platillo, misma proteína e ingredientes en común, desde 0.5) también tiene descuento y el menú dice a cuál se parece.
    - **No me gusta:** las recetas y alimentos marcados (app 👎, dashboard) no salen ni en el menú ni en "Cambiar". Copia local en `no_me_gusta.json`; `generar_y_publicar` la actualiza desde MySQL antes de generar.
 4. **Etapas de respaldo:** dieta completa con énfasis → más holgura → dieta básica (sodio, saturada, verdura mínima) → sin énfasis → sin dieta → sin proteína → sin variedad; nunca el huevo. Cada cosa que se suelta se avisa. Con exclusiones fuertes hay menú en vez de error.
 5. **Refri (`menu_refrigerador`):** cada ingrediente que ya tienes abierto da $14 virtuales de premio a la receta que lo usa y no cuenta como ingrediente nuevo.
 6. **Comidas libres (`menu_comidas_libres`, una por día):** reserva ~40 % de las kcal de ese día (de 550 a 950), ajusta las demás comidas y no agrega nada a la lista. Con DASH avisa que su sodio no entra en la cuenta.
 7. **Menú rehecho a media semana** (aceptaste un ajuste de kcal): parte de las recetas que ya tenías (`conservar`), con porciones a medio paso para cuadrar las kcal nuevas. Se conservan 80 % o más.
-8. **Presupuesto (`menu_presupuesto`):** si no cabe, baja la variedad en 3 pasos. Si aun así no cabe, avisa lo mínimo posible.
-9. **Hogar:** la lista y la cocina se multiplican por adultos + 0.6 × niños.
-10. **El JSON resultante** (~70 KB) incluye:
-   - días con comidas y sus alternativas;
+8. **Presupuesto (`menu_presupuesto`):** se compara con lo que de verdad gastas (`gasto_real`: lo que pagas en la caja menos lo que te queda en la despensa), con los precios de tus tiendas. Si no cabe, primero cambia comidas del mismo menú por otras de sus opciones, de una en una, buscando la que más baja ese gasto (casi siempre la que aprovecha algo ya comprado: `_abaratar`); luego genera otro con más peso en el precio, y solo al final permite repetir los baratos. Si aun así no cabe, avisa lo más barato que salió.
+9. **Despensa que pasa de una semana a otra:** el menú guarda cuánto te va a quedar de lo que dura un mes o más (`despensa_g`); la semana siguiente eso ya viene palomeado en la lista.
+10. **Hogar:** la lista y la cocina se multiplican por adultos + 0.6 × niños.
+11. **El JSON resultante** (~310 KB) incluye:
+   - días con comidas y sus alternativas (6 por comida y 12 por colación, surtidas y distintas cada día);
+   - `recientes`, `despensa_g`, `favoritos` y `variedad` (cuántos platillos trae y cuántos son nuevos);
    - lista del súper;
    - cocina por adelantado (domingo y miércoles);
    - ficha de cada alimento, para que la app rehaga las cuentas;
@@ -443,10 +453,12 @@ Valores de `guardar_feedback.php`:
 | `guardar_proteina.php` | POST | `{fecha, proteina_g (0–600), porciones: {id: cantidad}}`, ver la nota de abajo | `{ok}`. Guarda el **total** del día; reenviarlo no duplica. |
 | `get_nutricion.php` | GET | `dias` (1–180, defecto 14) | `{ok, meta: {proteina_min, proteina_max, kcal, peso, enfoque, actualizado_en} \| null, dias: [{fecha, proteina_g, porciones}]}` |
 | `guardar_meta_nutricion.php` | POST | `{proteina_min, proteina_max (20–500), kcal? (800–6000), peso?, enfoque?}` | `{ok}` (lo sube el motor) |
-| `guardar_menu.php` | POST | `{semana_inicio, menu: {dias: [...], …}}`, hasta 400 KB | `{ok}` (lo sube el motor) |
+| `guardar_menu.php` | POST | `{semana_inicio, menu: {dias: [...], …}}`, hasta 700 KB | `{ok}` (lo sube el motor) |
 | `get_menu.php` | GET | `fecha` (opcional; hoy) | `{ok, menu \| null}`: el menú más reciente que empezó en las 2 semanas previas a `fecha` |
 | `guardar_no_me_gusta.php` | POST | `{tipo: receta \| alimento, id ([a-z0-9_], hasta 60), baja?}` | `{ok}`. Marca o quita un "no me gusta" (la app con 👎, el dashboard); marcarlo dos veces no duplica. |
 | `get_no_me_gusta.php` | GET | — | `{ok, recetas: [...], alimentos: [...]}` (lo baja `menu.py` antes de generar) |
+| `guardar_favorito.php` | POST | `{id ([a-z0-9_], hasta 60), baja?}` | `{ok}`. Marca o quita un ❤️. Un favorito deja de estar en "no me gusta", y al revés. |
+| `get_favoritos.php` | GET | — | `{ok, recetas: [...]}` (la app al abrir el menú y `menu.py` antes de generar) |
 | `guardar_peso.php` | POST | `{fecha, peso (30–250), cintura? (40–200)}` | `{ok}`. Un pesaje por día (upsert); sin `cintura` conserva la que ya hubiera ese día. Lo usan la app y el dashboard. |
 | `get_peso.php` | GET | `dias` (1–3650, defecto 60) | `{ok, pesos: [{fecha, peso, cintura \| null}]}`, del más viejo al más nuevo (la app y `exportar_local.py`) |
 | `get_checkin.php` | GET | — | `{ok, evaluacion \| null, pendiente: {delta, pedido} \| null, actualizado_en}` (Nutri y el motor) |
@@ -489,6 +501,7 @@ Reglas de `porciones` en `guardar_proteina.php`:
 | `nutricion_meta` *(auto)* | Una sola fila (`id = 1`) con el rango de proteína, kcal, peso y enfoque. |
 | `menu_semana` *(auto)* | Un menú por semana (`semana_inicio`, `datos` en JSON). |
 | `menu_no_me_gusta` *(auto)* | Recetas o alimentos marcados "no me gusta": llave (`tipo`, `id`). |
+| `menu_favoritos` *(auto)* | Recetas ❤️: `id` es la llave. |
 | `peso_corporal` *(auto)* | Un pesaje por día: `fecha` es la llave, con `peso` y `cintura` (opcional). Fuente de las calorías adaptativas; el motor lo baja a `peso_corporal.csv`. |
 | `nutricion_checkin` *(auto)* | Una sola fila (`id = 1`): la evaluación del check-in que sube el motor y el ajuste de kcal pedido desde la app. |
 | `reloj_dias` *(auto)* | Un día por fila (`fecha`): `sueno_min`, `pulso_noche`, `pulso_reposo`, `hrv`, `pasos` y `peso`, ya resumidos en el teléfono. |
@@ -510,7 +523,7 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | Suite | Qué comprueba |
    |---|---|
    | `test_motor.py` | Las reglas del motor una por una (68 secciones): ciclo, cargas, lastre, volumen aprendido, volumen, prioridades, reingreso, nutrición, gasto real, reloj, horario, nube y sincronización de la config. |
-   | `test_menu.py` | El menú: reglas DASH (con la sal de cocinar) y mediterránea, énfasis, estrategias (músculo, saciedad), variedad, lista corta, "no me gusta", refri, comidas libres, menú rehecho a media semana y barrido de 108 perfiles. |
+   | `test_menu.py` | El menú: reglas DASH (con la sal de cocinar) y mediterránea, énfasis, estrategias (músculo, saciedad), recetario (1,000+ platillos, cada uno dentro de su rango de kcal, proteína y costo), memoria de semanas pasadas, favoritos y parecidos, temporada, precios de tus tiendas, "no me gusta", refri, comidas libres, menú rehecho a media semana y barrido de 156 perfiles en 3 procesos (`barrido_menu.py`). |
    | `test_funcional.py` | Dashboard y helpers, aislamiento del modo demo y su API, menú en demo, **selectores CSS duplicados** en `app/src/styles.css`. |
    | `test_plan_qa.py` | 35 criterios de calidad del plan. |
    | `test_barrido.py` | 19 200 semanas sin violar topes. |
@@ -518,6 +531,8 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | `app/tests/salud.test.ts` | Lector de la exportación de Salud con un `.zip` sintético: etapas de sueño sin contar doble, reloj contra teléfono, percentil del pulso, pasos sin sumar fuentes, libras a kg, entrenos, `export_cda.xml` ignorado y errores claros. |
    | `app/tests/semana-plan.test.ts` | Acomodo de la semana con la semana real del 19 oct 2026: nunca torso ni pierna dos días seguidos, no toca días pasados ni el deporte, no mueve nada si el plan ya estaba bien. Corre con esbuild + Node después de compilar. |
    | `app/tests/accesorios.test.ts` | Accesorios que siguen al día movido: el caso real del 22 dic 2026 y las 112 formas de mover un día en dos semanas (mismas series, nunca queda peor, equipo correcto y siempre reversible). |
+   | `app/tests/recetario.test.ts` | El recetario que baja la app: buscar sin acentos, filtros, orden, cantidades legibles y favoritos marcados sin internet. |
+   | `infinityfree/tests/favoritos.test.php` | Los endpoints de favoritos y "no me gusta" contra una base SQLite temporal: no duplica, un ❤️ quita el 👎 y al revés, rechaza ids raros. |
    | `infinityfree/tests/ajustes_plan.test.php` | El endpoint que mueve accesorios, contra una base SQLite en memoria: conserva los ids, vuelve al original, no acumula, no toca lo entrenado y rechaza entradas raras. |
    | `app/tests/sesion-hoy.test.ts` | Lo que se ajusta en el teléfono: sesión de 30 o 45 min con una semana real del motor, día suave, back-off contra 7 casos de `entrenador.py`, tramos extra, días movidos y elecciones del menú rehecho. |
 

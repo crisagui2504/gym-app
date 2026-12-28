@@ -405,16 +405,20 @@ H += [P("5. El motor de nutrición", "h1"),
       ], [8.7 * cm, 8.7 * cm]),
       P("6. El motor de menú", "h1"),
       P("Cada día prueba todas las combinaciones de desayuno × comida × cena × tamaño de porción × colación "
-        "(hasta un millón al día, entre 339 recetas) y se queda con la <b>más barata</b> que cumple:"),
+        "(hasta un millón al día, de un recetario de más de 1,400 recetas) y se queda con la que mejor equilibra "
+        "<b>precio y variedad</b> entre las que cumplen:"),
       lista([
           "tus calorías del día (±5 %) y tu proteína mínima;",
           "las reglas de tu dieta (mexicana, DASH, mediterránea, vegetariana, flexitariana, baja en carbohidratos "
           "o control de glucosa) y de tu estrategia (músculo: proteína en cada comida; saciedad: fibra y volumen);",
           "lo que marcaste como \"no me gusta\".",
       ]),
-      P("La variedad se cuida con \"costos virtuales\": repetir una receta en la semana cuesta de más, cada receta tiene "
-        "un tope de veces y un ingrediente nuevo cuesta un poco (así la lista del súper no crece de más). La comida se "
-        "cocina para 2 días, y la lista sale por tienda con paquetes reales (Chedraui, Walmart, Sam's, 3B, mercado)."),
+      P("El menú <b>recuerda las últimas 8 semanas</b>: lo que acabas de comer no vuelve a salir hasta que pasan varias, y en la "
+        "misma semana no repite el platillo (tacos, crema, chilaquiles) aunque cambie un ingrediente. La excepción son tus "
+        "<b>favoritos</b>: esos sí se repiten, con un tope por semana, y lo que se les parece sale más."),
+      P("Abrir un ingrediente nuevo \"cuesta\" lo que se echaría a perder del paquete, así que junta en la semana lo que comparte "
+        "ingredientes. Los precios son los de las tiendas donde compras, y si pones un presupuesto lo compara con lo que "
+        "de verdad gastas: lo que pagas en la caja menos lo que te queda en la despensa. La comida se cocina para 2 días."),
       P("Puedes pedirle que use primero lo que ya tienes en el refri y reservar comidas libres: lo demás de ese día se ajusta. "
         "Si aceptas un cambio de calorías a media semana, conserva tus recetas y solo cambia las porciones."),
       P("7. El reloj", "h1"),

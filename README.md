@@ -49,6 +49,7 @@ Si la nube falla un domingo, la laptop genera la rutina a las 23:30 o al encende
 | Generar la rutina a mano | Doble clic en `python-engine/generar_rutina_manual.bat` |
 | Entrenar con prisa | App → **¿Cuánto tiempo tienes?** → 45 o 30 min |
 | Cambiar de día un entreno | App → **Semana** → **Mover**. Nutri y el recordatorio se enteran solos |
+| Que se repita un platillo que me gusta | Nutri → **Menú** → 🤍 en la comida, o **📖 Recetario** para buscar entre todos. Cuenta desde el menú de la semana siguiente |
 | Usar lo que tengo en el refri o planear una comida fuera | Dashboard → **Menú** → **Vaciar mi refri** o **Comidas libres** → **Generar otro menú** |
 | Meter los datos de mi reloj | App → **Historial** → **⌚ Tu reloj** → **Importar de Salud**, cada 1–2 semanas ([guía](docs/RELOJ_AMAZFIT.md)) |
 | Ver datos al día en el dashboard | Botón **🔄 Actualizar datos** |
@@ -67,7 +68,7 @@ Trabaja como lo haría un entrenador con tu libreta:
 - **Se adapta a ti:** la encuesta, el dolor, la energía, el sueño, el pulso y la HRV de tu reloj cambian series, ejercicios o adelantan la descarga.
 - **Y al día que tienes:** con poco tiempo recorta la sesión sin tocar lo pesado; si llegas sin energía, baja los pesos y quita el fallo.
 - **Solo pide pesos que existen** en tu gym: discos, mancuernas y máquinas asistidas.
-- **Ajusta tus calorías** con la tendencia de tu peso y lo que de verdad comes, y arma el menú más barato que las cumple.
+- **Ajusta tus calorías** con la tendencia de tu peso y lo que de verdad comes, y arma un menú variado y de presupuesto moderado que las cumple: más de 1,000 platillos, sin repetir lo de las últimas semanas, salvo tus favoritos ❤️.
 
 Opciones: 6 enfoques (recomposición, volumen, definición, powerbuilding, fuerza y cardio + recomposición), 4 formas de repartir la semana (Full Body, Upper/Lower de 4 o 5 días, Push/Piernas/Pull) y sesiones de 60 a 120 minutos. También arma planes **en casa con ligas** y peso corporal, y cambios de configuración programados por fecha.
 
@@ -129,7 +130,7 @@ Corren en cada push. Si una falla, no se publica nada.
 | Prueba | Qué comprueba |
 |---|---|
 | `test_motor.py` | Las reglas del motor, una por una (68 secciones) |
-| `test_menu.py` | El menú: calorías, proteína, las 7 dietas, variedad y presupuesto |
+| `test_menu.py` | El menú: recetario, calorías, proteína, las 7 dietas, memoria, favoritos y presupuesto |
 | `test_funcional.py` | El dashboard, la demo y los estilos de las apps |
 | `test_plan_qa.py` | Calidad del plan (35 casos) |
 | `test_barrido.py` | 19 200 semanas: todas las combinaciones sin violar ningún tope |

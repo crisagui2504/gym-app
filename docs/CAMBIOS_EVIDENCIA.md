@@ -3419,6 +3419,29 @@ Objetivo del usuario: correr más rápido, aguantar más tiempo y bajar de peso.
 - `ajustes_plan.test.php`: el endpoint contra una base temporal en memoria.
 - App compilada con la API de PHP real y una base de prueba, a 375 px: mover, mover otra vez, Restaurar sin conexión y reabrir, y mover con el entreno de hoy empezado.
 
+## DE. Más de 1,000 platillos, favoritos y un menú que no se repite (2026-12-28)
+
+**El problema no era solo cuántas recetas había.** Con 339, una simulación de 12 semanas servía 19 desayunos, 18 comidas, 26 cenas y 11 colaciones distintas: el 62 % de los desayunos y el 72 % de las colaciones se repetían de una semana a la siguiente. El generador escogía siempre las más baratas y no recordaba nada, así que agregar recetas sin cambiarlo no habría servido.
+
+| | Antes | Ahora (5 semanas simuladas) |
+|---|---|---|
+| Recetas (desayuno, comida y cena) | 266 | 1,265 |
+| Colaciones | 73 | 173 |
+| Platillos repetidos de una semana a otra | 30 a 72 % | 0 (salvo favoritos) |
+| Opciones para "Cambiar" una comida | 3 o 4 | 6, distintas cada día |
+
+- **Recetario por piezas.** Un platillo de casa casi siempre es el mismo con cambios: la salsa, la carne, la verdura y con qué se sirve. Cada pieza está escrita una vez con sus gramos y sus pasos, y las combinaciones que existen de verdad se eligieron a mano. Cada receta se revisa sola: kcal, proteína y costo dentro de rango, ingredientes que existen, pasos completos y ninguna igual a otra.
+- **Porciones parejas.** El menú sirve las tres comidas del día con la misma escala, así que las porciones base se emparejan por tiempo de comida.
+- **Memoria de 8 semanas**, rotación por platillo dentro de la semana y tope a las carnes procesadas (salchicha 1, chorizo 2 y jamón 4 veces por semana): 50 g **al día** se asocian con 18 % más riesgo de cáncer colorrectal (IARC/OMS 2015).
+- **Favoritos.** Se repiten con un tope semanal para que no llenen el menú, y lo parecido (mismo platillo, misma proteína, ingredientes en común) sale más.
+- **Precios locales.** Se cambiaron por los que Profeco observó en la Ciudad de México del 17 al 23 de diciembre de 2026 (10,848 registros; mediana por cadena) y el mayoreo de la Central de Abasto del 28 de diciembre (SNIIM). Al comparar 36 productos que están en las dos fuentes, el mercado público cobra **1.9 veces** el mayoreo (mediana), no 1.3 como se suponía: los costos de antes estaban por debajo de lo real.
+- **Presupuesto sobre el gasto real.** Se compara con lo que pagas en la caja (paquetes enteros) menos lo que te queda en la despensa. Al elegir recetas también cuenta lo que se echaría a perder de cada paquete. Si no cabe, el menú cambia comidas por otras de sus propias opciones, buscando la que más baja ese gasto: casi siempre la que aprovecha algo ya comprado. Con tope de $600, las 5 semanas simuladas cupieron todas (promedio $593) sin repetir platillos.
+- **Temporada.** Las frutas con temporada marcada solo salen en sus meses (calendario del IMSS).
+
+Límites: los precios son una foto de una semana; las tiendas 3B no publican los suyos; los nutrimentos son aproximados (USDA y tablas mexicanas), y las porciones de lo que se compra por manojo o pieza son estimadas.
+
+Fuentes: [Profeco, Quién es Quién en los Precios](https://qqp.profeco.gob.mx/) · [SNIIM, Secretaría de Economía](http://www.economia-sniim.gob.mx/) · [OMS, carcinogenicidad de la carne procesada](https://www.who.int/news-room/questions-and-answers/item/cancer-carcinogenicity-of-the-consumption-of-red-meat-and-processed-meat) · [FoodSafety.gov, tiempos de refrigerador y congelador](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts).
+
 ## Referencias principales
 - Yang Y et al. (2018). *Effects of Consecutive Versus Non-consecutive Days of Resistance Training on Strength, Body Composition, and Red Blood Cells.* Front Physiol 9:725. doi:10.3389/fphys.2018.00725
 - da Silva Carvalho AD, Rodrigues Santos JA (2018). *Nonconsecutive versus consecutive-day resistance training in recreationally trained subjects.* J Sports Med Phys Fitness 58(3). doi:10.23736/S0022-4707.16.06660-3

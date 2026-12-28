@@ -1,0 +1,42 @@
+# Actualizaciones 2026-12-28
+
+### [2026-12-28 15:55] Empieza: 1000+ platillos, favoritos y un generador que no repite
+**Lo que pidió el usuario:**
+1. Mucha más variedad de menús: mínimo 1000 en total. Se vale repetir platillos con variaciones. Nada rebuscado: cosas reales, de diario y con presupuesto moderado.
+2. Poder elegir favoritos para repetir, y que el algoritmo ponga esos mismos o parecidos.
+
+**Diagnóstico (12 semanas simuladas):** el problema no era solo cuántas recetas hay. De 339, solo salían 19 desayunos, 18 comidas, 26 cenas y 11 colaciones distintas; el 62 % de los desayunos se repetía de una semana a la siguiente. El generador siempre escoge las más baratas y no recuerda lo que ya puso. Con 1000 recetas y el mismo generador se vería casi igual.
+
+**Plan:** recetario por componentes (guiso, proteína, guarnición) escrito a mano, memoria de semanas pasadas, favoritos ❤️ con parecidos, y un recetario en la app para buscarlos y marcarlos.
+
+### [2026-12-28 16:20] Precios reales y locales (se investigó, no se inventó)
+- **Profeco, Quién es Quién en los Precios:** 10,848 precios observados en la CDMX del 17 al 23 de diciembre (Walmart, Bodega Aurrera, Neto, mercados públicos y 59 tortillerías).
+- **Central de Abasto (SNIIM), 28 de diciembre:** mayoreo de frutas y verduras.
+- **Hallazgo:** el estimado de antes (mayoreo + 30 %) se quedaba corto. Comparando 36 productos que aparecen en las dos fuentes, en el mercado cuestan **1.9 veces** el mayoreo (mediana). Se corrigió: ahora manda el precio visto en el mercado y el factor solo se usa donde Profeco no revisa.
+- El jitomate anda en $69-80/kg: por eso hay más platillos en salsa verde ($30/kg el tomate verde).
+- 14 alimentos nuevos (col, acelga, chícharo, betabel, plátano macho, masa, chorizo, mayonesa, guajillo, pasilla, chipotle, maíz pozolero, hígado).
+- Dos tiendas se agrupan porque cobran casi lo mismo o venden lo mismo: "Walmart o Bodega Aurrera" y "Tiendas 3B o Neto".
+
+### [2026-12-28 16:45] Recetario: de 339 a 1,438
+- 292 desayunos, 606 comidas, 367 cenas (1,265 platillos) y 173 colaciones. Escritos por familias: se eligió a mano qué combinaciones existen de verdad (nada al azar) y cada una trae gramos, pasos y un consejo de cocina o nutrición.
+- Revisión automática: kcal, proteína y costo por porción dentro de rango; ningún nombre repetido; dos variaciones del mismo platillo siempre cambian al menos un ingrediente.
+- `platillos.py` reconoce a qué platillo pertenece cada receta (tacos, crema, guiso en salsa verde...) para rotarlos y para encontrar parecidos.
+
+### [2026-12-28 17:00] Generador: memoria, favoritos y lo que de verdad gastas
+- **Memoria de 8 semanas:** lo que ya comiste no vuelve a salir en 4 a 8 semanas. Antes, el 62 % de los desayunos se repetía de una semana a otra; ahora, 0.
+- **No repite el platillo en la semana** aunque cambie un ingrediente.
+- **Favoritos ❤️:** esos sí se repiten (hasta 3 desayunos, 2 comidas, 3 cenas y 3 colaciones por semana) y lo que se les parece sale más, diciendo a cuál se parece.
+- **Temporada:** en enero no propone mango ni sandía; sí mandarina y guayaba.
+- **Presupuesto sobre lo que gastas de verdad** (paquetes enteros menos lo que te sobra en la despensa), con los precios de tus tiendas. Al comparar recetas también cuenta lo que se echaría a perder.
+- **Cuando no cabe en tu tope**, cambia comidas por otras de sus opciones, buscando la que aprovecha lo que ya se compró. 5 semanas simuladas con tope de $600: todas caben (promedio $593), con 35 desayunos y 35 cenas distintos de 35.
+- **Despensa:** el arroz, el frijol o el aceite que te quedan de una semana ya vienen palomeados en la lista de la siguiente.
+- "Cambiar" ofrece 6 opciones por comida (eran 3 o 4), surtidas y distintas cada día.
+- Pruebas: 6 suites actualizadas; el barrido de 156 perfiles pasó sin menús imposibles y ahora corre en 3 procesos (74 s).
+
+### [2026-12-28 17:20] App, dashboard y API
+- **App Nutri:** botón ❤️ en cada comida; "Cambiar" ahora abre la lista de opciones con precio (antes había que darle vueltas una por una); **📖 Recetario** con buscador, filtros, pasos y consejo; dice de qué favorito es parecida una comida y cuánto de lo que pagas es despensa.
+- **API:** `guardar_favorito.php` y `get_favoritos.php`. Un ❤️ quita el 👎 y al revés. Probada con una base temporal (7 de 7).
+- **Dashboard:** campo "❤️ Mis favoritas", precios de tus tiendas y ahora muestra el mismo menú que la app (antes podía generar otro).
+- **Demo:** ya no puede ver tus ❤️ ni tus 👎 (antes, los 👎 guardados en la laptop podían colarse).
+- **Arreglos de paso:** 14 recetas viejas pedían chile jalapeño en la lista cuando los pasos decían guajillo o chipotle; el pozole pedía elote en lugar de maíz pozolero.
+- **Revisión de cocina:** la verdura que se cuece rápido ahora entra al final (antes los pasos decían 25 minutos para el nopal junto con el pollo) y lo asado se guarda crudo y sin limón para el día siguiente.
