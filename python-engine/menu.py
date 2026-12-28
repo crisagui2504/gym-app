@@ -713,12 +713,12 @@ def _abaratar(dias: list[dict], tope: float, precios: dict[str, float], hogar: f
 def _cercanas(favoritas: set[str], grupos: dict[str, list[Receta]]) -> dict[str, tuple[float, str]]:
     """{receta: (que tanto se parece, nombre del ❤️ al que se parece)}, del mismo tiempo de comida."""
     out: dict[str, tuple[float, str]] = {}
-    for lista in grupos.values():
-        mias = [r for r in lista if r.id in favoritas]
+    for t, lista in grupos.items():
+        mias = [r for r in RECETAS if r.id in favoritas and r.tiempo == t]
         if not mias:
             continue
         w = plt.pesos(lista)
-        fuente = {r.id: _fuente(r) for r in lista}
+        fuente = {r.id: _fuente(r) for r in [*lista, *mias]}
         for f in mias:
             for r in lista:
                 if r.id in favoritas:
@@ -780,7 +780,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
     hace = hace_cuanto(recientes, semana_inicio)
     ids_disp = {r.id: r for lista in grupos.values() for r in lista}
     favoritas = {x for x in mis_favoritos if x in ids_disp}
-    cercanas = _cercanas(favoritas, grupos)
+    cercanas = _cercanas(mis_favoritos, grupos)      # tambien de los que hoy no tocan (mango en enero): sale algo parecido
     # al rehacer la semana, porciones a medio paso: cuadran las kcal nuevas sin cambiar de receta
     escalas = tuple(np.arange(ESCALAS[0], ESCALAS[-1] + 0.01, 0.125)) if conservar else ESCALAS
     esc = np.array(escalas)
@@ -916,7 +916,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
             comidas = grupos["comida"]
             if sobras and i in DIAS_COCINA and not manana_comida_libre:  # hoy se cocina para 2 dias: solo lo que aguanta
                 comidas = [r for r in comidas if "olla" in r.tags] or comidas
-            if (variar_carne and clave_dieta == "mexicana" and i == max(DIAS_COCINA)
+            if (variar_carne and clave_dieta == "mexicana" and i == max(DIAS_COCINA) and not conservar
                     and not (familias.get("res") or familias.get("cerdo"))):
                 # en la semana va al menos una comida de res o de cerdo (la ultima que se cocina)
                 comidas = [r for r in comidas if familia(r) in ("res", "cerdo")] or comidas

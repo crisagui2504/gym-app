@@ -368,6 +368,14 @@ check("en enero no hay mango, sandia ni melon (ni en Cambiar) y si mandarina o g
       not {"mango", "sandia", "melon"} & {i["id"] for d in _ene["dias"] for c in d["comidas"]
                                           for x in [c, *c.get("alternativas", [])] for i in x["ingredientes"]}
       and {"Mandarina", "Guayaba"} <= set(_ene["temporada"]) and "Mango" not in _ene["temporada"])
+mnu._guardar_favoritos({"griego_mango_granola"})
+_fm = mnu.generar_menu(_TC, date(2027, 1, 4))
+mnu.FAVORITOS_LOCAL.unlink()
+_ops = [x for d in _fm["dias"] for c in d["comidas"] if c["tiempo"] == "desayuno" for x in [c, *c["alternativas"]]]
+check("si tu favorito es de mango y es enero, no sale ese pero si algo parecido (yogur griego con otra fruta)",
+      not any(x["receta"] == "griego_mango_granola" for x in _ops)
+      and any("mango" in x.get("parecida_a", "") and x["receta"].startswith("griego_") for x in _ops),
+      str([x["nombre"] for x in _ops if x.get("parecida_a")][:4]))
 check("las temporadas son meses validos de alimentos que existen",
       all(a in alx.ALIMENTOS and m and set(m) <= set(range(1, 13)) for a, m in alx.TEMPORADA.items()))
 
