@@ -1953,7 +1953,7 @@ def _main_semana(objetivo: date, cfg_activa: dict) -> None:
     from config_usuario import config_para_fecha as _cpf
     if nutricion.subir_meta(_cpf(date.today())):         # la meta de HOY, no la de la semana planeada
         print("Meta de nutricion actualizada.")
-    # menu barato de la semana (menu.py); un error aqui nunca tumba la rutina
+    # menu de la semana (menu.py); un error aqui nunca tumba la rutina
     try:
         import menu
         meta = nutricion.metas(_cfg())
@@ -1962,8 +1962,9 @@ def _main_semana(objetivo: date, cfg_activa: dict) -> None:
             # rehacer el plan a media semana no te cambia el menu: el super ya esta comprado
             print("Menu de la semana: sigue el que ya tenias.")
         else:
-            m = menu.generar_y_publicar(semana_inicio=objetivo, conservar=menu.recetas_de(ya))
-            print(f"Menu de la semana: ${m['costo_semana']:.0f} (${m['costo_dia']:.0f}/dia).")
+            m = menu.generar_y_publicar(semana_inicio=objetivo, conservar=menu.recetas_de(ya),
+                                        ofrecidas=menu.opciones_de(ya))
+            print(f"Menu de la semana: listo ({m['variedad']['platillos']} platillos).")
     except Exception as e:  # noqa: BLE001
         print(f"Menu no generado ({e.__class__.__name__}: {e}).")
 

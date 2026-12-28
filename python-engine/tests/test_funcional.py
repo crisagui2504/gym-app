@@ -139,11 +139,21 @@ with dsh.server.test_request_context("/", headers={"Cookie": "gym_demo=1"}):
     check("en demo el mesociclo muestra las 5 semanas", all(s in _meso for s in ("S1", "S2", "S3", "S4", "S5")))
 
 import alimentos_mx as _alx
+import menu as _mnu
 _precios_antes = _alx.PRECIOS_USUARIO.read_text(encoding="utf-8") if _alx.PRECIOS_USUARIO.exists() else None
 with dsh.server.test_request_context("/", headers={"Cookie": "gym_demo=1"}):
     _mv = str(dsh._generar_menu_cb(1, ["carnes", "pescado"], []))
     check("en demo se puede generar el menu (vegetariano) y se ve la lista del super",
           "Lista del s" in _mv and "Pollo" not in _mv and "Atún" not in _mv)
+    _gustos = _mnu.FAVORITOS_LOCAL, _mnu.NO_ME_GUSTA_LOCAL
+    _tmpg = pathlib.Path(__import__("tempfile").mkdtemp())
+    _mnu.FAVORITOS_LOCAL, _mnu.NO_ME_GUSTA_LOCAL = _tmpg / "f.json", _tmpg / "n.json"
+    _mnu._guardar_favoritos({"pollo_mole"})
+    _mnu._guardar_no_me_gusta({"bowl_frijol"}, {"higado"})
+    _md = dsh._menu_actual()
+    check("la demo no ve tus ❤️ ni tus 👎", _md["favoritos"] == [] and _md["no_me_gusta"] == {"recetas": [], "alimentos": []}
+          and "value=['pollo_mole']" not in str(dsh._tab_menu_children()))
+    _mnu.FAVORITOS_LOCAL, _mnu.NO_ME_GUSTA_LOCAL = _gustos
     check("en demo los precios no se guardan", "no se guardan" in str(dsh._guardar_precios_cb(1, [])[1]))
 check("tus precios siguen intactos despues de usar la demo",
       _precios_antes == (_alx.PRECIOS_USUARIO.read_text(encoding="utf-8") if _alx.PRECIOS_USUARIO.exists() else None))
@@ -241,6 +251,13 @@ check("ningun selector nuevo se define dos veces en app/src/styles.css", not _nu
 print()
 print("== App de nutricion (app/nutri, crisrodrigo.infinityfree.io) ==")
 _raiz = pathlib.Path(dsh.__file__).resolve().parent.parent
+import exportar_recetario as _xr
+check("app/nutri/public/recetario.json esta al dia con las recetas (corre exportar_recetario.py)",
+      _xr.DESTINO.read_text(encoding="utf-8") == _xr.texto())
+check("las tiendas se llaman igual en el motor, el dashboard y la app",
+      dict(dsh._TIENDAS_OPC) == __import__("productos_mx").TIENDAS
+      and all(_re.search(rf"\b{t}'?: ['\"]", (_raiz / "app" / "src" / "app" / "menu-semana.ts").read_text(encoding="utf-8"))
+              for t in __import__("productos_mx").TIENDAS))
 _css_nutri = (_raiz / "app" / "nutri" / "styles.css").read_text(encoding="utf-8")
 check("ningun selector se define dos veces en app/nutri/styles.css",
       not _selectores_repetidos(_css_nutri), str(sorted(_selectores_repetidos(_css_nutri))))

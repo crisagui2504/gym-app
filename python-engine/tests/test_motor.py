@@ -1278,7 +1278,7 @@ check("adherencia: solo los ultimos 7 dias y solo dias con registro",
       _ad["dias_registrados"] == 6 and _ad["dias_en_meta"] == 4 and abs(_ad["promedio"] - 135.83) < 0.1, str(_ad))
 
 print()
-print("== 50. Menu semanal barato ==")
+print("== 50. Menu semanal ==")
 import menu as mnu
 import alimentos_mx as alx
 import recetas_mx as rcx
@@ -1286,6 +1286,7 @@ _lun = date(2026, 10, 12)
 _tmp_precios = pathlib.Path(__import__("tempfile").mkdtemp()) / "precios.json"
 alx.PRECIOS_USUARIO = _tmp_precios          # la prueba nunca toca tus precios reales
 mnu.NO_ME_GUSTA_LOCAL = _tmp_precios.with_name("no_me_gusta.json")   # ni lo que marcaste 👎
+mnu.FAVORITOS_LOCAL = _tmp_precios.with_name("favoritos.json")       # ni ❤️
 
 check("todas las recetas usan alimentos del catalogo",
       all(aid in alx.ALIMENTOS for r in rcx.RECETAS for aid, _ in r.ingredientes))
@@ -1440,15 +1441,16 @@ _amplio = mnu.generar_menu({**_c5, "menu_presupuesto": 2000}, _lun)
 check("presupuesto amplio: cabe y no cambia el menu",
       _amplio["presupuesto"]["cabe"] and not _amplio["presupuesto"]["menos_variedad"]
       and _amplio["dias"] == _n5["dias"])
-_justo = mnu.generar_menu({**_c5, "menu_presupuesto": int(_n5["costo_semana"] - 25)}, _lun)
-check("presupuesto un poco abajo: se cambia variedad por precio y cuesta menos",
-      _justo["presupuesto"]["menos_variedad"] and _justo["costo_semana"] < _n5["costo_semana"], str(_justo["presupuesto"]))
-check("aun con menos variedad, el menu cumple kcal y proteina",
+_justo = mnu.generar_menu({**_c5, "menu_presupuesto": int(mnu.gasto_real(_n5) - 25)}, _lun)
+check("presupuesto un poco abajo: cabe lo que de verdad gastas (caja menos despensa), sin repetir platillos",
+      _justo["presupuesto"]["cabe"] and mnu.gasto_real(_justo) <= mnu.gasto_real(_n5) - 25
+      and not _justo["presupuesto"]["menos_variedad"], str(_justo["presupuesto"]))
+check("apretado por precio, el menu cumple kcal y proteina",
       all(abs(d["kcal"] - d["kcal_meta"]) <= d["kcal_meta"] * 0.10 and d["prot"] >= _n5["meta"]["proteina_min"] - 1
           for d in _justo["dias"]))
 _imposible = mnu.generar_menu({**_c5, "menu_presupuesto": 100}, _lun)
-check("presupuesto imposible: no inventa, avisa lo minimo posible",
-      not _imposible["presupuesto"]["cabe"] and any("lo más barato posible" in x for x in _imposible["avisos"]))
+check("presupuesto imposible: no inventa, avisa cuanto es lo menos que salio",
+      not _imposible["presupuesto"]["cabe"] and any("lo más barato que salió" in x for x in _imposible["avisos"]))
 _fam = mnu.generar_menu({**_c5, "menu_adultos": 2, "menu_ninos": 1}, _lun)
 check("familia: factor = adultos + 0.6 x ninos", _fam["hogar"]["factor"] == 2.6 and mnu.factor_hogar({}) == 1)
 _g1 = {f["id"]: f["g"] for f in _n5["lista"]}

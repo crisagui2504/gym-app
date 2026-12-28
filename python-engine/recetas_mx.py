@@ -21,6 +21,7 @@ class Receta:
     como: str = ""                   # una o dos frases de preparacion
     tags: tuple[str, ...] = field(default=())
     pasos: tuple[str, ...] = field(default=())   # paso a paso (pasos_mx.py)
+    platillo: str = ""               # a que platillo pertenece (platillos.py): para rotar y para los parecidos
 
 
 def _r(id_, nombre, tiempo, ingredientes, como="", tags=()):
@@ -72,7 +73,7 @@ RECETAS: list[Receta] = [
 
     # ── comidas ─────────────────────────────────────────────────────────────
     _r("tinga_pollo", "Tinga de pollo con frijoles", "comida",
-       [("pollo", 130), ("jitomate", 120), ("cebolla", 40), ("chile", 10), ("aceite", 5),
+       [("pollo", 130), ("jitomate", 120), ("cebolla", 40), ("chipotle", 6), ("aceite", 5),
         ("tortilla", 90), ("frijol", 30)],
        "Pollo cocido y deshebrado en salsa de jitomate con cebolla fileteada y chipotle o chile. En tostadas o tacos."),
     _r("arroz_frijol_huevo", "Arroz con frijoles y huevo", "comida",
@@ -146,7 +147,7 @@ RECETAS: list[Receta] = [
        [("atun", 100), ("jitomate", 60), ("cebolla", 20), ("chile", 5), ("tortilla", 60), ("aguacate", 30)],
        "Atún salteado con jitomate, cebolla y chile."),
     _r("tostadas_soya", "Tostadas de tinga de soya", "cena",
-       [("soya", 40), ("jitomate", 80), ("cebolla", 30), ("chile", 5), ("tortilla", 90), ("aceite", 5),
+       [("soya", 40), ("jitomate", 80), ("cebolla", 30), ("chipotle", 4), ("tortilla", 90), ("aceite", 5),
         ("frijol", 20)],
        "Soya hidratada en salsa de tinga (jitomate, cebolla, chipotle) sobre tostadas con frijol.",
        ("vegetariano",)),
@@ -319,7 +320,7 @@ RECETAS += [
        [("tilapia", 140), ("tortilla", 90), ("lechuga", 40), ("jitomate", 40), ("limon", 20), ("aguacate", 30)],
        "Pescado a la plancha (no capeado) con lechuga y pico de gallo."),
     _r("pozole_pollo", "Pozole de pollo", "comida",
-       [("pechuga", 120), ("elote", 150), ("lechuga", 40), ("chile", 5), ("tortilla", 30), ("limon", 20)],
+       [("pechuga", 120), ("maiz_pozole", 45), ("lechuga", 40), ("chile", 5), ("tortilla", 30), ("limon", 20)],
        "Caldo de pollo con maíz; lechuga, rábano y limón. Sin manteca ni cerdo."),
     _r("ensalada_atun_garbanzo", "Ensalada de atún con garbanzo", "comida",
        [("atun", 100), ("garbanzo", 50), ("jitomate", 80), ("pepino", 80), ("aceite_oliva", 8), ("tortilla", 30)], ""),
@@ -374,7 +375,7 @@ RECETAS += [
        [("frijol", 70), ("arroz_integral", 60), ("elote", 60), ("jitomate", 60), ("aguacate", 40), ("lechuga", 40)],
        "", ("vegetariano",)),
     _r("tacos_pastor_pollo", "Tacos al pastor de pollo con piña", "comida",
-       [("pechuga", 140), ("pina", 60), ("cebolla", 30), ("tortilla", 90), ("chile", 5)],
+       [("pechuga", 140), ("pina", 60), ("cebolla", 30), ("tortilla", 90), ("guajillo", 8)],
        "Pechuga marinada en adobo de chile guajillo a la plancha."),
     _r("pescado_empapelado", "Pescado empapelado con verduras", "comida",
        [("tilapia", 160), ("jitomate", 80), ("cebolla", 20), ("pimiento", 40), ("calabacita", 80),
@@ -422,7 +423,7 @@ RECETAS += [
        [("huevo", 100), ("lechuga", 60), ("jitomate", 60), ("pepino", 60), ("aguacate", 30), ("pan_integral", 30)],
        "", ("vegetariano",)),
     _r("caldo_tlalpeno", "Caldo tlalpeño (ligero)", "cena",
-       [("pechuga", 100), ("garbanzo", 30), ("zanahoria", 50), ("chayote", 80), ("chile", 5), ("aguacate", 20)],
+       [("pechuga", 100), ("garbanzo", 30), ("zanahoria", 50), ("chayote", 80), ("chipotle", 4), ("aguacate", 20)],
        "Caldo de pollo con garbanzo, verduras y chipotle."),
     _r("nopales_panela", "Nopales asados con panela", "cena",
        [("nopales", 200), ("panela", 80), ("tortilla", 60), ("jitomate", 40)], "", ("vegetariano",)),
@@ -555,7 +556,7 @@ RECETAS += [
        "Carne cocida y deshebrada con lechuga, jitomate, cebolla y limón, sobre tostadas. "
        "La carne cocida dura 3-4 días.", ("olla",)),
     _r("pollo_papas_chipotle", "Pollo con papas en chipotle", "comida",
-       [("pollo", 150), ("papa", 150), ("jitomate", 120), ("cebolla", 30), ("chile", 5), ("aceite", 5),
+       [("pollo", 150), ("papa", 150), ("jitomate", 120), ("cebolla", 30), ("chipotle", 6), ("aceite", 5),
         ("tortilla", 60)],
        "Pollo en piezas guisado con papas en salsa de jitomate y chipotle.", ("olla",)),
     _r("fajitas_pollo", "Fajitas de pollo con pimientos y arroz", "comida",
@@ -573,7 +574,7 @@ RECETAS += [
         ("frijol", 30), ("tortilla", 60)],
        "Bistec en trozos guisado con papas en salsa roja. Comida de casa de toda la vida.", ("olla",)),
     _r("tinga_res", "Tinga de res con tostadas", "comida",
-       [("res_magra", 130), ("jitomate", 120), ("cebolla", 50), ("chile", 5), ("aceite", 5), ("tostada", 36),
+       [("res_magra", 130), ("jitomate", 120), ("cebolla", 50), ("chipotle", 6), ("aceite", 5), ("tostada", 36),
         ("frijol", 30)],
        "Carne cocida y deshebrada en salsa de jitomate, cebolla y chipotle, sobre tostadas.", ("olla",)),
     _r("pollo_salsa_roja", "Pollo en salsa roja con calabacitas y arroz", "comida",
@@ -584,7 +585,7 @@ RECETAS += [
         ("tortilla", 30)],
        "Atún escurrido salteado con jitomate, cebolla y chile. Barato y en 15 minutos.", ("olla",)),
     _r("pollo_ajillo", "Pollo al ajillo con arroz y ensalada", "comida",
-       [("pollo", 150), ("aceite", 8), ("arroz", 50), ("lechuga", 50), ("jitomate", 60), ("limon", 10)],
+       [("pollo", 150), ("guajillo", 8), ("aceite", 8), ("arroz", 50), ("lechuga", 50), ("jitomate", 60), ("limon", 10)],
        "Pollo dorado con ajo picado y un poco de chile guajillo.", ("olla",)),
     _r("chiles_rellenos_horno", "Chiles poblanos rellenos de queso (al horno)", "comida",
        [("poblano", 220), ("queso_oaxaca", 80), ("jitomate", 120), ("cebolla", 20), ("arroz", 45), ("frijol", 30)],
@@ -606,7 +607,7 @@ RECETAS += [
        [("pollo", 160), ("papa", 150), ("zanahoria", 80), ("aceite", 5), ("tortilla", 30)],
        "Todo en una charola con sal, ajo y orégano, 45 minutos al horno.", ("olla",)),
     _r("pierna_adobada", "Cerdo adobado con arroz y ensalada", "comida",
-       [("cerdo", 140), ("chile", 10), ("jitomate", 60), ("arroz", 50), ("tortilla", 60), ("lechuga", 40)],
+       [("cerdo", 140), ("guajillo", 8), ("jitomate", 60), ("arroz", 50), ("tortilla", 60), ("lechuga", 40)],
        "Cerdo en adobo de chile guajillo, al horno o guisado. Se recalienta muy bien.", ("olla",)),
     _r("pescado_empanizado", "Pescado empanizado al horno con ensalada y arroz", "comida",
        [("tilapia", 160), ("pan_molido", 25), ("huevo", 25), ("arroz", 45), ("lechuga", 60), ("jitomate", 60),
@@ -663,7 +664,7 @@ RECETAS += [
     _r("cereal_leche_cena", "Cereal con leche y fruta", "cena",
        [("cereal", 40), ("leche", 300), ("fresa", 80)], "", ("vegetariano",)),
     _r("tostadas_tinga_pollo", "Tostadas de tinga de pollo", "cena",
-       [("tostada", 36), ("pechuga", 100), ("jitomate", 80), ("cebolla", 30), ("chile", 5), ("frijol", 20),
+       [("tostada", 36), ("pechuga", 100), ("jitomate", 80), ("cebolla", 30), ("chipotle", 4), ("frijol", 20),
         ("lechuga", 20)], ""),
     _r("burritos_frijol_queso", "Burritos de frijol con queso", "cena",
        [("tortilla_harina", 78), ("frijol", 40), ("queso_oaxaca", 40)], "", ("vegetariano",)),
@@ -763,7 +764,7 @@ RECETAS += [
 RECETAS += [
     # ── comidas ──
     _r("tinga_zanahoria_pollo", "Tinga de pollo con zanahoria (rinde más)", "comida",
-       [("pechuga", 110), ("zanahoria", 100), ("jitomate", 120), ("cebolla", 50), ("chile", 5), ("aceite", 5),
+       [("pechuga", 110), ("zanahoria", 100), ("jitomate", 120), ("cebolla", 50), ("chipotle", 6), ("aceite", 5),
         ("tostada", 36), ("crema", 10)],
        "La zanahoria rallada rinde el pollo y casi no se nota.", ("olla",)),
     _r("tacos_dorados_papa_pollo", "Tacos dorados de papa y pollo con ensalada", "comida",
@@ -788,13 +789,13 @@ RECETAS += [
        [("pollo", 140), ("pepitas", 20), ("tomate_verde", 120), ("chile", 5), ("arroz", 45), ("tortilla", 30)],
        "Salsa verde espesada con pepitas tostadas.", ("olla",)),
     _r("mole_de_olla", "Mole de olla (caldo de res con verduras)", "comida",
-       [("res_magra", 130), ("elote", 80), ("calabacita", 80), ("ejotes", 50), ("papa", 80), ("chile", 10),
+       [("res_magra", 130), ("elote", 80), ("calabacita", 80), ("ejotes", 50), ("papa", 80), ("guajillo", 8),
         ("tortilla", 30)], "Caldo rojo de chile guajillo. Mejor al día siguiente.", ("olla",)),
     _r("carne_en_su_jugo", "Carne en su jugo con frijoles", "comida",
        [("res_magra", 130), ("frijol", 50), ("cebolla", 30), ("tomate_verde", 80), ("limon", 10), ("tortilla", 60)],
        "Bistec picado cocido en su jugo con salsa verde y frijoles de la olla.", ("olla",)),
     _r("puerco_chile_colorado", "Puerco en chile colorado con frijoles", "comida",
-       [("cerdo", 130), ("chile", 15), ("jitomate", 60), ("frijol", 40), ("arroz", 30), ("tortilla", 60)],
+       [("cerdo", 130), ("guajillo", 8), ("jitomate", 60), ("frijol", 40), ("arroz", 30), ("tortilla", 60)],
        "Cerdo en cubos guisado en salsa de chile guajillo.", ("olla",)),
     _r("bistec_ranchero", "Bistec ranchero con papas", "comida",
        [("res_magra", 130), ("jitomate", 120), ("cebolla", 30), ("chile", 10), ("papa", 120), ("tortilla", 60),
@@ -830,7 +831,7 @@ RECETAS += [
        [("arroz", 70), ("pechuga", 100), ("huevo", 50), ("verduras_mixtas", 100), ("aceite", 8)],
        "Sale mejor con arroz del día anterior.", ("olla",)),
     _r("pozole_rojo_cerdo", "Pozole rojo de cerdo", "comida",
-       [("cerdo", 130), ("elote", 150), ("chile", 10), ("lechuga", 40), ("limon", 10), ("tostada", 24)],
+       [("cerdo", 130), ("maiz_pozole", 45), ("guajillo", 8), ("lechuga", 40), ("limon", 10), ("tostada", 24)],
        "Para el fin de semana: rinde y sabe mejor recalentado.", ("olla",)),
     _r("pescado_mexicana", "Filete de pescado a la mexicana con arroz", "comida",
        [("tilapia", 160), ("jitomate", 100), ("cebolla", 30), ("chile", 5), ("arroz", 45), ("aceite", 5)], "",
@@ -855,7 +856,7 @@ RECETAS += [
        [("lentejas", 80), ("huevo", 50), ("panela", 40), ("jitomate", 80), ("cebolla", 20), ("tortilla", 30)], "",
        ("olla", "vegetariano")),
     _r("soya_pastor", "Tacos de soya al pastor con piña", "comida",
-       [("soya", 50), ("pina", 60), ("cebolla", 30), ("tortilla", 90), ("chile", 5)],
+       [("soya", 50), ("pina", 60), ("cebolla", 30), ("tortilla", 90), ("guajillo", 8)],
        "Sabe a pastor y cuesta una tercera parte.", ("olla", "vegetariano")),
     # bajas en carbohidratos (sin arroz ni tortilla de mas)
     _r("carne_asada_guacamole", "Carne asada con guacamole y nopales", "comida",
@@ -978,8 +979,18 @@ POCO_COMUNES = {
     "ensalada_pollo_fresa", "col_soya_tostada",
 }
 
-# el paso a paso de cada receta (pasos_mx.py)
+# variaciones de los platillos de diario (variantes_mx.py): con ellas pasan de 1,000
 from pasos_mx import PASOS  # noqa: E402
-RECETAS = [replace(r, pasos=PASOS.get(r.id, r.pasos)) for r in RECETAS]
+from platillos import platillo_de  # noqa: E402
+from variantes_cena import VARIANTES as _CENAS  # noqa: E402
+from variantes_colacion import VARIANTES as _COLACIONES  # noqa: E402
+from variantes_comida import VARIANTES as _COMIDAS  # noqa: E402
+from variantes_desayuno import VARIANTES as _DESAYUNOS  # noqa: E402
+from variantes_mx import pareja  # noqa: E402
+
+RECETAS += [Receta(v.id, v.nombre, v.tiempo, pareja(v.ingredientes, v.tiempo), v.como, v.tags, v.pasos)
+            for v in (*_DESAYUNOS, *_COMIDAS, *_CENAS, *_COLACIONES)]
+# el paso a paso de cada receta (pasos_mx.py) y su platillo
+RECETAS = [replace(r, pasos=PASOS.get(r.id, r.pasos), platillo=platillo_de(r.nombre)) for r in RECETAS]
 
 POR_ID = {r.id: r for r in RECETAS}

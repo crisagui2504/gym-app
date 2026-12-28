@@ -33,6 +33,7 @@ python-engine/reloj_entrenos.csv
 python-engine/menu_semana.json
 python-engine/precios_alimentos.json
 python-engine/no_me_gusta.json
+python-engine/favoritos.json
 python-engine/.recordatorio_enviado
 python-engine/backups/
 python-engine/motor.log
@@ -59,6 +60,7 @@ instancias/*/
 infinityfree/api/config.php
 app/tests/.semana.js
 app/tests/.acc.js
+app/tests/.rec.js
 app/tests/.salud.js
 app/tests/.hoy.js
 

@@ -27,7 +27,7 @@ export interface TandaCocina {
 }
 
 export const TIENDAS: Record<string, string> = {
-  mercado: 'Mercado o tianguis', tortilleria: 'Tortillería', '3b': 'Tiendas 3B', walmart: 'Walmart',
+  mercado: 'Mercado o tianguis', tortilleria: 'Tortillería', '3b': 'Tiendas 3B o Neto', walmart: 'Walmart o Aurrera',
   chedraui: 'Chedraui', sams: "Sam's Club"
 };
 export const ORDEN_TIENDAS = Object.keys(TIENDAS);

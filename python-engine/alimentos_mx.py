@@ -213,13 +213,41 @@ ALIMENTOS: dict[str, Alimento] = {a.id: a for a in [
              fibra=4.0, hierro=0.9, calcio=25, sat=0.1, sodio=50),
     Alimento("coliflor", "Coliflor", 25, 1.9, 5.0, 0.3, 74, _EST, "verduras_frutas",
              fibra=2.0, hierro=0.4, calcio=22, sat=0.1, sodio=30),
+    # ── comunes de diario para las variaciones (variantes_mx.py) ──
+    Alimento("col", "Col (repollo)", 25, 1.3, 5.8, 0.1, 24, _EST, "verduras_frutas",
+             fibra=2.5, hierro=0.5, calcio=40, sat=0, sodio=18),
+    Alimento("acelga", "Acelgas", 19, 1.8, 3.7, 0.2, 35, _EST, "verduras_frutas",
+             fibra=1.6, hierro=1.8, calcio=51, sat=0, sodio=213),
+    Alimento("chicharo", "Chícharos", 77, 5.2, 13.6, 0.4, 76, _EST, "verduras_frutas",
+             fibra=4.5, hierro=1.5, calcio=22, sat=0.1, sodio=108),
+    Alimento("betabel", "Betabel", 43, 1.6, 9.6, 0.2, 35, _EST, "verduras_frutas", "pieza", 120,
+             piezas=("betabel", "betabeles"), fibra=2.8, hierro=0.8, calcio=16, sat=0, sodio=78),
+    Alimento("platano_macho", "Plátano macho", 122, 1.3, 31.9, 0.4, 39, _EST, "cereales", "pieza", 180,
+             piezas=("plátano macho", "plátanos machos"), fibra=2.3, hierro=0.6, calcio=3, sat=0.1, sodio=4),
+    Alimento("masa", "Masa de maíz", 165, 4.0, 34.5, 1.7, 10, _EST, "cereales",
+             fibra=2.9, hierro=3.3, calcio=63, sat=0.2, sodio=2),
+    Alimento("chorizo", "Chorizo", 320, 14.0, 4.0, 27.5, 104, _EST, "origen_animal",
+             fibra=0.5, hierro=1.5, calcio=20, sat=10.0, sodio=950),
+    Alimento("mayonesa", "Mayonesa", 680, 1.0, 1.5, 75.0, 67, _EST, "grasas",
+             calcio=10, sat=11.0, sodio=640),
+    Alimento("guajillo", "Chile guajillo o ancho (seco)", 300, 12.0, 52.0, 7.0, 240, _EST, "verduras_frutas",
+             fibra=24.0, hierro=8.5, calcio=60, sat=0.8, sodio=45),
+    Alimento("pasilla", "Chile pasilla (seco)", 345, 12.4, 51.0, 15.8, 313, _EST, "verduras_frutas",
+             fibra=26.8, hierro=9.8, calcio=97, sat=1.6, sodio=89),
+    Alimento("chipotle", "Chile chipotle adobado", 90, 2.0, 12.0, 3.5, 135, _EST, "verduras_frutas",
+             fibra=6.0, hierro=1.5, calcio=30, sat=0.5, sodio=1000),
+    Alimento("maiz_pozole", "Maíz pozolero", 350, 8.5, 74.0, 4.0, 36, _EST, "cereales",
+             fibra=7.0, hierro=2.0, calcio=20, sat=0.6, sodio=5),
+    Alimento("higado", "Hígado de res", 135, 20.4, 3.9, 3.6, 78, _EST, "origen_animal",
+             hierro=4.9, calcio=5, sat=1.2, sodio=69),
     # ── suplemento (solo si hace falta: es lo mas caro por gramo de proteina) ──
     Alimento("proteina_polvo", "Proteína en polvo", 380, 75.0, 8.0, 5.0, 600, _EST, "origen_animal", "scoop", 32, fibra=0, hierro=1.0, calcio=400, sat=2.5, sodio=200),
 ]}
 
 # lo que se puede excluir de golpe desde el dashboard
 GRUPOS_EXCLUIBLES = {
-    "carnes": ["pollo", "pechuga", "pollo_rostizado", "res", "res_magra", "cerdo", "jamon", "salchicha"],
+    "carnes": ["pollo", "pechuga", "pollo_rostizado", "res", "res_magra", "cerdo", "jamon", "salchicha", "chorizo",
+               "higado"],
     "pescado": ["atun", "sardina", "tilapia", "camaron"],
     "lacteos": ["leche", "leche_light", "yogur", "yogur_griego", "queso_fresco", "panela", "requeson",
                 "queso_oaxaca", "cottage"],
@@ -228,27 +256,53 @@ GRUPOS_EXCLUIBLES = {
 }
 
 
-def precio_referencia() -> dict[str, float]:
-    """$ por kg de lo que se come con el producto real mas barato (productos_mx.py); sin
-    productos, el estimado de aqui."""
+# Cuando es temporada (meses): fuera de ella esta cara, verde o de plano no hay. Lo que no
+# aparece aqui se consigue bien todo el ano. Fuentes: calendario de frutas y verduras de
+# temporada del IMSS y precios de la Central de Abasto de la CDMX (SNIIM).
+TEMPORADA: dict[str, tuple[int, ...]] = {
+    "mango": (3, 4, 5, 6, 7, 8),
+    "fresa": (11, 12, 1, 2, 3, 4, 5),
+    "mandarina": (10, 11, 12, 1, 2),
+    "guayaba": (8, 9, 10, 11, 12, 1, 2),
+    "toronja": (9, 10, 11, 12, 1, 2, 3, 4, 5),
+    "sandia": (3, 4, 5, 6, 7, 8, 9),
+    "melon": (3, 4, 5, 6, 7, 8, 9),
+    "uva": (5, 6, 7, 8, 9, 12),
+    "pera": (7, 8, 9, 10, 11, 12, 1),
+    "jicama": (10, 11, 12, 1, 2, 3, 4, 5),
+}
+
+
+def fuera_de_temporada(mes: int) -> set[str]:
+    return {a for a, meses in TEMPORADA.items() if mes not in meses}
+
+
+def de_temporada(mes: int) -> list[str]:
+    """Las frutas y verduras con temporada marcada que estan en su punto este mes."""
+    return sorted(ALIMENTOS[a].nombre for a, meses in TEMPORADA.items() if mes in meses)
+
+
+def precio_referencia(tiendas: set[str] | None = None) -> dict[str, float]:
+    """$ por kg de lo que se come con el producto real mas barato (productos_mx.py) de esas
+    tiendas (None = todas); sin productos, el estimado de aqui."""
     import productos_mx as pmx
     base = {}
     for a in ALIMENTOS.values():
-        p = pmx.referencia(a.id)
+        p = pmx.referencia(a.id, tiendas)
         base[a.id] = round(pmx.precio_kg(p), 2) if p else a.precio_kg
     return base
 
 
-def fuente_de(aid: str) -> str:
+def fuente_de(aid: str, tiendas: set[str] | None = None) -> str:
     """De donde sale el precio de referencia: '<producto> (Tienda)'."""
     import productos_mx as pmx
-    p = pmx.referencia(aid)
+    p = pmx.referencia(aid, tiendas)
     return f"{p.nombre} ({pmx.TIENDAS[p.tienda]})" if p else ALIMENTOS[aid].fuente
 
 
-def precios() -> dict[str, float]:
-    """Precio por kg de cada alimento: el tuyo si lo corregiste, si no el de referencia."""
-    base = precio_referencia()
+def precios(tiendas: set[str] | None = None) -> dict[str, float]:
+    """Precio por kg de cada alimento: el tuyo si lo corregiste, si no el de referencia de tus tiendas."""
+    base = precio_referencia(tiendas)
     if PRECIOS_USUARIO.exists():
         try:
             for k, v in json.loads(PRECIOS_USUARIO.read_text(encoding="utf-8")).items():

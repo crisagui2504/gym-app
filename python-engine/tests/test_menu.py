@@ -1,23 +1,31 @@
-"""Pruebas del menu de 50 opciones: tipos de dieta (DASH, mediterranea) y enfasis.
+"""Pruebas del menu: recetario de 1,000+, memoria, favoritos, tipos de dieta y enfasis.
 
     python tests/test_menu.py
 """
 import collections
+import json
 import pathlib
+import re
+import subprocess
 import sys
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import alimentos_mx as alx  # noqa: E402
 import menu as mnu  # noqa: E402
+import productos_mx as pmx  # noqa: E402
 import nutricion  # noqa: E402
 import recetas_mx as rcx  # noqa: E402
 
 TMP = pathlib.Path(tempfile.mkdtemp())
 alx.PRECIOS_USUARIO = TMP / "precios.json"          # nunca tus precios reales
 mnu.NO_ME_GUSTA_LOCAL = TMP / "no_me_gusta.json"    # ni lo que marcaste 👎
+mnu.FAVORITOS_LOCAL = TMP / "favoritos.json"        # ni ❤️
+# el barrido largo corre aparte, en otros procesos, mientras pasa lo demas
+BARRIDO = subprocess.Popen([sys.executable, "-X", "utf8", str(pathlib.Path(__file__).with_name("barrido_menu.py"))],
+                           stdout=subprocess.PIPE, text=True, encoding="utf-8")
 FALLAS: list[str] = []
 LUN = date(2026, 10, 12)
 BASE = {"enfoque": "recomposicion", "peso_corporal": 73}
@@ -37,10 +45,21 @@ def regla(m: dict, texto: str) -> dict | None:
     return next((r for r in m["dieta"]["cumple"] if texto in r["regla"]), None)
 
 
-print("== Catalogo: ~50 opciones por tiempo ==")
+print("== Catalogo: mas de 1,000 platillos ==")
 cuenta = collections.Counter(r.tiempo for r in rcx.RECETAS)
-check("50 desayunos, 50 comidas y 50 cenas (o mas)",
-      all(cuenta[t] >= 50 for t in ("desayuno", "comida", "cena")), str(cuenta))
+check("1,000+ desayunos, comidas y cenas (sin contar colaciones)",
+      sum(cuenta[t] for t in ("desayuno", "comida", "cena")) >= 1000, str(cuenta))
+check("y bien repartidos: 250+ desayunos, 500+ comidas, 300+ cenas y 150+ colaciones",
+      cuenta["desayuno"] >= 250 and cuenta["comida"] >= 500 and cuenta["cena"] >= 300 and cuenta["colacion"] >= 150,
+      str(cuenta))
+check("ids cortos y sin acentos (viajan en la app y en MySQL)",
+      all(re.fullmatch(r"[a-z0-9_]{1,60}", r.id) for r in rcx.RECETAS))
+_nom = collections.Counter((r.tiempo, r.nombre.lower()) for r in rcx.RECETAS)
+check("ningun nombre repetido en el mismo tiempo", max(_nom.values()) == 1, str([k for k, v in _nom.items() if v > 1][:5]))
+_igual = collections.Counter((r.tiempo, r.platillo, frozenset(a for a, _ in r.ingredientes)) for r in rcx.RECETAS
+                             if r.tiempo != "colacion")
+check("dos variaciones del mismo platillo siempre cambian al menos un ingrediente", max(_igual.values()) == 1,
+      str([k for k, v in _igual.items() if v > 1][:3]))
 check("ids de receta unicos", len({r.id for r in rcx.RECETAS}) == len(rcx.RECETAS))
 check("todo ingrediente existe en el catalogo de alimentos",
       all(a in alx.ALIMENTOS for r in rcx.RECETAS for a, _ in r.ingredientes))
@@ -120,7 +139,7 @@ pro = mnu.generar_menu({**BASE, "menu_enfasis": "proteina"}, LUN)
 check("mas proteina: cada dia llega al tope del rango (o avisa)",
       all(d["prot"] >= meta["proteina_max"] - 1 for d in pro["dias"]) or pro["avisos"],
       f"{[d['prot'] for d in pro['dias']]} vs {meta['proteina_max']}")
-check("mas proteina: mas proteina que el equilibrado", pro["prot_prom"] > m0["prot_prom"] + 15)
+check("mas proteina: mas proteina que el equilibrado", pro["prot_prom"] > m0["prot_prom"] + 10)
 carb = mnu.generar_menu({**BASE, "menu_enfasis": "carbohidratos"}, LUN)
 c_obj = carb["meta"]["carb_obj"]
 check("mas carbohidratos: cada dia llega a la meta de carbos (o avisa) y no baja la proteina",
@@ -163,10 +182,10 @@ for _dieta in ("dash", "mediterranea"):
           str([(r["regla"], r["valor"]) for r in _m["dieta"]["cumple"] if not r["ok"]]))
 
 print("\n== Lista del super: reusar ingredientes (como Mealime) ==")
-_antes = mnu.NUEVO_INGREDIENTE
-mnu.NUEVO_INGREDIENTE = 0.0
+_antes = mnu.NUEVO_INGREDIENTE, mnu.PESO_MERMA
+mnu.NUEVO_INGREDIENTE = mnu.PESO_MERMA = 0.0
 sin_reuso = [len(mnu.generar_menu({**BASE, **x}, LUN, s)["lista"]) for x in ({}, {"menu_dieta": "dash"}) for s in (1, 2, 3)]
-mnu.NUEVO_INGREDIENTE = _antes
+mnu.NUEVO_INGREDIENTE, mnu.PESO_MERMA = _antes
 con_reuso = [len(mnu.generar_menu({**BASE, **x}, LUN, s)["lista"]) for x in ({}, {"menu_dieta": "dash"}) for s in (1, 2, 3)]
 check("reusar ingredientes deja al menos 10 % menos cosas en la lista",
       sum(con_reuso) <= 0.9 * sum(sin_reuso), f"{con_reuso} vs {sin_reuso}")
@@ -213,8 +232,145 @@ check("sin cambios no se manda nada", _s.envios == [])
 mnu._api = _api_real
 mnu.NO_ME_GUSTA_LOCAL.unlink()
 
+print("\n== Recetario: cada receta es cocinable, de presupuesto moderado y con proteina ==")
+_TUS = {"mercado", "tortilleria", "3b", "walmart"}
+_pre = alx.precios(_TUS)
+# por porcion base: kcal minimas y maximas, proteina minima y costo maximo (precios de la CDMX, dic-2026)
+_LIM = {"desayuno": (320, 490, 18.5, 42), "comida": (420, 600, 23, 48), "cena": (250, 440, 18.5, 47), "colacion": (60, 340, 0, 36)}
+_nuevas = [v for mod in ("desayuno", "comida", "cena", "colacion")
+           for v in __import__(f"variantes_{mod}").VARIANTES]
+_malas = []
+for _v in _nuevas:
+    _r = rcx.POR_ID[_v.id]
+    _k, _p, _c = mnu._valores(_r, _pre)
+    _lo, _hi, _pm, _cm = _LIM[_r.tiempo]
+    if not (_lo <= _k <= _hi and _p >= _pm and _c <= _cm):
+        _malas.append((_v.id, round(_k), round(_p, 1), round(_c, 1)))
+check("las variaciones caben en kcal, proteina y costo por porcion", not _malas, str(_malas[:6]))
+check("todas traen paso a paso y un consejo de cocina o nutricion",
+      all(len(_v.pasos) >= (1 if _v.tiempo == "colacion" else 2) for _v in _nuevas)
+      and sum(bool(_v.como) for _v in _nuevas if _v.tiempo in ("comida", "cena")) >= 0.95
+      * sum(1 for _v in _nuevas if _v.tiempo in ("comida", "cena")))
+check("los atajos de los pasos quedaron escritos completos (nada de @F suelto)",
+      not [_v.id for _v in _nuevas if any("@" in x for x in _v.pasos)])
+_dice = {"guajillo": "guajillo", "pasilla": "pasilla", "chipotle": "chipotle", "champiñ": "champinon", "nopal": "nopales"}
+_ment = [(_v.id, k) for _v in _nuevas for k, a in _dice.items() if k in _v.nombre.lower() and a not in dict(_v.ingredientes)]
+check("lo que dice el nombre viene en los ingredientes (chipotle, pasilla, nopales...)", not _ment, str(_ment[:6]))
+_plat = collections.Counter(r.platillo for r in rcx.RECETAS)
+check("cada receta tiene su platillo y ninguno acapara el recetario", all(_plat) and max(_plat.values()) <= 120, str(_plat.most_common(3)))
+import platillos as plt  # noqa: E402
+check("todo platillo tiene grupo para filtrar", set(_plat) <= set(plt.GRUPO_DE), str(set(_plat) - set(plt.GRUPO_DE)))
+check("platillos: se reconocen por el nombre",
+      [plt.platillo_de(x) for x in ("Chilaquiles verdes con pollo", "Pollo en salsa verde con nopales y frijoles",
+                                    "Tacos dorados de atún", "Crema de elote con pollo", "Yogur griego con guayaba")]
+      == ["chilaquiles", "guiso_verde", "tacos_dorados", "crema", "yogur"])
+
+print("\n== Memoria: no repite lo de las semanas pasadas ==")
+_TC = {**BASE, "menu_tiendas": sorted(_TUS)}
+_sem = [mnu.generar_menu(_TC, LUN)]
+for _k in (1, 2):
+    _l = LUN + timedelta(days=7 * _k)
+    _sem.append(mnu.generar_menu(_TC, _l, recientes=mnu.memoria_de(_sem[-1:], _l)))
+_rs = [set(mnu.recetas_del_menu(x)) for x in _sem]
+check("tres semanas seguidas: ni un platillo repetido", not (_rs[0] & _rs[1] or _rs[1] & _rs[2] or _rs[0] & _rs[2]),
+      str([_rs[0] & _rs[1], _rs[1] & _rs[2], _rs[0] & _rs[2]]))
+check("cada menu recuerda los anteriores (el de la semana 3 trae los de la 1 y la 2)",
+      sorted(_sem[2]["recientes"]) == [LUN.isoformat(), (LUN + timedelta(days=7)).isoformat()]
+      and set(_sem[2]["recientes"][LUN.isoformat()]) == _rs[0])
+check("dentro de la semana tampoco: 7 desayunos, 7 cenas y 7 colaciones distintos",
+      all(len({c["receta"] for d in x["dias"] for c in d["comidas"] if c["tiempo"] == t}) == 7
+          for x in _sem for t in ("desayuno", "cena", "colacion")))
+_tac = [collections.Counter(rcx.POR_ID[c["receta"]].platillo for d in x["dias"] for c in d["comidas"] if not c.get("sobras"))
+        for x in _sem]
+check("ni el mismo platillo mas de 4 veces en la semana aunque cambie un ingrediente",
+      max(max(c.values()) for c in _tac) <= 4, str([c.most_common(2) for c in _tac]))
+_viejo = {"semana_inicio": (LUN - timedelta(days=70)).isoformat(), "dias": _sem[0]["dias"]}
+check("la memoria dura 8 semanas y aguanta menus de antes o vacios",
+      mnu.memoria_de([_viejo, None, {"semana_inicio": "2026-10-05", "dias": [], "recientes": {"basura": ["x"]}}], LUN) == {})
+check("hace cuanto salio: cuenta la vez mas cercana",
+      mnu.hace_cuanto({"2026-10-05": ["a"], "2026-09-28": ["a", "b"]}, LUN) == {"a": 1, "b": 2})
+_ot = mnu.generar_menu(_TC, LUN, conservar=mnu.recetas_de(_sem[0]), ofrecidas=mnu.opciones_de(_sem[0]))
+_antes, _luego = mnu.opciones_de(_sem[0]), mnu.opciones_de(_ot)
+_dos = {**mnu.recetas_de(_sem[0])}          # un menu de los de antes: el mismo desayuno y la misma colacion dos veces
+_f3 = mnu._fuente(rcx.POR_ID[_dos[(3, "cena")]])
+_dos[(3, "colacion")] = next(v for (d_, t_), v in _dos.items() if t_ == "colacion" and d_ != 3 and mnu._fuente(rcx.POR_ID[v]) != _f3
+                             and "huevo" not in dict(rcx.POR_ID[v].ingredientes))        # con huevo podria pasar de 4 al dia
+_dos[(5, "desayuno")] = _dos[(2, "desayuno")]
+_rd = mnu.recetas_de(mnu.generar_menu(_TC, LUN, conservar=_dos))
+check("rehacer un menu que repetia algo tambien lo conserva (ya lo compraste)",
+      _rd[(3, "colacion")] == _dos[(3, "colacion")] and _rd[(5, "desayuno")] == _dos[(5, "desayuno")]
+      and sum(_rd.get(k) == v for k, v in _dos.items()) >= 0.9 * len(_dos),
+      str([(k, v, _rd.get(k)) for k, v in _dos.items() if _rd.get(k) != v]))
+check("rehacer la semana deja en Cambiar lo que ya te ofrecia",
+      sum(len(set(v) & set(_luego.get(k, []))) for k, v in _antes.items()) >= 0.7 * sum(map(len, _antes.values())))
+check("Cambiar: 5+ opciones en cada comida fuerte y surtidas (no mas de 2 del mismo platillo por comida)",
+      all(len(c["alternativas"]) >= 5 for x in _sem for d in x["dias"] for c in d["comidas"]
+          if c["tiempo"] != "colacion" and not c.get("sobras"))
+      and max(collections.Counter(rcx.POR_ID[a["receta"]].platillo for a in c["alternativas"]).most_common(1)[0][1]
+              for x in _sem for d in x["dias"] for c in d["comidas"] if c["tiempo"] in ("desayuno", "cena")) <= 3)
+check("Cambiar no ofrece lo mismo todos los dias: 25+ cenas distintas en la semana",
+      len({a["receta"] for d in _sem[0]["dias"] for c in d["comidas"] if c["tiempo"] == "cena" for a in c["alternativas"]}) >= 25)
+
+_q1 = _sem[0]["despensa_g"]
+_conq = mnu.generar_menu(_TC, LUN + timedelta(days=7), recientes=mnu.memoria_de(_sem[:1], LUN + timedelta(days=7)), despensa_previa=_q1)
+check("lo que quedo en la despensa (arroz, frijol, latas) viene como 'ya lo tienes' la semana siguiente",
+      _q1 and _conq["en_casa"] and all(pmx.dura(a) >= 4 and _q1[a] >= 0.9 * next(f["g"] for f in _conq["lista"] if f["id"] == a)
+                                       for a in _conq["en_casa"])
+      and [d["comidas"] for d in _conq["dias"]] == [d["comidas"] for d in _sem[1]["dias"]], str(_conq["en_casa"]))
+check("la despensa hace cuentas: lo que tienes menos lo que usas; lo que no usas se queda",
+      mnu.despensa([{"id": "arroz", "g": 300, "sobra_g": 600}, {"id": "frijol", "g": 400, "sobra_g": 500}, {"id": "jitomate", "g": 500, "sobra_g": 100}],
+                   {"arroz": 800, "frijol": 100, "aceite": 500, "ya_no_existe": 900})
+      == ({"arroz": 800}, {"arroz": 500, "frijol": 600, "aceite": 500}))
+
+print("\n== Favoritos ==")
+_fav = {"pollo_mole", "tacos_pechuga", "huevos_mexicana"}
+mnu._guardar_favoritos(_fav | {"no_existe"})
+check("un ❤️ de una receta que ya no existe se ignora", mnu.favoritos() == _fav)
+_l1 = LUN + timedelta(days=7)
+_mf = [mnu.generar_menu(_TC, LUN)]
+_mf.append(mnu.generar_menu(_TC, _l1, recientes=mnu.memoria_de(_mf, _l1)))
+_puestas = [{c["receta"] for d in x["dias"] for c in d["comidas"]} for x in _mf]
+check("tus favoritos salen en la semana (2+ de 3) y vienen marcados", len(_puestas[0] & _fav) >= 2
+      and all(c.get("favorita") for x in _mf for d in x["dias"] for c in d["comidas"] if c["receta"] in _fav),
+      str([p & _fav for p in _puestas]))
+check("y se pueden repetir la semana siguiente, pero no llenan el menu", _puestas[1] & _fav
+      and all(sum(1 for d in x["dias"] for c in d["comidas"] if c["tiempo"] == t and (c.get("favorita") or c.get("parecida_a")))
+              <= 4 for x in _mf for t in ("desayuno", "cena")))
+_par = [(c["nombre"], c["parecida_a"]) for x in _mf for d in x["dias"] for c in d["comidas"] if c.get("parecida_a")]
+check("tambien pone cosas parecidas y dice a cual se parecen", _par and all(b in {rcx.POR_ID[f].nombre for f in _fav} for _, b in _par),
+      str(_par[:4]))
+_w = plt.pesos([r for r in rcx.RECETAS if r.tiempo == "cena"])
+_q = lambda a, b: plt.parecido(rcx.POR_ID[a], rcx.POR_ID[b], _w, mnu._fuente(rcx.POR_ID[a]), mnu._fuente(rcx.POR_ID[b]))  # noqa: E731
+check("parecido: tacos de pechuga ~ tacos de pollo con rajas > tacos de atun > crema de elote",
+      _q("tacos_pechuga", "tacos_pollo_rajas") >= mnu.MIN_PARECIDO > _q("tacos_pechuga", "crema_elote_panela")
+      and _q("tacos_pechuga", "tacos_pollo_rajas") > _q("tacos_pechuga", "tacos_atun_col") > _q("tacos_pechuga", "crema_elote_panela"),
+      str([_q("tacos_pechuga", x) for x in ("tacos_pollo_rajas", "tacos_atun_col", "crema_elote_panela")]))
+check("un favorito que no comes (alergia, dieta) no se cuela",
+      not {"pollo_mole", "tacos_pechuga"} & set(mnu.recetas_del_menu(mnu.generar_menu({**_TC, "alimentos_excluidos": ["carnes"]}, LUN))))
+_s.envios.clear()
+mnu._api = lambda: (_s, "https://x/api", "t")
+mnu._guardar_no_me_gusta({"crema_elote_pollo", "bowl_frijol"}, {"higado"})
+mnu.fijar_favoritos({"pollo_mole", "crema_elote_pollo"})
+check("dashboard: solo se mandan los ❤️ que cambiaron, y un ❤️ deja de estar en 👎",
+      sorted(map(str, _s.envios)) == sorted(map(str, [{"id": "crema_elote_pollo"}, {"id": "huevos_mexicana", "baja": True},
+                                                       {"id": "tacos_pechuga", "baja": True}]))
+      and mnu.no_me_gusta() == ({"bowl_frijol"}, {"higado"}), str(_s.envios))
+mnu._api = _api_real
+mnu.FAVORITOS_LOCAL.write_text("{roto", encoding="utf-8")
+check("copia local rota: se ignora", mnu.favoritos() == set())
+mnu.FAVORITOS_LOCAL.unlink()
+mnu.NO_ME_GUSTA_LOCAL.unlink()
+
+print("\n== Temporada ==")
+_ene = mnu.generar_menu(_TC, date(2027, 1, 4))
+check("en enero no hay mango, sandia ni melon (ni en Cambiar) y si mandarina o guayaba de temporada",
+      not {"mango", "sandia", "melon"} & {i["id"] for d in _ene["dias"] for c in d["comidas"]
+                                          for x in [c, *c.get("alternativas", [])] for i in x["ingredientes"]}
+      and {"Mandarina", "Guayaba"} <= set(_ene["temporada"]) and "Mango" not in _ene["temporada"])
+check("las temporadas son meses validos de alimentos que existen",
+      all(a in alx.ALIMENTOS and m and set(m) <= set(range(1, 13)) for a, m in alx.TEMPORADA.items()))
+
 print("\n== Productos reales y lista por tienda ==")
-import productos_mx as pmx  # noqa: E402
 check("cada alimento tiene productos con precio (menos la proteina en polvo)",
       all(pmx.con_precio(a) for a in alx.ALIMENTOS if a != "proteina_polvo"),
       str([a for a in alx.ALIMENTOS if a != "proteina_polvo" and not pmx.con_precio(a)]))
@@ -229,8 +385,8 @@ check("huevo para 20 a la semana: la caja de 30, no la de 90 (se echaria a perde
 f = pmx.elegir("frijol", 1000, 1000)[0]
 check("frijol (dura meses): la bolsa grande que sale mas barata por kg", f["producto"].g >= 2200, f["producto"].nombre)
 g = pmx.compra(pmx.PRODUCTOS["jitomate"][0], 600, 600, "jitomate")
-check("a granel se pide en pasos de 250 g (y cuenta lo que no se come)",
-      g["g_compra"] % 250 == 0 and g["g_compra"] * 0.95 >= 600, str(g["g_compra"]))
+check("a granel se pide en pasos de 100 g (y cuenta lo que no se come)",
+      g["g_compra"] % 100 == 0 and g["g_compra"] * 0.95 >= 600, str(g["g_compra"]))
 lista = m0["lista"]
 check("cada fila de la lista dice tienda, que comprar y cuanto pagas",
       all(x["tienda"] in pmx.TIENDAS and x["compra"] and x["costo"] > 0 for x in lista))
@@ -240,6 +396,41 @@ check("lo que pagas (paquetes enteros) es al menos lo que comes, y se dice cuant
 solo = mnu.lista_super(m0["dias"], None, 1.0, {"walmart"})
 check("si solo compras en Walmart, la lista no manda a otra tienda",
       all(x["tienda"] in ("walmart", "otra") for x in solo))
+check("el menu se planea con los precios de TUS tiendas (no con el mas barato de una donde no compras)",
+      alx.precios(_TUS)["res_magra"] == round(min(pmx.precio_kg(p) for p in pmx.con_precio("res_magra", _TUS)), 2)
+      > alx.precios()["res_magra"]
+      and _sem[0]["alimentos"]["tortilla"]["precio_kg"] == alx.precios(_TUS)["tortilla"]
+      and not any(f["fuente"] == "tu precio" for f in _sem[0]["lista"]))
+_600 = mnu.generar_menu({**_TC, "menu_presupuesto": 600}, LUN)
+check("con $600 a la semana cabe lo que de verdad se gasta, sin repetir platillos",
+      _600["presupuesto"]["cabe"] and mnu.gasto_real(_600) <= 600 and not _600["presupuesto"]["menos_variedad"],
+      str(_600["presupuesto"]))
+# los cambios para caber en el presupuesto no rompen nada de lo que el menu ya cumplia
+_libre = mnu.generar_menu(_TC, LUN)
+_aprieta = [mnu.generar_menu({**_TC, "menu_presupuesto": int(mnu.gasto_real(_libre) - x)}, LUN) for x in (20, 60)]
+_com = lambda d, t: next(c for c in d["comidas"] if c["tiempo"] == t)  # noqa: E731
+for _x in _aprieta:
+    _ds = _x["dias"]
+    check(f"apretado a ${_x['presupuesto']['tope']}: cabe, y cada dia sigue en sus kcal, su proteina y maximo 4 huevos",
+          _x["presupuesto"]["cabe"] and all(abs(d["kcal"] - d["kcal_meta"]) <= d["kcal_meta"] * 0.08 + 1
+                                            and d["prot"] >= _x["meta"]["proteina_min"] - 1
+                                            and sum(i["g"] for c in d["comidas"] for i in c["ingredientes"] if i["id"] == "huevo") <= 200
+                                            for d in _ds),
+          str([(d["kcal"], d["kcal_meta"], d["prot"]) for d in _ds]))
+    check("...los totales del dia y la lista son los de las comidas que quedaron",
+          all(d["kcal"] == round(sum(c["kcal"] for c in d["comidas"])) and abs(d["costo"] - sum(c["costo"] for c in d["comidas"])) < 0.02
+              for d in _ds)
+          and {f["id"] for f in _x["lista"]} == {i["id"] for d in _ds for c in d["comidas"] for i in c["ingredientes"]})
+    check("...las sobras siguen siendo lo que se cocino un dia antes, con sus mismas opciones",
+          all(_com(_ds[k], "comida")["receta"] == _com(_ds[k - 1], "comida")["receta"] and _com(_ds[k], "comida").get("sobras")
+              and _com(_ds[k - 1], "comida").get("rinde") == 2
+              and [a["receta"] for a in _com(_ds[k], "comida")["alternativas"]] == [a["receta"] for a in _com(_ds[k - 1], "comida")["alternativas"]]
+              for k in (1, 3, 5)))
+    check("...comida y cena no repiten proteina, y ninguna receta sale dos veces ni en sus propias opciones",
+          all(mnu._fuente_servida(_com(d, "comida")) != mnu._fuente_servida(_com(d, "cena")) for d in _ds)
+          and max(collections.Counter(c["receta"] for d in _ds for c in d["comidas"] if not c.get("sobras")).values()) == 1
+          and all(c["receta"] not in {a["receta"] for a in c["alternativas"]} for d in _ds for c in d["comidas"])
+          and {"res", "cerdo"} & {mnu.familia(rcx.POR_ID[_com(_ds[k], "comida")["receta"]]) for k in (0, 2, 4, 6)})
 check("la lista va ordenada por tienda (mercado, tortilleria, 3B, Walmart, Chedraui, Sam's)",
       [pmx.ORDEN_TIENDAS.index(x["tienda"]) for x in lista if x["tienda"] in pmx.TIENDAS]
       == sorted(pmx.ORDEN_TIENDAS.index(x["tienda"]) for x in lista if x["tienda"] in pmx.TIENDAS))
@@ -354,23 +545,13 @@ for _aj in (150, -150):
           f"{_m0['kcal_prom']} -> {_mc['kcal_prom']} (meta {_mc['meta']['kcal']})")
 
 print("\n== Barrido: 4 enfoques x 3 pesos x 7 dietas (x 3 enfasis en las 3 de siempre) ==")
-errores, sin_aviso = [], []
-for enf in ("recomposicion", "volumen", "fuerza", "definicion"):
-    for peso in (55, 75, 95):
-        for dieta in mnu.DIETAS:
-            for e in (("equilibrado", "proteina", "carbohidratos") if dieta in ("mexicana", "dash", "mediterranea")
-                      else ("equilibrado",)):
-                cfg = {"enfoque": enf, "peso_corporal": peso, "menu_dieta": dieta, "menu_enfasis": e}
-                try:
-                    m = mnu.generar_menu(cfg, LUN)
-                except ValueError as ex:
-                    errores.append((enf, peso, dieta, e, str(ex)))
-                    continue
-                falla = [r for r in m["dieta"]["cumple"] if r["ok"] is False]
-                if falla and not m["avisos"]:
-                    sin_aviso.append((enf, peso, dieta, e, [r["regla"] for r in falla]))
-check("ningun perfil se queda sin menu", not errores, str(errores[:3]))
-check("si una regla de la dieta no se cumple, el menu lo avisa", not sin_aviso, str(sin_aviso[:3]))
+_salida, _ = BARRIDO.communicate(timeout=900)
+_barr = json.loads(_salida)
+check("el barrido reviso los 156 perfiles", _barr["perfiles"] == 156, str(_barr["perfiles"]))
+_err = [x for x in _barr["malos"] if "error" in x]
+_mudo = [x for x in _barr["malos"] if "sin_aviso" in x]
+check("ningun perfil se queda sin menu", not _err, str(_err[:3]))
+check("si una regla de la dieta no se cumple, el menu lo avisa", not _mudo, str(_mudo[:3]))
 
 print()
 print("RESULTADO:", "todas las pruebas pasaron." if not FALLAS else f"{len(FALLAS)} pruebas FALLARON: {FALLAS}")

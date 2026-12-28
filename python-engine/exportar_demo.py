@@ -34,14 +34,23 @@ def generar() -> str:
 
 def menu_demo() -> dict:
     """Menu del atleta virtual (75 kg, recomposicion) con precios de REFERENCIA:
-    tus precios propios nunca entran a la demo."""
+    tus precios, tus 👎 y tus ❤️ nunca entran a la demo (se generan con archivos de mentira)."""
+    import tempfile
+    from datetime import date
+
     import alimentos_mx as alx
     import menu
-    from datetime import date
-    return menu.generar_menu({"enfoque": "recomposicion", "peso_corporal": 75,
-                              # para que la demo ensene tambien el refri y la comida libre
-                              "menu_refrigerador": ["espinaca", "requeson"], "menu_comidas_libres": ["6:cena"]}, date(2026, 1, 5), semilla=1,
-                             precios=alx.precio_referencia())
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    antes = menu.NO_ME_GUSTA_LOCAL, menu.FAVORITOS_LOCAL
+    menu.NO_ME_GUSTA_LOCAL, menu.FAVORITOS_LOCAL = tmp / "no_me_gusta.json", tmp / "favoritos.json"
+    try:
+        menu._guardar_favoritos({"pollo_mole", "tacos_pechuga", "chilaquiles_huevo"})      # para que se vean los ❤️
+        return menu.generar_menu({"enfoque": "recomposicion", "peso_corporal": 75,
+                                  # para que la demo ensene tambien el refri y la comida libre
+                                  "menu_refrigerador": ["espinaca", "requeson"], "menu_comidas_libres": ["6:cena"]},
+                                 date(2026, 1, 5), semilla=1, precios=alx.precio_referencia())
+    finally:
+        menu.NO_ME_GUSTA_LOCAL, menu.FAVORITOS_LOCAL = antes
 
 
 if __name__ == "__main__":

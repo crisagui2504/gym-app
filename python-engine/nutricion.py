@@ -497,7 +497,8 @@ def regenerar_menu_activo() -> bool:
         import menu as mnu
         import planificar as pl
         lunes = pl.lunes_objetivo()
-        mnu.generar_y_publicar(semana_inicio=lunes, conservar=mnu.recetas_de(mnu.descargar_menu(lunes)))
+        ya = mnu.descargar_menu(lunes)
+        mnu.generar_y_publicar(semana_inicio=lunes, conservar=mnu.recetas_de(ya), ofrecidas=mnu.opciones_de(ya))
         return True
     except Exception as e:  # noqa: BLE001
         print(f"Menu tras ajuste de kcal no regenerado ({e.__class__.__name__}).")

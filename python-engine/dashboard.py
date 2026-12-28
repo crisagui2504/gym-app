@@ -1593,14 +1593,14 @@ def _resumen_enfoque(cfg: dict) -> html.Div:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Menú semanal barato (menu.py): rico, sano y barato con comida mexicana
+# Menú semanal (menu.py): variado, sano y de presupuesto moderado, con comida mexicana
 # ─────────────────────────────────────────────────────────────────────────────
 _ETIQ_TIEMPO = {"desayuno": "Desayuno", "comida": "Comida", "colacion": "Colación", "cena": "Cena"}
 _EXCLUIR_OPC = [("carnes", "Carnes (pollo, res, cerdo)"), ("pescado", "Pescado y mariscos"),
                 ("lacteos", "Lácteos"), ("huevo", "Huevo")]
 # Tipo de dieta (menu_dieta + menu_sodio_max) y enfasis (menu_enfasis) del menu
-_TIENDAS_OPC = [("mercado", "Mercado o tianguis"), ("tortilleria", "Tortillería"), ("3b", "Tiendas 3B"),
-                ("walmart", "Walmart"), ("chedraui", "Chedraui"), ("sams", "Sam's Club")]   # = productos_mx.TIENDAS
+_TIENDAS_OPC = [("mercado", "Mercado o tianguis"), ("tortilleria", "Tortillería"), ("3b", "Tiendas 3B o Neto"),
+                ("walmart", "Walmart o Bodega Aurrera"), ("chedraui", "Chedraui"), ("sams", "Sam's Club")]   # = productos_mx.TIENDAS
 _DIETA_OPC = [("mexicana", "Mexicana equilibrada (Plato del Bien Comer)"), ("dash", "DASH (presión arterial) · sodio ≤ 2,300 mg"),
               ("dash1500", "DASH bajo en sodio · ≤ 1,500 mg"), ("mediterranea", "Mediterránea (corazón)"),
               ("vegetariana", "Vegetariana · sin carne ni pescado"), ("flexitariana", "Flexitariana · poca carne"),
@@ -1621,7 +1621,7 @@ def _dieta_valor(cfg: dict) -> str:
 def _menu_cfg() -> dict:
     if _es_demo():
         d = _demo_cfg()
-        return {"enfoque": d["enfoque"], "peso_corporal": 75}
+        return {"enfoque": d["enfoque"], "peso_corporal": 75, "menu_sin_gustos": True}
     return cargar_config()
 
 
@@ -1651,9 +1651,13 @@ def _menu_actual(forzar: bool = False):
     cfg = _menu_cfg()
     lunes = lunes_objetivo()
     meta = nutricion.metas(cfg)
-    conservar = None
+    conservar = ofrecidas = None
     if not _es_demo() and not forzar:
         m = mnu.leer_local()
+        if not m or m.get("semana_inicio") != lunes.isoformat():
+            m = mnu.descargar_menu(lunes, espera=8) or m       # el que hizo el motor en la nube: el mismo de la app
+            if m and m.get("semana_inicio") == lunes.isoformat():
+                mnu.guardar_local(m)
         if (m and m.get("semana_inicio") == lunes.isoformat()
                 and (m.get("refrigerador") or []) == sorted(set(cfg.get("menu_refrigerador") or []) - mnu.excluidos(cfg))
                 and sorted((x["dia"], x["tiempo"]) for x in m.get("comidas_libres") or [])
@@ -1673,9 +1677,10 @@ def _menu_actual(forzar: bool = False):
             if (m.get("meta", {}).get("kcal") == meta["kcal"]
                     and m.get("meta", {}).get("proteina_min") == meta["proteina_min"]):
                 return m
-            conservar = mnu.recetas_de(m)
+            conservar, ofrecidas = mnu.recetas_de(m), mnu.opciones_de(m)
     try:
-        m = mnu.generar_menu(cfg, lunes, conservar=conservar)
+        m = mnu.generar_menu(cfg, lunes, conservar=conservar, ofrecidas=ofrecidas,
+                             recientes=None if _es_demo() else mnu.memoria_de([mnu.leer_local()], lunes))
     except ValueError as e:
         return str(e)
     if not _es_demo():
@@ -1703,6 +1708,10 @@ def _menu_vista(m) -> html.Div:
                style={"color": TEXT, "fontSize": "13px", "margin": "8px 0 0"}),
         *_resumen_dieta(m),
         *_resumen_hogar_y_nutrientes(m),
+        *([html.P(f"🍽️ {v['platillos']} platillos distintos"
+                  + (f", {v['platillos'] - v['nuevos'] or 'ninguno'} de las últimas {v['semanas']} semanas" if v.get("semanas") else "")
+                  + (". De temporada: " + ", ".join(m["temporada"]).lower() if m.get("temporada") else "") + ".",
+                  style={"color": MUTED, "fontSize": "12px", "margin": "4px 0 0"})] if (v := m.get("variedad")) else []),
         *([html.P("Las kcal cambian según el día: " + " · ".join(
             f"{tipo} ~{k:,}" for tipo, k in meta["kcal_por_tipo"].items()) + ".",
             style={"color": MUTED, "fontSize": "12px", "margin": "4px 0 0"})] if meta.get("kcal_por_tipo") else []),
@@ -1716,9 +1725,11 @@ def _menu_vista(m) -> html.Div:
             comidas.append(html.Div([
                 html.Div(_ETIQ_TIEMPO.get(c["tiempo"], c["tiempo"]).upper(),
                          style={"color": ACCENT, "fontSize": "10px", "fontWeight": "800", "letterSpacing": "1px"}),
-                html.Div([html.Span(c["nombre"], style={"fontWeight": "700"}),
+                html.Div([html.Span(("❤️ " if c.get("favorita") else "") + c["nombre"], style={"fontWeight": "700"}),
                           html.Span(f"  {c['kcal']} kcal · {c['prot']:.0f} g", style={"color": MUTED, "fontSize": "12px"})],
                          style={"color": TEXT, "fontSize": "13.5px"}),
+                *([html.Div(f"Se parece a {c['parecida_a']}, de tus ❤️",
+                            style={"color": MUTED, "fontSize": "12px", "marginTop": "2px"})] if c.get("parecida_a") else []),
                 *([html.Div(f"🍲 Sobras del {c['sobras']['dia'].lower()}: ya está hecha, solo caliéntala.",
                             style={"color": ACCENT, "fontSize": "12px", "marginTop": "2px"})] if c.get("sobras") else []),
                 *([html.Div("🍳 Cocina el doble: rinde para hoy y mañana.",
@@ -1825,7 +1836,7 @@ def _resumen_hogar_y_nutrientes(m: dict) -> list:
     pr = m.get("presupuesto")
     if pr:
         txt = (f"✓ Cabe en tu presupuesto (${pr['costo']:,.0f} de ${pr['tope']:,.0f})" if pr["cabe"]
-               else f"✗ No cabe en tu presupuesto de ${pr['tope']:,.0f}: lo mínimo posible es ${pr['costo']:,.0f}")
+               else f"✗ No cabe en tu presupuesto de ${pr['tope']:,.0f}: lo más barato que salió es ${pr['costo']:,.0f}")
         if pr.get("menos_variedad"):
             txt += " · con menos variedad para que cueste menos"
         out.append(html.P(txt, style={"color": ACCENT if pr["cabe"] else WARN, "fontSize": "13px", "margin": "4px 0 0"}))
@@ -1847,12 +1858,16 @@ def _tab_menu_children() -> html.Div:
     from recetas_mx import RECETAS as RECETAS_MX
     cfg = _menu_cfg()
     no_r, no_a = (set(), set()) if _es_demo() else mnu.no_me_gusta()
-    precios = alx.precios()
-    ref = alx.precio_referencia()
+    favs = set() if _es_demo() else mnu.favoritos()
+    recetas_opc = [{"label": f"{_ETIQ_TIEMPO.get(r.tiempo, r.tiempo)}: {r.nombre}", "value": r.id}
+                   for r in sorted(RECETAS_MX, key=lambda r: (r.tiempo, r.nombre))]
+    tus_tiendas = mnu.tiendas_de(cfg)
+    precios = alx.precios(tus_tiendas)
+    ref = alx.precio_referencia(tus_tiendas)
     tabla_precios = dash_table.DataTable(
         id="precios-tabla",
         data=[{"id": a.id, "alimento": a.nombre, "precio": precios[a.id],
-               "fuente": "tu precio" if abs(precios[a.id] - ref[a.id]) > 0.005 else alx.fuente_de(a.id)}
+               "fuente": "tu precio" if abs(precios[a.id] - ref[a.id]) > 0.005 else alx.fuente_de(a.id, tus_tiendas)}
               for a in alx.ALIMENTOS.values()],
         columns=[{"name": "Alimento", "id": "alimento", "editable": False},
                  {"name": "$ por kg o L", "id": "precio", "type": "numeric", "editable": True},
@@ -1864,9 +1879,9 @@ def _tab_menu_children() -> html.Div:
         style_data_conditional=[{"if": {"column_id": "precio"}, "fontWeight": "700", "color": ACCENT}],
     )
     controles = _card([
-        html.Div("Comida mexicana de diario (339 recetas) que llega a tus calorías y a tu proteína "
-                 "al menor costo, con el tipo de dieta que sigas. Si algo no te gusta o no lo comes, quítalo y "
-                 "genera otro.",
+        html.Div(f"Comida mexicana de diario ({len(RECETAS_MX):,} recetas) que llega a tus calorías y a tu proteína "
+                 "con presupuesto moderado y el tipo de dieta que sigas. No repite lo que comiste en las últimas "
+                 "semanas, salvo tus favoritos ❤️.",
                  style={"color": MUTED, "fontSize": "13px", "marginBottom": "12px"}),
         html.Label("No como", style=_LABEL_STYLE),
         dcc.Checklist(id="menu-excluir", options=[{"label": f" {t}", "value": v} for v, t in _EXCLUIR_OPC],
@@ -1891,12 +1906,15 @@ def _tab_menu_children() -> html.Div:
         ], className="menu-dieta-ctl", style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(240px, 1fr))",
                                               "gap": "10px", "marginTop": "14px"}),
         html.Div([
+            html.Label("❤️ Mis favoritas", style=_LABEL_STYLE),
+            dcc.Dropdown(id="menu-favoritos", multi=True, className="dash-dropdown", style=_DD_STYLE,
+                         placeholder="Busca lo que quieres que se repita…", options=recetas_opc, value=sorted(favs)),
+            html.P("El menú las repite (hasta 3 desayunos, 2 comidas y 3 cenas por semana) y pone cosas parecidas. "
+                   "También se marcan con el corazón en la app.",
+                   style={"color": MUTED, "fontSize": "11px", "margin": "6px 0 12px"}),
             html.Label("No me gustan estas recetas", style=_LABEL_STYLE),
             dcc.Dropdown(id="menu-no-recetas", multi=True, className="dash-dropdown", style=_DD_STYLE,
-                         placeholder="Busca una receta…",
-                         options=[{"label": f"{_ETIQ_TIEMPO.get(r.tiempo, r.tiempo)}: {r.nombre}", "value": r.id}
-                                  for r in sorted(RECETAS_MX, key=lambda r: (r.tiempo, r.nombre))],
-                         value=sorted(no_r)),
+                         placeholder="Busca una receta…", options=recetas_opc, value=sorted(no_r)),
             html.Label("No como estos alimentos", style={**_LABEL_STYLE, "display": "block", "marginTop": "12px"}),
             dcc.Dropdown(id="menu-no-alimentos", multi=True, className="dash-dropdown", style=_DD_STYLE,
                          placeholder="Busca un alimento…",
@@ -2760,11 +2778,12 @@ def _aplicar_kcal(n_clicks, delta):
     State("menu-tiendas", "value"),
     State("menu-refri", "value"),
     State("menu-libres", "value"),
+    State("menu-favoritos", "value"),
     prevent_initial_call=True,
 )
 def _generar_menu_cb(n_clicks, excluir, supl, presupuesto=None, adultos=1, ninos=0, dieta=None, enfasis=None,
                      no_recetas=None, no_alimentos=None, estrategia=None, sobras=("si",), tiendas=None,
-                     refri=None, libres=None):
+                     refri=None, libres=None, favoritos=None):
     """Otro menu (otra semilla) con lo que no comes. En demo no se guarda nada."""
     import random
     import alimentos_mx as alx
@@ -2793,9 +2812,12 @@ def _generar_menu_cb(n_clicks, excluir, supl, presupuesto=None, adultos=1, ninos
         guardar_config(extra)
         _subir_config()
         # lo que marcaste aqui manda; lo marcado en la app ya viene en la lista
-        mnu.fijar_no_me_gusta(set(no_recetas or []), set(no_alimentos or []))
+        mnu.fijar_no_me_gusta(set(no_recetas or []) - set(favoritos or []), set(no_alimentos or []))
+        mnu.fijar_favoritos(set(favoritos or []))
+    lunes = lunes_objetivo()
     try:
-        m = mnu.generar_menu({**_menu_cfg(), **extra}, lunes_objetivo(), random.randrange(10 ** 6))
+        m = mnu.generar_menu({**_menu_cfg(), **extra}, lunes, random.randrange(10 ** 6),
+                             recientes=None if _es_demo() else mnu.memoria_de([mnu.leer_local()], lunes))
     except ValueError as e:
         return _menu_vista(str(e))
     if not _es_demo():
