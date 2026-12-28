@@ -8,6 +8,7 @@ import { BienvenidaComponent } from './bienvenida.component';
 import { HoyComponent } from './hoy.component';
 import { ProgresoComponent } from './progreso.component';
 import { CheckinComponent } from './checkin.component';
+import { RecetarioComponent } from './recetario.component';
 import { tiempoPorHora } from './iconos';
 
 type Pestana = 'hoy' | 'menu' | 'progreso' | 'checkin';
@@ -16,7 +17,8 @@ type Pestana = 'hoy' | 'menu' | 'progreso' | 'checkin';
 @Component({
   selector: 'app-nutri',
   standalone: true,
-  imports: [CommonModule, ProteinaComponent, ProgresoComponent, HoyComponent, AgregarComponent, BienvenidaComponent, CheckinComponent],
+  imports: [CommonModule, ProteinaComponent, ProgresoComponent, HoyComponent, AgregarComponent, BienvenidaComponent, CheckinComponent,
+            RecetarioComponent],
   template: `
     <app-bienvenida *ngIf="bienvenida()" (listo)="cerrarBienvenida()"></app-bienvenida>
 
@@ -36,7 +38,7 @@ type Pestana = 'hoy' | 'menu' | 'progreso' | 'checkin';
         <button type="button" class="nu-avatar" (click)="toqueMarca()" aria-label="Nutri">🥑</button>
         <div class="nu-top-txt">
           <small>{{ saludo }} 👋</small>
-          <h1>{{ titulos[tab()] }}</h1>
+          <h1>{{ tab() === 'menu' && recetario() ? 'Recetario' : titulos[tab()] }}</h1>
         </div>
         <span class="nu-fecha">{{ fechaCorta }}</span>
       </header>
@@ -48,7 +50,14 @@ type Pestana = 'hoy' | 'menu' | 'progreso' | 'checkin';
 
       <main class="nu-main">
         <app-hoy *ngIf="tab() === 'hoy'" (agregar)="abrirAgregar($event)"></app-hoy>
-        <app-proteina *ngIf="tab() === 'menu'" fija="menu"></app-proteina>
+        <app-proteina *ngIf="tab() === 'menu' && !recetario()" fija="menu" (abrirRecetario)="verRecetario(true)"></app-proteina>
+        @if (tab() === 'menu' && recetario()) {
+          @defer {
+            <app-recetario (cerrar)="verRecetario(false)"></app-recetario>
+          } @placeholder {
+            <p class="prot-hint">Abriendo el recetario…</p>
+          }
+        }
         <app-progreso *ngIf="tab() === 'progreso'"></app-progreso>
         <app-checkin *ngIf="tab() === 'checkin'"></app-checkin>
       </main>
@@ -85,6 +94,7 @@ export class NutriComponent implements OnInit, OnDestroy {
   readonly titulos: Record<Pestana, string> = { hoy: 'Tu día', menu: 'Menú de la semana', progreso: 'Cómo vas', checkin: 'Check-in' };
   readonly tab = signal<Pestana>(this.tabGuardada());
   readonly agregarEn = signal<string | null>(null);
+  readonly recetario = signal(false);
   readonly bienvenida = signal(!this.leer('nu-bienvenida') && !ES_DEMO);
   readonly saludo = ((h) => (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'))(new Date().getHours());
   readonly fechaCorta = new Date().toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -196,7 +206,13 @@ export class NutriComponent implements OnInit, OnDestroy {
     void this.nut.reenviarPendiente();
   }
 
+  verRecetario(v: boolean): void {
+    this.recetario.set(v);
+    window.scrollTo({ top: 0 });
+  }
+
   ir(p: Pestana): void {
+    this.recetario.set(false);
     this.tab.set(p);
     window.scrollTo({ top: 0 });
     this.escribir('nu-tab', p);

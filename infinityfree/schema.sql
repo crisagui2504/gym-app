@@ -158,6 +158,12 @@ CREATE TABLE IF NOT EXISTS menu_no_me_gusta (
   PRIMARY KEY (tipo, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Favoritos del menu (recetas que quieres repetir). (auto: api/favoritos_tabla.php)
+CREATE TABLE IF NOT EXISTS menu_favoritos (
+  id VARCHAR(60) NOT NULL PRIMARY KEY,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Check-in semanal de nutricion (checkin_tabla.php): la evaluacion que sube el
 -- motor y el ajuste de kcal pedido desde la app (el motor lo aplica y lo limpia).
 CREATE TABLE IF NOT EXISTS nutricion_checkin (

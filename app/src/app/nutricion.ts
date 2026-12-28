@@ -4,6 +4,7 @@ import { fechaLocal } from './entreno-data';
 import { CheckinResponse, MenuComida, MenuDia, MenuSemana, Pesaje, RutinaApiService } from './rutina-api.service';
 import { FilaLista, ORDEN_TIENDAS, claveEleccion, cocina, comidasDelDia, elegida, listaSuper, textoLista, conservarEleccion } from './menu-semana';
 import { DiaReal, diaReal, horarioValido, lunesDe } from './horario';
+import { conPendientes } from './gustos';
 
 /**
  * Proteina del dia por PORCIONES (sin pesar comida ni contar calorias): lo que
@@ -234,6 +235,10 @@ export class NutricionService {
   readonly noMeGusta = signal<string[]>(this.leerJson('no-me-gusta', []));
   /** Lo que el telefono aun no pudo mandar: id -> alta (true) o baja (false). */
   private noGustaPend: Record<string, boolean> = this.leerJson('no-me-gusta-pend', {});
+  /** Recetas que marcaste ❤️: el motor las repite y pone cosas parecidas. */
+  readonly favoritos = signal<string[]>(this.leerJson('favoritos', []));
+  private favPend: Record<string, boolean> = this.leerJson('favoritos-pend', {});
+  private favPedidos = false;
   /** Lo que ya tienes en casa (ids), por semana del menu. */
   readonly tengo = signal<string[]>(this.leerJson('despensa-' + (this.menu()?.semana_inicio ?? ''), []));
   /** Pesajes (servidor + los que aun no suben), del mas viejo al mas nuevo. */
@@ -252,11 +257,16 @@ export class NutricionService {
     return [...m.entries()].map(([fecha, g]) => ({ fecha, g })).sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
   });
 
-  /** Tiendas donde compras (null = todas): la lista elige el producto de esas. */
+  /** Tiendas que elegiste en este telefono (null = las que trae el menu, elegidas en el dashboard). */
   readonly tiendas = signal<string[] | null>(this.leerJson('menu-tiendas', null));
+  /** Las que cuentan para la lista: el menu se planeo con sus precios (null = todas). */
+  readonly tiendasEnUso = computed<string[] | null>(() => {
+    const t = this.tiendas() ?? this.menu()?.tiendas_usadas ?? null;
+    return t && t.length < ORDEN_TIENDAS.length ? t : null;
+  });
   readonly lista = computed<FilaLista[]>(() => {
     const m = this.menu();
-    return m ? listaSuper(m, this.eleccion(), this.tiendas()) : [];
+    return m ? listaSuper(m, this.eleccion(), this.tiendasEnUso()) : [];
   });
   readonly cocina = computed(() => {
     const m = this.menu();
@@ -468,8 +478,10 @@ export class NutricionService {
           }
           this.noMeGusta.set([...juntos]);
           this.guardarJson('no-me-gusta', [...juntos]);
-          // lo de "Vaciar mi refri" ya lo tienes: empieza palomeado en la lista
-          this.tengo.set(this.leerJson('despensa-' + res.menu.semana_inicio, res.menu.refrigerador_usados ?? []));
+          this.cargarFavoritos(res.menu.favoritos ?? []);
+          // lo de "Vaciar mi refri" y lo que quedo de la semana pasada ya lo tienes: empieza palomeado en la lista
+          this.tengo.set(this.leerJson('despensa-' + res.menu.semana_inicio,
+            [...new Set([...(res.menu.refrigerador_usados ?? []), ...Object.keys(res.menu.en_casa ?? {})])]));
           try {
             localStorage.setItem('menu-semana', JSON.stringify(res.menu));
           } catch {
@@ -537,14 +549,87 @@ export class NutricionService {
   /** 👎 en una comida: se marca (o se desmarca) y, si es la que tocaba, se cambia por otra. */
   marcarNoMeGusta(d: MenuDia, c: MenuComida): void {
     const receta = this.comidaDe(d, c).receta;
+    this.alternarNoGusta(receta);
+    if (this.noGusta(receta)) this.cambiarComida(d, c);
+  }
+
+  /** 👎 en una receta (o se lo quita). Lo que no te gusta deja de ser ❤️. */
+  alternarNoGusta(receta: string): void {
     const alta = !this.noGusta(receta);
     const lista = alta ? [...this.noMeGusta(), receta] : this.noMeGusta().filter((x) => x !== receta);
     this.noMeGusta.set(lista);
     this.guardarJson('no-me-gusta', lista);
     this.noGustaPend = { ...this.noGustaPend, [receta]: alta };
     this.guardarJson('no-me-gusta-pend', this.noGustaPend);
+    if (alta) this.quitarFavoritoLocal(receta);
     this.enviarNoMeGusta();
-    if (alta) this.cambiarComida(d, c);
+  }
+
+  // ----- Favoritos ❤️ -----
+  esFavorita(receta: string): boolean {
+    return this.favoritos().includes(receta);
+  }
+
+  /** ❤️ en una receta (o se lo quita). Lo que te gusta deja de estar en 👎; el servidor hace lo mismo. */
+  alternarFavorita(receta: string): void {
+    const alta = !this.esFavorita(receta);
+    this.ponerFavoritos(alta ? [...this.favoritos(), receta] : this.favoritos().filter((x) => x !== receta));
+    this.favPend = { ...this.favPend, [receta]: alta };
+    this.guardarJson('favoritos-pend', this.favPend);
+    if (alta && this.noGusta(receta)) {
+      const lista = this.noMeGusta().filter((x) => x !== receta);
+      this.noMeGusta.set(lista);
+      this.guardarJson('no-me-gusta', lista);
+      const { [receta]: _, ...resto } = this.noGustaPend;
+      this.noGustaPend = resto;
+      this.guardarJson('no-me-gusta-pend', resto);
+    }
+    this.enviarFavoritos();
+  }
+
+  private ponerFavoritos(lista: string[]): void {
+    this.favoritos.set(lista);
+    this.guardarJson('favoritos', lista);
+  }
+
+  private quitarFavoritoLocal(receta: string): void {
+    if (!this.esFavorita(receta) && !(receta in this.favPend)) return;
+    this.ponerFavoritos(this.favoritos().filter((x) => x !== receta));
+    const { [receta]: _, ...resto } = this.favPend;
+    this.favPend = resto;
+    this.guardarJson('favoritos-pend', resto);
+  }
+
+  /** Los del servidor (por si los marcaste en otro telefono o en el dashboard) + lo que falta de mandar.
+   *  `delMenu`: los que habia cuando se genero el menu, por si el servidor no contesta. */
+  cargarFavoritos(delMenu: string[] = []): void {
+    if (this.favPedidos) return;
+    this.favPedidos = true;
+    this.api.getFavoritos().subscribe({
+      next: (r) => {
+        if (r.ok) this.ponerFavoritos(conPendientes(r.recetas, this.favPend));
+        else if (!this.favoritos().length) this.ponerFavoritos(conPendientes(delMenu, this.favPend));       // demo
+      },
+      error: () => {
+        this.favPedidos = false;
+        if (!this.favoritos().length && delMenu.length) this.ponerFavoritos(conPendientes(delMenu, this.favPend));
+      }
+    });
+  }
+
+  private enviarFavoritos(): void {
+    for (const [id, alta] of Object.entries(this.favPend)) {
+      this.api.guardarFavorito(id, !alta).subscribe({
+        next: () => {
+          if (this.favPend[id] === alta) {
+            const { [id]: _, ...resto } = this.favPend;
+            this.favPend = resto;
+            this.guardarJson('favoritos-pend', resto);
+          }
+        },
+        error: () => this.sinConexion.set(true)
+      });
+    }
   }
 
   private enviarNoMeGusta(): void {
@@ -564,17 +649,16 @@ export class NutricionService {
   }
 
   usaTienda(t: string): boolean {
-    return !this.tiendas() || this.tiendas()!.includes(t);
+    return !this.tiendasEnUso() || this.tiendasEnUso()!.includes(t);
   }
 
   /** Prende o apaga una tienda en la lista (siempre queda al menos una). */
   alternarTienda(t: string): void {
-    const actuales = this.tiendas() ?? ORDEN_TIENDAS;
+    const actuales = this.tiendasEnUso() ?? ORDEN_TIENDAS;
     const nuevas = actuales.includes(t) ? actuales.filter((x) => x !== t) : ORDEN_TIENDAS.filter((x) => x === t || actuales.includes(x));
     if (!nuevas.length) return;
-    const valor = nuevas.length === ORDEN_TIENDAS.length ? null : nuevas;
-    this.tiendas.set(valor);
-    this.guardarJson('menu-tiendas', valor);
+    this.tiendas.set(nuevas);
+    this.guardarJson('menu-tiendas', nuevas);
   }
 
   alternarTengo(id: string): void {
@@ -751,6 +835,7 @@ export class NutricionService {
     const pesos = await almacen.leer<PesosPendientes>('peso-pendiente');
     if (pesos && Object.keys(pesos).length) this.enviarPesos(pesos);
     if (Object.keys(this.noGustaPend).length) this.enviarNoMeGusta();
+    if (Object.keys(this.favPend).length) this.enviarFavoritos();
   }
 
   private enviar(p: Pendiente): void {

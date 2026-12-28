@@ -17,7 +17,7 @@ if (!is_array($menu) || !isset($menu['dias']) || !is_array($menu['dias'])) {
     json_response(['ok' => false, 'error' => 'Menu invalido'], 400);
 }
 $json = json_encode($menu, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-if ($json === false || strlen($json) > 400000) {
+if ($json === false || strlen($json) > 700000) {        // hoy pesa ~310 KB (6 opciones por comida)
     json_response(['ok' => false, 'error' => 'Menu demasiado grande'], 400);
 }
 

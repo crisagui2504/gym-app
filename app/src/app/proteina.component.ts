@@ -1,11 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { NutricionService, PESAJES_TENDENCIA, PORCIONES, esDelMenu } from './nutricion';
 import { fechaLocal } from './entreno-data';
 import type { MenuComida, MenuDia } from './rutina-api.service';
 import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
 
-/** Panel "Comida": proteína del día por porciones y el menú barato de la semana. */
+/** Panel "Comida": proteína del día por porciones y el menú de la semana. */
 @Component({
   selector: 'app-proteina',
   standalone: true,
@@ -107,8 +107,8 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
             <b>\${{ m.costo_semana | number: '1.0-0' }}</b> de comida a la semana · ~\${{ m.costo_dia | number: '1.0-0' }} al día<br>
             {{ m.kcal_prom | number: '1.0-0' }} kcal, {{ m.prot_prom }} g de proteína<ng-container
               *ngIf="m.carb_prom"> y {{ m.carb_prom }} g de carbohidratos</ng-container> al día en promedio
-            <ng-container *ngIf="caja() > 0"><br>🛒 En la tienda pagas ≈ \${{ caja() | number: '1.0-0' }}: paquetes enteros,
-              lo que sobra rinde para otras semanas</ng-container>
+            <ng-container *ngIf="caja() > 0"><br>🛒 En la tienda pagas ≈ \${{ caja() | number: '1.0-0' }} (paquetes enteros)<ng-container
+              *ngIf="despensa() >= 20">; de eso, ≈ \${{ despensa() | number: '1.0-0' }} es despensa que te dura otras semanas</ng-container></ng-container>
           </p>
           <div class="menu-extra">
             <ng-container *ngIf="m.dieta as dt">
@@ -123,6 +123,11 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
                   sal y sazona con limón, ajo, chile y hierbas.</small>
               </p>
             </ng-container>
+            <p *ngIf="m.variedad as v">
+              🍽️ {{ v.platillos }} platillos distintos esta semana<ng-container *ngIf="v.semanas">, {{ v.nuevos === v.platillos ? 'ninguno' : v.platillos - v.nuevos }}
+                de {{ v.semanas === 1 ? 'la semana pasada' : 'las últimas ' + v.semanas + ' semanas' }}</ng-container>
+              <small *ngIf="m.temporada?.length">De temporada: {{ m.temporada!.join(', ').toLowerCase() }}.</small>
+            </p>
             <p *ngIf="m.hogar && m.hogar.factor !== 1">
               🏠 Lista y cocina para {{ m.hogar.adultos }} adulto{{ m.hogar.adultos !== 1 ? 's' : '' }}<ng-container
                 *ngIf="m.hogar.ninos"> y {{ m.hogar.ninos }} niño{{ m.hogar.ninos !== 1 ? 's' : '' }}</ng-container>
@@ -137,6 +142,12 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
               <small *ngFor="let c of n.consejos">{{ c }}</small>
             </p>
           </div>
+          <button type="button" class="menu-libro" *ngIf="vistaFija === 'menu'" (click)="abrirRecetario.emit()">
+            <span>📖</span>
+            <span><b>Recetario</b><small>{{ (m.variedad?.recetario ?? 1400) | number }} platillos · {{ nut.favoritos().length
+              ? '❤️ ' + nut.favoritos().length + (nut.favoritos().length === 1 ? ' favorita' : ' favoritas') : 'marca ❤️ tus favoritos y se repiten' }}</small></span>
+            <span aria-hidden="true">›</span>
+          </button>
           <div class="menu-sel">
             <button type="button" *ngFor="let d of m.dias" [class.on]="diaSel() === d.dia" (click)="diaSel.set(d.dia)">
               {{ d.nombre.slice(0, 3) }}
@@ -161,6 +172,8 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
             <div class="menu-comida" *ngIf="nut.comidaDe(d, c0) as c">
               <span class="menu-t">{{ etiqueta[c.tiempo] || c.tiempo }}</span>
               <div class="menu-nom"><strong>{{ c.nombre }}</strong><small>{{ c.kcal }} kcal · {{ c.prot | number: '1.0-0' }} g</small></div>
+              <p class="menu-fav" *ngIf="nut.esFavorita(c.receta); else parecida">❤️ De tus favoritas</p>
+              <ng-template #parecida><p class="menu-fav" *ngIf="c.parecida_a as p">Se parece a {{ p }}, de tus ❤️</p></ng-template>
               <p class="menu-sobras" *ngIf="c0.sobras as s">🍲 Sobras del {{ s.dia.toLowerCase() }}: ya está hecha, solo caliéntala.</p>
               <p class="menu-rinde" *ngIf="(c0.rinde ?? 1) > 1">🍳 Cocina el doble: rinde para hoy y mañana.</p>
               <p class="menu-rinde" *ngIf="delRefri(c) as r">🧊 De tu refri: {{ r }}.</p>
@@ -175,24 +188,27 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
                         (click)="nut.alternarMenu(c.tiempo, c.prot, c)">
                   {{ nut.comioMenu(c.tiempo) ? '✓ Comido · +' + (c.prot | number: '1.0-0') + ' g' : 'Lo comí (+' + (c.prot | number: '1.0-0') + ' g)' }}
                 </button>
+                <button type="button" class="menu-nogusta menu-cora" *ngIf="!c.libre" [class.on]="nut.esFavorita(c.receta)"
+                        (click)="nut.alternarFavorita(c.receta)" [attr.aria-pressed]="nut.esFavorita(c.receta)"
+                        [attr.aria-label]="nut.esFavorita(c.receta) ? 'Quitar de favoritas' : 'Favorita: que se repita y pongan cosas parecidas'">
+                  {{ nut.esFavorita(c.receta) ? '❤️' : '🤍' }}
+                </button>
                 <button type="button" class="menu-nogusta" *ngIf="!c.libre" [class.on]="nut.noGusta(c.receta)"
                         (click)="nut.marcarNoMeGusta(d, c0)"
                         [attr.aria-label]="nut.noGusta(c.receta) ? 'Quitar no me gusta' : 'No me gusta: no volver a ponerla'">
                   👎{{ nut.noGusta(c.receta) ? ' No me gusta' : '' }}
                 </button>
-                <button type="button" class="menu-cambiar" *ngIf="c0.alternativas?.length && c0.tiempo !== 'colacion'"
-                        (click)="nut.cambiarComida(d, c0)">
-                  ⟳ Cambiar ({{ nut.opcionDe(d, c0) + 1 }}/{{ (c0.alternativas?.length ?? 0) + 1 }})
-                </button>
-                <button type="button" class="menu-cambiar" *ngIf="c0.alternativas?.length && c0.tiempo === 'colacion'"
-                        (click)="verIdeas(d)" [attr.aria-expanded]="ideasDe() === d.fecha">
-                  🍎 {{ ideasDe() === d.fecha ? 'Cerrar opciones' : 'Ver las ' + ((c0.alternativas?.length ?? 0) + 1) + ' opciones' }}
+                <button type="button" class="menu-cambiar" *ngIf="c0.alternativas?.length"
+                        (click)="verIdeas(d, c0)" [attr.aria-expanded]="ideasDe() === claveIdeas(d, c0)">
+                  ⟳ {{ ideasDe() === claveIdeas(d, c0) ? 'Cerrar' : 'Cambiar (' + ((c0.alternativas?.length ?? 0) + 1) + ' opciones)' }}
                 </button>
               </div>
-              <div class="menu-ideas" *ngIf="c0.tiempo === 'colacion' && ideasDe() === d.fecha">
+              <div class="menu-ideas" *ngIf="ideasDe() === claveIdeas(d, c0)">
+                <p class="menu-ideas-nota" *ngIf="c0.sobras || (c0.rinde ?? 1) > 1">Cambia también {{ c0.sobras ? 'el día en que se cocina' : 'las sobras de mañana' }}.</p>
                 <button type="button" *ngFor="let o of opcionesDe(c0); let i = index" [class.on]="nut.opcionDe(d, c0) === i"
                         [disabled]="nut.noGusta(o.receta)" (click)="nut.elegirOpcion(d, c0, i)">
-                  <b>{{ o.nombre }}</b><small>{{ o.kcal }} kcal · {{ o.prot | number: '1.0-0' }} g</small>
+                  <b>{{ nut.esFavorita(o.receta) ? '❤️ ' : '' }}{{ o.nombre }}</b>
+                  <small>{{ o.kcal }} kcal · {{ o.prot | number: '1.0-0' }} g · \${{ o.costo | number: '1.0-0' }}{{ o.parecida_a ? ' · se parece a tus ❤️' : '' }}</small>
                 </button>
               </div>
             </div>
@@ -225,7 +241,8 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
                   <b>{{ nut.tengo().includes(f.id) ? '✓ ' : '' }}{{ f.nombre }}</b>
                   <small>{{ f.compra }}</small>
                   <small *ngIf="f.producto && !f.compra.includes(f.producto)">{{ f.producto }}</small>
-                  <small class="li-sobra" *ngIf="f.sobra">{{ f.sobra }}</small>
+                  <small class="li-sobra" *ngIf="m.en_casa?.[f.id] as g; else sobra">te quedan ≈ {{ g >= 1000 ? (g / 1000 | number: '1.0-1') + ' kg' : g + ' g' }} de la semana pasada</small>
+                  <ng-template #sobra><small class="li-sobra" *ngIf="f.sobra">{{ f.sobra }}</small></ng-template>
                   <small class="li-otras" *ngIf="f.otras.length">También: {{ otras(f) }}</small>
                 </span>
                 <span class="li-costo">\${{ f.costo | number: '1.0-0' }}</span>
@@ -278,8 +295,10 @@ export class ProteinaComponent implements OnInit {
   readonly cucharadita = cucharadita;
   readonly tiendas = ORDEN_TIENDAS;
   readonly nombreTienda = TIENDAS;
-  /** Dia (fecha) con la lista de opciones de colacion abierta. */
+  /** Comida ("fecha|tiempo") con su lista de opciones abierta. */
   readonly ideasDe = signal<string | null>(null);
+  /** Nutri abre el recetario (GymTracker no lo trae). */
+  @Output() readonly abrirRecetario = new EventEmitter<void>();
   /** La lista por tienda, con lo que te falta comprar en cada una. */
   readonly gruposLista = computed(() => {
     const grupos: Array<{ tienda: string; nombre: string; costo: number; filas: FilaLista[] }> = [];
@@ -295,6 +314,7 @@ export class ProteinaComponent implements OnInit {
     return grupos;
   });
   readonly caja = computed(() => this.nut.lista().reduce((s, f) => s + f.costo, 0));
+  readonly despensa = computed(() => this.nut.lista().reduce((s, f) => s + f.queda, 0));
   /** Marcas de 3B sin precio en linea que salen en tu lista (para que sepas que buscar). */
   readonly sinPrecio3b = computed(() =>
     this.nut.usaTienda('3b') ? [...new Set(this.nut.lista().flatMap((f) => f.sinPrecio))].slice(0, 5).join(', ') : ''
@@ -344,8 +364,13 @@ export class ProteinaComponent implements OnInit {
     return [c, ...(c.alternativas ?? [])];
   }
 
-  verIdeas(d: MenuDia): void {
-    this.ideasDe.set(this.ideasDe() === d.fecha ? null : d.fecha);
+  claveIdeas(d: MenuDia, c: MenuComida): string {
+    return `${d.fecha}|${c.tiempo}`;
+  }
+
+  verIdeas(d: MenuDia, c: MenuComida): void {
+    const k = this.claveIdeas(d, c);
+    this.ideasDe.set(this.ideasDe() === k ? null : k);
   }
 
   abs(v: number): number {

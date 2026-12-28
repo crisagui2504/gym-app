@@ -246,8 +246,16 @@ export class DemoApiService {
     return of({ ok: true });
   }
 
-  /** En la demo el "no me gusta" vive solo en este telefono. */
+  /** En la demo el "no me gusta" y los ❤️ viven solo en este telefono. */
   guardarNoMeGusta(_tipo: 'receta' | 'alimento', _id: string, _baja = false): Observable<{ ok: boolean }> {
+    return of({ ok: true });
+  }
+
+  getFavoritos(): Observable<{ ok: boolean; recetas: string[] }> {
+    return of({ ok: false, recetas: [] });
+  }
+
+  guardarFavorito(_id: string, _baja = false): Observable<{ ok: boolean }> {
     return of({ ok: true });
   }
 

@@ -142,6 +142,9 @@ export interface MenuComida {
   sobras?: { de: string; dia: string };
   /** Comida libre planificada: sin ingredientes en la lista del super. */
   libre?: boolean;
+  /** Es una de tus ❤️, o se parece a esta (nombre de la favorita). */
+  favorita?: boolean;
+  parecida_a?: string;
 }
 /** Un producto real (python-engine/productos_mx.py): tienda, nombre, contenido, precio. */
 export interface ProductoMenu {
@@ -214,6 +217,14 @@ export interface MenuSemana {
   carb_prom?: number;
   /** Lo que marcaste "no me gusta" cuando se genero este menu. */
   no_me_gusta?: { recetas: string[]; alimentos: string[] };
+  /** Tus ❤️ cuando se genero este menu. */
+  favoritos?: string[];
+  /** Lo que te quedo de la semana pasada y alcanza para esta (g por alimento): empieza palomeado en la lista. */
+  en_casa?: Record<string, number>;
+  /** Cuantos platillos trae y cuantos no salian en las ultimas semanas. */
+  variedad?: { recetario: number; platillos: number; nuevos: number; semanas: number; favoritos: number; parecidos: number };
+  /** Frutas y verduras en su punto este mes. */
+  temporada?: string[];
   /** Tipo de dieta (mexicana | dash | mediterranea), enfasis y cada regla contra lo que trae el menu. */
   dieta?: { id: string; nombre: string; enfasis: string; enfasis_nombre: string;
             estrategia?: string; estrategia_nombre?: string;
@@ -324,7 +335,19 @@ export class RutinaApiService {
     );
   }
 
-  /** Pesajes de los ultimos dias (del mas viejo al mas nuevo). */
+  /** Tus recetas ❤️ (get_favoritos.php). */
+  getFavoritos(): Observable<{ ok: boolean; recetas: string[] }> {
+    return this.http.get<{ ok: boolean; recetas: string[] }>(`${environment.apiBaseUrl}/get_favoritos.php`, { headers: this.headers });
+  }
+
+  guardarFavorito(id: string, baja = false): Observable<{ ok: boolean }> {
+    return this.http.post<{ ok: boolean }>(
+      `${environment.apiBaseUrl}/guardar_favorito.php`,
+      baja ? { id, baja: true } : { id },
+      { headers: this.headers }
+    );
+  }
+
   /** Check-in de la semana (lo evalua el motor) y el ajuste pedido desde la app. */
   getCheckin(): Observable<CheckinResponse> {
     return this.http.get<CheckinResponse>(`${environment.apiBaseUrl}/get_checkin.php`, { headers: this.headers });

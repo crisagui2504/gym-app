@@ -18,6 +18,7 @@ API=(bootstrap.php
      nutricion_tabla.php guardar_proteina.php get_nutricion.php guardar_meta_nutricion.php
      menu_tabla.php guardar_menu.php get_menu.php
      no_me_gusta_tabla.php guardar_no_me_gusta.php get_no_me_gusta.php
+     favoritos_tabla.php guardar_favorito.php get_favoritos.php
      peso_tabla.php guardar_peso.php get_peso.php
      checkin_tabla.php get_checkin.php guardar_checkin.php aplicar_ajuste.php
      horario_tabla.php ajustes_plan.php guardar_horario.php get_horario.php)
