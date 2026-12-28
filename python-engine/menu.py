@@ -802,7 +802,8 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
                     and not dieta.get("carne_max"))       # la flexitariana ya limita la carne
     refri = {a for a in (cfg.get("menu_refrigerador") or []) if a in alx.ALIMENTOS and a not in fuera}
     libres_cfg = comidas_libres_de(cfg)
-    comprados: set[str] = set(refri)     # lo que ya tienes en tu refri o ya esta en la lista de esta semana
+    # lo que ya tienes (refri y lo que quedo de la semana pasada) o ya esta en la lista de esta semana
+    comprados: set[str] = set(refri) | {a for a, g in (despensa_previa or {}).items() if g >= 40}
     abrir = costo_de_abrir(disp, tiendas_de(cfg))
     semana = {"roja": 0, "pescado": 0, "carne": 0}
     dias, avisos = [], []
@@ -1581,20 +1582,20 @@ def fila_lista(aid: str, g: float, precios: dict[str, float], ref: dict[str, flo
 
 
 def despensa(lista: list[dict], previa: dict[str, float]) -> tuple[dict[str, int], dict[str, int]]:
-    """({alimento: g que ya tienes y alcanzan}, {alimento: g que te quedan despues de esta semana}). Solo lo
-    que aguanta un mes o mas (arroz, frijol, aceite, latas, congelado): de lo fresco no queda nada que valga."""
+    """({alimento: g que ya tienes y alcanzan}, {alimento: g que te quedan despues de esta semana}). Lo que
+    aguanta un mes o mas (arroz, frijol, aceite, latas, congelado) sigue ahi; lo de 2 o 3 semanas (papa, cebolla,
+    queso, yogur) solo pasa a la siguiente, y de lo fresco no queda nada que valga."""
     tengo, queda = {}, {}
     for f in lista:
         a, antes = f["id"], float(previa.get(f["id"], 0))
-        if antes >= f["g"] * 0.9:
+        compra = antes < f["g"] * 0.9
+        if not compra:
             tengo[a] = round(antes)
-            resto = antes - f["g"]
-        else:
-            resto = antes + f.get("sobra_g", 0)
-        if pmx.dura(a) >= 4 and resto >= 40:
+        resto = antes + f.get("sobra_g", 0) if compra else antes - f["g"]
+        if resto >= 40 and pmx.dura(a) >= (2 if compra else 4):
             queda[a] = round(resto)
     for a, g in previa.items():
-        if a in alx.ALIMENTOS and g >= 40 and all(f["id"] != a for f in lista):
+        if a in alx.ALIMENTOS and g >= 40 and pmx.dura(a) >= 4 and all(f["id"] != a for f in lista):
             queda[a] = round(g)
     return tengo, queda
 

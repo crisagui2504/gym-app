@@ -314,13 +314,14 @@ check("Cambiar no ofrece lo mismo todos los dias: 25+ cenas distintas en la sema
 _q1 = _sem[0]["despensa_g"]
 _conq = mnu.generar_menu(_TC, LUN + timedelta(days=7), recientes=mnu.memoria_de(_sem[:1], LUN + timedelta(days=7)), despensa_previa=_q1)
 check("lo que quedo en la despensa (arroz, frijol, latas) viene como 'ya lo tienes' la semana siguiente",
-      _q1 and _conq["en_casa"] and all(pmx.dura(a) >= 4 and _q1[a] >= 0.9 * next(f["g"] for f in _conq["lista"] if f["id"] == a)
+      _q1 and _conq["en_casa"] and all(pmx.dura(a) >= 2 and _q1[a] >= 0.9 * next(f["g"] for f in _conq["lista"] if f["id"] == a)
                                        for a in _conq["en_casa"])
-      and [d["comidas"] for d in _conq["dias"]] == [d["comidas"] for d in _sem[1]["dias"]], str(_conq["en_casa"]))
-check("la despensa hace cuentas: lo que tienes menos lo que usas; lo que no usas se queda",
-      mnu.despensa([{"id": "arroz", "g": 300, "sobra_g": 600}, {"id": "frijol", "g": 400, "sobra_g": 500}, {"id": "jitomate", "g": 500, "sobra_g": 100}],
-                   {"arroz": 800, "frijol": 100, "aceite": 500, "ya_no_existe": 900})
-      == ({"arroz": 800}, {"arroz": 500, "frijol": 600, "aceite": 500}))
+      and len(_conq["en_casa"]) >= sum(_q1.get(f["id"], 0) >= 0.9 * f["g"] for f in _sem[1]["lista"]), str(_conq["en_casa"]))
+check("la despensa hace cuentas: lo que tienes menos lo que usas; lo que dura meses se queda y lo fresco no",
+      mnu.despensa([{"id": "arroz", "g": 300, "sobra_g": 600}, {"id": "frijol", "g": 400, "sobra_g": 500},
+                    {"id": "jitomate", "g": 500, "sobra_g": 100}, {"id": "papa", "g": 300, "sobra_g": 400}, {"id": "cebolla", "g": 100, "sobra_g": 0}],
+                   {"arroz": 800, "frijol": 100, "aceite": 500, "cebolla": 300, "zanahoria": 200, "ya_no_existe": 900})
+      == ({"arroz": 800, "cebolla": 300}, {"arroz": 500, "frijol": 600, "papa": 400, "aceite": 500}))
 
 print("\n== Favoritos ==")
 _fav = {"pollo_mole", "tacos_pechuga", "huevos_mexicana"}

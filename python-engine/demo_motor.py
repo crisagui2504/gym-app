@@ -70,12 +70,14 @@ def clave(cfg: dict) -> str:
 
 @functools.lru_cache(maxsize=16)
 def _escenario(clave_cfg: str) -> dict:
+    import config_usuario as cu
     import planificar as pl
     import simulador as sim
     from generador import generar_plan
 
     cfg = json.loads(clave_cfg)
-    with pl.config_fija({"peso_corporal": cfg["peso_corporal"]}):
+    # el motor relee la config por dentro (cargar_config): aqui ve la del atleta virtual, nunca la TUYA del disco
+    with cu.vista({**cu.DEFAULT_CONFIG, **cfg}), pl.config_fija({"peso_corporal": cfg["peso_corporal"]}):
         res = sim.simular(sim.PERFILES["intermedio"], semanas=SEMANAS_PREVIAS, semilla=7, config=cfg,
                           inicio=INICIO, devolver_historial=True)
         hist = res["historial"]

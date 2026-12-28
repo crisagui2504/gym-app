@@ -313,8 +313,10 @@ export class ProteinaComponent implements OnInit {
     }
     return grupos;
   });
-  readonly caja = computed(() => this.nut.lista().reduce((s, f) => s + f.costo, 0));
-  readonly despensa = computed(() => this.nut.lista().reduce((s, f) => s + f.queda, 0));
+  /** Lo que hay que comprar: la lista sin lo que quedo de la semana pasada. */
+  private readonly porComprar = computed(() => this.nut.lista().filter((f) => !(f.id in (this.nut.menu()?.en_casa ?? {}))));
+  readonly caja = computed(() => this.porComprar().reduce((s, f) => s + f.costo, 0));
+  readonly despensa = computed(() => this.porComprar().reduce((s, f) => s + f.queda, 0));
   /** Marcas de 3B sin precio en linea que salen en tu lista (para que sepas que buscar). */
   readonly sinPrecio3b = computed(() =>
     this.nut.usaTienda('3b') ? [...new Set(this.nut.lista().flatMap((f) => f.sinPrecio))].slice(0, 5).join(', ') : ''

@@ -53,7 +53,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Motor
         run: python tests/test_motor.py
-      - name: Menu (50 opciones, DASH, mediterranea, enfasis)
+      - name: Menu (recetario, memoria, favoritos, presupuesto y 7 dietas)
         run: python tests/test_menu.py
       - name: Dashboard y helpers
         run: python tests/test_funcional.py

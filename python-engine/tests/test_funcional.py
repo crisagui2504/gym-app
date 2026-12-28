@@ -213,6 +213,13 @@ _todos = [(e, s) for e in _dm.opciones()["enfoques"] for s in _dm.opciones()["sp
 check("cualquier enfoque x split genera dias con ejercicios",
       all(any(_dm.escenario({"enfoque": e["id"], "split": s["id"]})["semanas"][1][d] for d in range(1, 8))
           for e, s in _todos))
+import config_usuario as _cu
+_leidas, _leer = [], _cu._leer_disco
+_cu._leer_disco = lambda: (_leidas.append(1), _leer())[1]
+_dm._escenario.cache_clear()
+_dm.para_app({})
+_cu._leer_disco = _leer
+check("la demo no lee tu configuracion (ni por dentro del motor)", not _leidas, f"{len(_leidas)} lecturas")
 _ts = (pathlib.Path(_dem.DESTINO_TS)).read_text(encoding="utf-8")
 check("el respaldo de la app existe y trae las 5 semanas y las opciones",
       "DEMO_ESCENARIO" in _ts and "DEMO_OPCIONES" in _ts and _ts.strip() == _dem.generar().strip())

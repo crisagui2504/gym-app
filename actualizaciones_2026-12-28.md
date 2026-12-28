@@ -29,7 +29,7 @@
 - **Temporada:** en enero no propone mango ni sandía; sí mandarina y guayaba.
 - **Presupuesto sobre lo que gastas de verdad** (paquetes enteros menos lo que te sobra en la despensa), con los precios de tus tiendas. Al comparar recetas también cuenta lo que se echaría a perder.
 - **Cuando no cabe en tu tope**, cambia comidas por otras de sus opciones, buscando la que aprovecha lo que ya se compró. 5 semanas simuladas con tope de $600: todas caben (promedio $593), con 35 desayunos y 35 cenas distintos de 35.
-- **Despensa:** el arroz, el frijol o el aceite que te quedan de una semana ya vienen palomeados en la lista de la siguiente.
+- **Despensa:** lo que te queda de una semana (arroz, frijol, aceite, papa, queso) ya viene palomeado en la lista de la siguiente, y el menú prefiere recetas que lo usan. En la caja: las primeras semanas cuestan más ($795 y $752 en la simulación) porque se compra la despensa; desde la quinta queda en ~$600.
 - "Cambiar" ofrece 6 opciones por comida (eran 3 o 4), surtidas y distintas cada día.
 - Pruebas: 6 suites actualizadas; el barrido de 156 perfiles pasó sin menús imposibles y ahora corre en 3 procesos (74 s).
 
@@ -40,3 +40,8 @@
 - **Demo:** ya no puede ver tus ❤️ ni tus 👎 (antes, los 👎 guardados en la laptop podían colarse).
 - **Arreglos de paso:** 14 recetas viejas pedían chile jalapeño en la lista cuando los pasos decían guajillo o chipotle; el pozole pedía elote en lugar de maíz pozolero.
 - **Revisión de cocina:** la verdura que se cuece rápido ahora entra al final (antes los pasos decían 25 minutos para el nopal junto con el pollo) y lo asado se guarda crudo y sin limón para el día siguiente.
+
+### [2026-12-28 17:45] Primer intento de publicar: GitHub lo detuvo (y tenía razón)
+- Las pruebas de allá fallaron en una: el ejemplo de la demo salía distinto que en la laptop. **No se publicó nada.**
+- Causa: no era el menú. Al armar el entreno del atleta virtual, el motor leía por dentro la configuración real de la laptop. Era un error de antes: la demo pública podía cambiar según la configuración de la laptop.
+- Arreglo: la demo ve solo su propia configuración, con una prueba que falla si alguien vuelve a leer la real. Comprobado en una copia limpia, como la que usa GitHub: sale idéntica.
