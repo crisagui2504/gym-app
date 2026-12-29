@@ -28,8 +28,8 @@
 - **Favoritos ❤️:** esos sí se repiten (hasta 3 desayunos, 2 comidas, 3 cenas y 3 colaciones por semana) y lo que se les parece sale más, diciendo a cuál se parece.
 - **Temporada:** en enero no propone mango ni sandía; sí mandarina y guayaba.
 - **Presupuesto sobre lo que gastas de verdad** (paquetes enteros menos lo que te sobra en la despensa), con los precios de tus tiendas. Al comparar recetas también cuenta lo que se echaría a perder.
-- **Cuando no cabe en tu tope**, cambia comidas por otras de sus opciones, buscando la que aprovecha lo que ya se compró. 5 semanas simuladas con tope de $600: todas caben (promedio $593), con 35 desayunos y 35 cenas distintos de 35.
-- **Despensa:** lo que te queda de una semana (arroz, frijol, aceite, papa, queso) ya viene palomeado en la lista de la siguiente, y el menú prefiere recetas que lo usan. En la caja: las primeras semanas cuestan más ($795 y $752 en la simulación) porque se compra la despensa; desde la quinta queda en ~$600.
+- **Cuando no cabe en tu tope**, cambia comidas por otras de sus opciones, buscando la que aprovecha lo que ya se compró. 48 semanas simuladas con tope de $600: todas caben, con 25 platillos distintos por semana (en una fueron 18).
+- **Despensa:** lo que te queda de una semana (arroz, frijol, aceite, papa, queso) ya viene palomeado en la lista de la siguiente, y el menú prefiere recetas que lo usan. En la caja: la primera semana cuesta más ($830 a $885 en la simulación) porque se compra la despensa; desde la quinta promedia ~$625.
 - "Cambiar" ofrece 6 opciones por comida (eran 3 o 4), surtidas y distintas cada día.
 - Pruebas: 6 suites actualizadas; el barrido de 156 perfiles pasó sin menús imposibles y ahora corre en 3 procesos (74 s).
 
@@ -59,6 +59,20 @@
 - **Pruebas más rápidas:** las dos suites largas se reparten en 4 procesos, con la misma salida línea por línea (barrido de 327 a 131 s, simulación de 282 a 151 s). Probado con un error a propósito: sí falla.
 - El barrido ya revisa 23,040 semanas (la documentación seguía diciendo 19,200).
 - **Ensayo de la semana del 4 de enero con el servidor real, sin guardar nada:** 25 platillos distintos, 0 repetidos de las 5 semanas anteriores, dentro del tope y sin avisos.
+
+### [2026-12-28 18:40] Lo que sobra, con ojo de cocina
+- **Un riesgo en la lista:** decía "te sobran 206 g de pechuga para otras semanas" sin avisar que hay que congelarla, y a la semana siguiente la daba por buena. Cruda dura 1 o 2 días en el refri. Igual con las claras, el pan de caja o una lata de sardina abierta.
+- Ahora la lista dice "al congelador en porciones", y la semana siguiente "te quedan ≈ 200 g, en el congelador". También hay una nota para la carne cruda: lo que no uses en 2 días, al congelador.
+- La leche y el yogur abiertos solo cuentan para la semana siguiente (antes, 2 meses).
+- **Con esas cuentas el gasto subió un poco** y al medir 4 meses seguidos salió otro detalle: cuando se llena la memoria de 8 semanas, los platillos baratos se acaban y 3 de 48 semanas no cabían en $600. Arreglo: primero puede volver algo de hace un mes; repetir dentro de la semana es lo último.
+- **Resultado en 48 semanas simuladas:** caben las 48, con 25 platillos distintos por semana (en una fueron 18), 0 de la semana anterior y más de 200 distintos en 4 meses (el generador de antes servía 74 en 3 meses).
+- **Topes de la semana:** la sardina podía salir 3 veces aunque su tope es 2, porque las sobras se contaban un día tarde. Ahora un guiso para dos días cuenta dos desde que se cocina.
+- Pruebas nuevas: la lista que rehace el teléfono es igual a la del motor, producto por producto; los topes con sobras; y que lo que vuelve por presupuesto no sea de las últimas 2 semanas.
+
+### [2026-12-28 19:04] Claras de huevo fresco
+- **Claras:** iba a poner "congélalas", pero el USDA dice que un envase abierto dura 3 días y no se congela. Lo real en casa es apartarlas: la receta dice "2 claras" y la lista pide huevo fresco para eso. El envase solo sale si son muchas.
+- La lista ya no dice "congélalo" de lo que no se congela (lechuga, pepino, jícama, papa).
+- **Dieta baja en carbos:** probé un arreglo para que siempre llegue a su regla. Con un perfil daba 8 de 8 semanas, pero al medir otros, con uno de 90 kg no salía menú. Lo quité. Queda como estaba: avisa los días que no pudo.
 
 ### Pendiente
 - Ver el primer menú completo con el generador nuevo (se arma solo el domingo en la noche).

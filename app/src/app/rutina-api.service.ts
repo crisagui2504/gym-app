@@ -208,7 +208,8 @@ export interface MenuSemana {
   alimentos?: Record<string, { nombre: string; precio_kg: number; compra: string; g_compra: number;
                                piezas: string[]; seco_por_taza: number; grupo: string;
                                unidad?: string; g_unidad?: number; propio?: boolean; dura?: number;
-                               productos?: ProductoMenu[] }>;
+                               /** true: lo que sobra solo aguanta congelado (carne, pan, una lata abierta); false: no se congela. */
+                               congela?: boolean; productos?: ProductoMenu[] }>;
   hogar?: { adultos: number; ninos: number; factor: number };
   presupuesto?: { tope: number; costo: number; cabe: boolean; menos_variedad: boolean };
   nutrientes?: { fibra: number; hierro: number; calcio: number; fibra_min: number; fibra_rec: number;

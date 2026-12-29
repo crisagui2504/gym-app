@@ -5,6 +5,9 @@ import { fechaLocal } from './entreno-data';
 import type { MenuComida, MenuDia } from './rutina-api.service';
 import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
 
+/** Crudos que en el refri aguantan 1 o 2 días (FoodSafety.gov). */
+const CRUDO = new Set(['pollo', 'pechuga', 'res', 'res_magra', 'cerdo', 'higado', 'tilapia', 'camaron']);
+
 /** Panel "Comida": proteína del día por porciones y el menú de la semana. */
 @Component({
   selector: 'app-proteina',
@@ -233,6 +236,8 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
               <button type="button" *ngFor="let t of tiendas" [class.on]="nut.usaTienda(t)" [attr.aria-pressed]="nut.usaTienda(t)"
                       (click)="nut.alternarTienda(t)">{{ nombreTienda[t] }}</button>
             </div>
+            <p class="prot-nota" *ngIf="hayCrudo()">❄️ Carne, pollo y pescado: lo que no vayas a usar en 2 días, al congelador en
+              porciones. Pásalo al refri la noche antes de cocinarlo.</p>
             <ng-container *ngFor="let g of gruposLista()">
               <h4 class="lista-tienda">{{ g.nombre }}<small>≈ \${{ g.costo | number: '1.0-0' }}</small></h4>
               <button type="button" class="menu-li" *ngFor="let f of g.filas" [class.tengo]="nut.tengo().includes(f.id)"
@@ -241,7 +246,7 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
                   <b>{{ nut.tengo().includes(f.id) ? '✓ ' : '' }}{{ f.nombre }}</b>
                   <small>{{ f.compra }}</small>
                   <small *ngIf="f.producto && !f.compra.includes(f.producto)">{{ f.producto }}</small>
-                  <small class="li-sobra" *ngIf="m.en_casa?.[f.id] as g; else sobra">te quedan ≈ {{ g >= 1000 ? (g / 1000 | number: '1.0-1') + ' kg' : g + ' g' }} de la semana pasada</small>
+                  <small class="li-sobra" *ngIf="m.en_casa?.[f.id] as g; else sobra">te quedan ≈ {{ g >= 1000 ? (g / 1000 | number: '1.0-1') + ' kg' : g + ' g' }} de la semana pasada{{ m.alimentos?.[f.id]?.congela ? ', en el congelador' : '' }}</small>
                   <ng-template #sobra><small class="li-sobra" *ngIf="f.sobra">{{ f.sobra }}</small></ng-template>
                   <small class="li-otras" *ngIf="f.otras.length">También: {{ otras(f) }}</small>
                 </span>
@@ -315,6 +320,7 @@ export class ProteinaComponent implements OnInit {
   });
   /** Lo que hay que comprar: la lista sin lo que quedo de la semana pasada. */
   private readonly porComprar = computed(() => this.nut.lista().filter((f) => !(f.id in (this.nut.menu()?.en_casa ?? {}))));
+  readonly hayCrudo = computed(() => this.nut.lista().some((f) => CRUDO.has(f.id)));
   readonly caja = computed(() => this.porComprar().reduce((s, f) => s + f.costo, 0));
   readonly despensa = computed(() => this.porComprar().reduce((s, f) => s + f.queda, 0));
   /** Marcas de 3B sin precio en linea que salen en tu lista (para que sepas que buscar). */

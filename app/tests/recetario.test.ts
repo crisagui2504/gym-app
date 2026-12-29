@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import crudo from '../nutri/public/recetario.json';
 import { Filtro, abrirLibro, buscar, cantidad, sinAcentos } from '../nutri/libro';
+import { DEMO_MENU } from '../src/app/demo.generado';
 import { conPendientes } from '../src/app/gustos';
+import { listaSuper } from '../src/app/menu-semana';
 
 const fallas: string[] = [];
 function check(nombre: string, ok: boolean, detalle = ''): void {
@@ -50,6 +52,17 @@ check('huevo por pieza, pollo por gramos', cantidad(libro, { i: ing('Huevo'), g:
 check('medios: ½ jitomate y 1½ jitomates', cantidad(libro, { i: ing('Jitomate'), g: 60 }) === '½ jitomate'
       && cantidad(libro, { i: ing('Jitomate'), g: 180 }) === '1½ jitomates', cantidad(libro, { i: ing('Jitomate'), g: 180 }));
 check('muy poquito de algo por pieza: en gramos', cantidad(libro, { i: ing('Cebolla'), g: 15 }) === '15 g de cebolla');
+
+console.log('\n== La lista del super: el telefono hace las mismas cuentas que el motor ==');
+const lista = listaSuper(DEMO_MENU, {});
+const motor: Array<{ id: string; compra: string; sobra: string; tienda: string; costo: number }> = DEMO_MENU.lista;
+const distintas = motor.filter((f) => {
+  const t = lista.find((x) => x.id === f.id);
+  return !t || t.compra !== f.compra || t.sobra !== f.sobra || t.tienda !== f.tienda || Math.abs(t.costo - f.costo) > 0.02;
+});
+check('mismos productos, tienda, precio y lo que sobra', lista.length === motor.length && !distintas.length,
+      distintas.slice(0, 3).map((f) => JSON.stringify([f, lista.find((x) => x.id === f.id)])).join(' | '));
+check('lo que solo aguanta congelado lo dice', lista.some((f) => f.sobra.includes('al congelador en porciones')));
 
 console.log('\n== Favoritos sin red ==');
 check('lo marcado sin internet se suma a lo del servidor', conPendientes(['a', 'b'], { c: true }).join() === 'a,b,c');

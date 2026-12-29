@@ -193,8 +193,10 @@ function textoCompra(a: Ficha, o: Opcion, gComer: number): string {
 function textoSobra(a: Ficha, o: Opcion, gComer: number, id: string): string {
   if (o.sobra < Math.max(40, 0.12 * gComer)) return '';
   const cuanto = ['pieza', 'lata'].includes(a.unidad ?? '') && (a.g_unidad ?? 1) > 1 ? cantidadLegible(a, o.sobra, id) : peso(o.sobra);
-  if ((a.dura ?? 1) >= 4 || o.merma <= o.sobra * 0.25) return `te sobran ≈ ${cuanto} para otras semanas`;
-  return `sobran ≈ ${cuanto}: úsalo pronto o congélalo`;
+  if (a.congela) return `te sobran ≈ ${cuanto}: al congelador en porciones, para otra semana`;
+  if ((a.dura ?? 1) >= 4) return `te sobran ≈ ${cuanto} para otras semanas`;
+  if ((a.dura ?? 1) >= 2 && o.merma <= o.sobra * 0.25) return `te sobran ≈ ${cuanto} para la semana que sigue`;
+  return `sobran ≈ ${cuanto}: úsalo pronto${a.congela === false ? ' (no se congela)' : ' o congélalo'}`;
 }
 
 function fila(m: MenuSemana, id: string, g: number, tiendas: string[] | null): FilaLista {

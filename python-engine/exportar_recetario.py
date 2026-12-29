@@ -36,11 +36,12 @@ def generar() -> dict:
     filas = []
     for r in RECETAS:
         kcal = prot = costo = 0.0
-        for a, g in r.ingredientes:
+        ing = [(a, _entero(alx.ALIMENTOS[a], g)) for a, g in r.ingredientes]
+        for a, g in ing:
             x = alx.ALIMENTOS[a]
             kcal, prot, costo = kcal + x.kcal * g / 100, prot + x.prot * g / 100, costo + precios[a] * g / 1000
         filas.append([r.id, r.nombre, TIEMPOS.index(r.tiempo), grupos.index(plt.grupo_de(r.platillo)), round(kcal),
-                      round(prot), round(costo), [v for a, g in r.ingredientes for v in (pos[a], round(g))],
+                      round(prot), round(costo), [v for a, g in ing for v in (pos[a], round(g))],
                       [frase(p) for p in r.pasos], frase(r.como) if r.como else -1])
     return {
         # orden de cada fila: id, nombre, tiempo, grupo, kcal, proteina, costo, [ingrediente, g, ...], [pasos], consejo
@@ -48,6 +49,11 @@ def generar() -> dict:
         "ingredientes": [[alx.ALIMENTOS[a].nombre, *_unidad(alx.ALIMENTOS[a])] for a in usados],
         "frases": list(frases), "recetas": filas,
     }
+
+
+def _entero(a: "alx.Alimento", g: float) -> float:
+    """Huevos, claras y tortillas enteros, como los sirve el menu (nadie parte una clara a la mitad)."""
+    return max(a.g_unidad, round(g / a.g_unidad) * a.g_unidad) if a.unidad == "pieza" and a.g_unidad <= 60 else g
 
 
 def _unidad(a: "alx.Alimento") -> list:

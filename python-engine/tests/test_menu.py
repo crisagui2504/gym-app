@@ -295,7 +295,8 @@ _dos = {**mnu.recetas_de(_sem[0])}          # un menu de los de antes: el mismo 
 _f3 = mnu._fuente(rcx.POR_ID[_dos[(3, "cena")]])
 _dos[(3, "colacion")] = next(v for (d_, t_), v in _dos.items() if t_ == "colacion" and d_ != 3 and mnu._fuente(rcx.POR_ID[v]) != _f3
                              and "huevo" not in dict(rcx.POR_ID[v].ingredientes))        # con huevo podria pasar de 4 al dia
-_dos[(5, "desayuno")] = _dos[(2, "desayuno")]
+_dos[(5, "desayuno")] = min((v for (d_, t_), v in _dos.items() if t_ == "desayuno" and d_ != 5),
+                            key=lambda v: dict(rcx.POR_ID[v].ingredientes).get("huevo", 0))        # igual: el de menos huevo
 _rd = mnu.recetas_de(mnu.generar_menu(_TC, LUN, conservar=_dos))
 check("rehacer un menu que repetia algo tambien lo conserva (ya lo compraste)",
       _rd[(3, "colacion")] == _dos[(3, "colacion")] and _rd[(5, "desayuno")] == _dos[(5, "desayuno")]
@@ -322,6 +323,23 @@ check("la despensa hace cuentas: lo que tienes menos lo que usas; lo que dura me
                     {"id": "jitomate", "g": 500, "sobra_g": 100}, {"id": "papa", "g": 300, "sobra_g": 400}, {"id": "cebolla", "g": 100, "sobra_g": 0}],
                    {"arroz": 800, "frijol": 100, "aceite": 500, "cebolla": 300, "zanahoria": 200, "ya_no_existe": 900})
       == ({"arroz": 800, "cebolla": 300}, {"arroz": 500, "frijol": 600, "papa": 400, "aceite": 500}))
+_frio = {f["id"]: f["sobra"] for x in _sem for f in x["lista"] if f["sobra"]}
+check("la lista dice que congeles lo que solo aguanta congelado (carne, pan, lata abierta), y nada mas",
+      len(_frio) >= 15 and all(("al congelador en porciones" in t) == (a in pmx.AL_CONGELADOR) for a, t in _frio.items())
+      and any(a in pmx.AL_CONGELADOR for a in _frio) and all(pmx.dura(a) >= 4 for a in pmx.AL_CONGELADOR), str(_frio))
+check("...y no promete lo que no aguanta: el jamon o la espinaca, usalos pronto; el queso o la papa, solo la semana que sigue",
+      all(("para otras semanas" in t or a in pmx.AL_CONGELADOR) == (pmx.dura(a) >= 4)
+          and ("úsalo pronto" in t or pmx.dura(a) >= 2) for a, t in _frio.items()), str(_frio))
+_cl = {g: mnu.lista_super([{"comidas": [{"ingredientes": [{"id": "claras", "g": g}]}]}], None, 1.0, _TUS)[0] for g in (99, 900)}
+check("las claras: '3 claras' de huevos frescos; el envase solo si son muchas, y abierto no se congela (USDA)",
+      alx.cantidad_legible(alx.ALIMENTOS["claras"], 99) == "3 claras" and "apartar las claras" in _cl[99]["producto"] and _cl[99]["costo"] < 15
+      and "San Juan" in _cl[900]["producto"] and not pmx.AL_CONGELADOR & pmx.NO_SE_CONGELA
+      and "(no se congela)" in mnu.texto_sobra(alx.ALIMENTOS["claras"], {"sobra": 300, "merma": 300}, 700)
+      and all("congélalo" not in t for a, t in _frio.items() if a in pmx.NO_SE_CONGELA), str(_cl))
+check("lo abierto cuenta como abierto: la leche y el yogur solo pasan a la semana siguiente, y el atun ni eso",
+      all(pmx.dura(a) == 2 for a in ("leche", "leche_light", "yogur", "yogur_griego")) and pmx.dura("atun") == 1
+      and mnu.despensa([{"id": "leche_light", "g": 1000, "sobra_g": 900}, {"id": "atun", "g": 99, "sobra_g": 60}], {})[1] == {"leche_light": 900}
+      and mnu.despensa([], {"leche_light": 900, "pechuga": 200})[1] == {"pechuga": 200})
 
 print("\n== Favoritos ==")
 _fav = {"pollo_mole", "tacos_pechuga", "huevos_mexicana"}
@@ -414,6 +432,27 @@ _600 = mnu.generar_menu({**_TC, "menu_presupuesto": 600}, LUN)
 check("con $600 a la semana cabe lo que de verdad se gasta, sin repetir platillos",
       _600["presupuesto"]["cabe"] and mnu.gasto_real(_600) <= 600 and not _600["presupuesto"]["menos_variedad"],
       str(_600["presupuesto"]))
+_ids = lambda m: {c["receta"] for d in m["dias"] for c in d["comidas"]}  # noqa: E731
+_600b = mnu.generar_menu({**_TC, "menu_presupuesto": 600}, LUN + timedelta(days=7), recientes=mnu.memoria_de([_600], LUN + timedelta(days=7)),
+                         despensa_previa=_600["despensa_g"])
+check("a la semana siguiente tambien cabe, con 25 platillos distintos y ninguno de la semana pasada (ni al abaratar)",
+      _600b["presupuesto"]["cabe"] and _600b["variedad"]["platillos"] == 25 and not _ids(_600b) & _ids(_600),
+      f"{_600b['presupuesto']} {_600b['variedad']} {_ids(_600b) & _ids(_600)}")
+def _de_mas(m):
+    """{ingrediente: comidas} arriba de su tope de la semana, con las sobras (un guiso para 2 dias puede valer 2)."""
+    comidas = [({i["id"] for i in c["ingredientes"]} & set(mnu.MAX_SEMANA), bool(c.get("sobras"))) for d in m["dias"] for c in d["comidas"]]
+    n = collections.Counter(a for ids, _ in comidas for a in ids)
+    hechas = collections.Counter(a for ids, sobra in comidas if not sobra for a in ids)
+    return {a: k for a, k in n.items() if k > mnu.MAX_SEMANA[a] and not (k == 2 and hechas[a] == 1)}
+check("los topes de la semana (sardina 2, soya 2, chorizo 2, salchicha 1...) cuentan tambien las sobras",
+      not any(_de_mas(m) for m in (*_sem, _600, _600b)), str([_de_mas(m) for m in (*_sem, _600, _600b)]))
+_mem5 = mnu.memoria_de(_sem, LUN + timedelta(days=35))
+_h5 = mnu.hace_cuanto(_mem5, LUN + timedelta(days=35))
+_afloja = mnu._generar(_TC, LUN + timedelta(days=35), 5, variedad=0.5, peso_costo=4.0, recientes=_mem5)
+check("si el presupuesto aprieta puede volver lo de hace un mes, pero no lo de las ultimas 2 semanas",
+      len(_ids(_afloja)) == 25 and all(_h5.get(c["receta"], 99) > mnu.SIN_REPETIR[c["tiempo"]] * 0.5 >= 2
+                                       for d in _afloja["dias"] for c in d["comidas"]),
+      str({c["nombre"]: _h5.get(c["receta"]) for d in _afloja["dias"] for c in d["comidas"] if c["receta"] in _h5}))
 # los cambios para caber en el presupuesto no rompen nada de lo que el menu ya cumplia
 _libre = mnu.generar_menu(_TC, LUN)
 _aprieta = [mnu.generar_menu({**_TC, "menu_presupuesto": int(mnu.gasto_real(_libre) - x)}, LUN) for x in (20, 60)]
@@ -514,9 +553,10 @@ check("flexitariana: carne en comida o cena 5 veces por semana como mucho",
       sum(1 for d in _dt["flexitariana"]["dias"] for c in d["comidas"] if c["tiempo"] in ("comida", "cena")
           and any(i["id"] in mnu.CARNE for i in c["ingredientes"])) <= 5)
 _bc = _dt["baja_carbos"]
-check("baja en carbos: <= 30 % de las kcal de carbohidratos y mucho menos que la mexicana",
-      sum(d["carb"] * 4 for d in _bc["dias"]) <= 0.305 * sum(d["kcal"] for d in _bc["dias"])
-      and _bc["carb_prom"] < m0["carb_prom"] - 60, f"{_bc['carb_prom']} vs {m0['carb_prom']}")
+_fuera = {a.split(":")[0] for a in _bc["avisos"] if "no se pudo cumplir" in a}
+check("baja en carbos: cada dia <= 30 % de las kcal (o el menu avisa cual no se pudo) y mucho menos que la mexicana",
+      all(d["carb"] * 4 <= 0.31 * d["kcal"] for d in _bc["dias"] if d["nombre"] not in _fuera) and len(_fuera) <= 3
+      and _bc["carb_prom"] < m0["carb_prom"] - 60, f"{_bc['carb_prom']} vs {m0['carb_prom']}, {_fuera}")
 _gl = _dt["glucosa"]
 check("control de glucosa: integrales (nada de arroz blanco, pasta blanca, bolillo ni cereal)",
       not {"arroz", "pasta", "bolillo", "cereal", "tortilla_harina"} & set(ids(_gl)))

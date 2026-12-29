@@ -1799,7 +1799,9 @@ def _menu_vista(m) -> html.Div:
               for t in m["cocina"]],
         ], {"marginTop": "16px"})] if m.get("cocina") else []),
         _card([html.Div(f"🛒 Lista del súper (≈ ${m.get('costo_caja', m['costo_semana']):,.0f} en la tienda)",
-                        style={"color": TEXT, "fontWeight": "700", "fontSize": "15px", "marginBottom": "10px"}),
+                        style={"color": TEXT, "fontWeight": "700", "fontSize": "15px", "marginBottom": "4px"}),
+               html.P("❄️ Carne, pollo y pescado: lo que no vayas a usar en 2 días, al congelador en porciones. Pásalo al "
+                      "refri la noche antes de cocinarlo.", style={"color": MUTED, "fontSize": "12px", "margin": "0 0 10px"}),
                lista], {"marginTop": "16px"}),
     ])
 

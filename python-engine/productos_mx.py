@@ -135,7 +135,9 @@ PRODUCTOS: dict[str, list[Producto]] = {
         _pq("sams", "Huevo blanco San Juan 90 pzas", 4500, 194.37),
         _pq("3b", "Huevo blanco Docenera Cresta Roja 12 pzas", 600, None),
     ],
-    "claras": [
+    "claras": [        # para 2 o 3 claras se apartan de huevos frescos: el envase abierto dura 3 dias (USDA)
+        _kg("mercado", "Huevo, para apartar las claras (≈ 16 por kg)", 38.0, 62.5, 0.53),
+        _kg("walmart", "Huevo, para apartar las claras (≈ 16 por kg)", 40.5, 62.5, 0.53),
         _pq("walmart", "Claras de huevo San Juan 1 kg", 1000, 47.0, fuente="walmart.com.mx (listado), nov-2026"),
         _pq("sams", "Claras de huevo San Juan 6 × 500 g", 3000, 140.15),
     ],
@@ -679,26 +681,39 @@ PRODUCTOS: dict[str, list[Producto]] = {
     ],
 }
 
-# Semanas que dura lo que te sobra (cerrado, en el refri o CONGELADO en porciones: pan de caja,
-# tortillas de harina, claras, salchicha, chipotles). Lo que dura una semana o menos se cuenta
-# como merma; lo demas rinde para las que siguen. Congelador: tiempos de FoodSafety.gov (USDA).
+# Semanas que dura lo que te sobra. La lista nunca compra un paquete de mas, asi que lo que sobra ya esta
+# ABIERTO: cuenta lo que aguanta abierto en la alacena o en el refri (un litro de leche, una semana) o, lo de
+# AL_CONGELADOR, congelado en porciones. Lo que dura una semana o menos se cuenta como merma; lo demas rinde
+# para las que siguen. Refri y congelador: tiempos de FoodSafety.gov (USDA).
 DURA_SEMANAS: dict[str, float] = {
     **{a: 26 for a in ("frijol", "lentejas", "garbanzo", "habas", "soya", "arroz", "arroz_integral", "avena", "pasta",
-                       "pasta_integral", "aceite", "aceite_oliva", "chia", "palomitas", "atun", "sardina",
-                       "proteina_polvo", "maiz_pozole", "guajillo", "pasilla")},
+                       "pasta_integral", "aceite", "aceite_oliva", "chia", "palomitas", "proteina_polvo",
+                       "maiz_pozole", "guajillo", "pasilla")},
     **{a: 12 for a in ("pollo", "pechuga", "res", "res_magra", "cerdo", "higado", "tilapia", "camaron", "verduras_mixtas",
-                       "amaranto", "crema_cacahuate", "almendra", "pan_molido", "mole", "masa", "mayonesa",
-                       "chicharo")},
-    **{a: 8 for a in ("leche", "leche_light", "cacahuate", "nuez", "pepitas", "galletas_maria", "claras", "tortilla_harina",
-                      "chipotle", "pan_integral", "galletas_saladas")},
+                       "amaranto", "crema_cacahuate", "almendra", "pan_molido", "mole", "masa", "chicharo")},
+    **{a: 8 for a in ("cacahuate", "nuez", "pepitas", "galletas_maria", "chipotle", "pan_integral",
+                      "galletas_saladas", "mayonesa", "sardina")},
     **{a: 6 for a in ("granola", "cereal", "tostada", "salchicha")},
-    **{a: 4 for a in ("huevo", "chorizo")},
-    **{a: 3 for a in ("yogur_griego", "papa", "cebolla", "camote", "manzana", "col", "betabel")},
-    **{a: 2 for a in ("yogur", "panela", "queso_oaxaca", "zanahoria", "limon", "naranja", "jicama", "toronja", "tofu",
-                      "crema")},
+    **{a: 4 for a in ("huevo", "chorizo", "tortilla_harina")},
+    **{a: 3 for a in ("papa", "cebolla", "camote", "manzana", "col", "betabel")},
+    **{a: 2 for a in ("leche", "leche_light", "yogur", "yogur_griego", "panela", "queso_oaxaca", "zanahoria", "limon",
+                      "naranja", "jicama", "toronja", "crema")},
     **{a: 1.5 for a in ("queso_fresco", "cottage", "jamon", "chayote")},
 }
-# lo demas (verdura y fruta fresca, tortilla, bolillo, requeson, pollo rostizado): 1 semana o menos
+# lo demas (verdura y fruta fresca, tortilla, bolillo, requeson, pollo rostizado, atun o claras abiertos): 1 semana o menos
+
+# Lo que solo aguanta eso CONGELADO: el pollo y la molida crudos duran 1 o 2 dias en el refri, el pescado hasta 3, los
+# bisteces hasta 5; una lata abierta, 3 o 4 (FoodSafety.gov y FSIS). La lista lo dice, y la semana siguiente lo cuenta
+# como "en el congelador".
+AL_CONGELADOR = frozenset(("pollo", "pechuga", "res", "res_magra", "cerdo", "higado", "tilapia", "camaron", "chorizo",
+                           "salchicha", "pan_integral", "sardina", "chicharo", "chipotle", "maiz_pozole"))
+# Lo que no se congela: el envase de claras ya abierto (FSIS) y lo que se corta o se hace agua.
+NO_SE_CONGELA = frozenset(("claras", "lechuga", "pepino", "jicama", "sandia", "papa", "crema", "cottage", "requeson"))
+
+
+def congela(aid: str) -> bool | None:
+    """True: lo que sobra va al congelador. False: no se congela. None: se puede, pero no hace falta decirlo."""
+    return True if aid in AL_CONGELADOR else False if aid in NO_SE_CONGELA else None
 
 
 def dura(aid: str) -> float:
