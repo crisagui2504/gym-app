@@ -1,6 +1,8 @@
 // Pruebas del recetario y los favoritos de la app Nutri (app/nutri/libro.ts, app/src/app/gustos.ts).
 //   cd app && npx esbuild tests/recetario.test.ts --bundle --platform=node --outfile=tests/.rec.js && node tests/.rec.js
 // Lee el recetario.json de verdad (lo genera python-engine/exportar_recetario.py).
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import crudo from '../nutri/public/recetario.json';
 import { Filtro, abrirLibro, buscar, cantidad, sinAcentos } from '../nutri/libro';
 import { conPendientes } from '../src/app/gustos';
@@ -54,5 +56,35 @@ check('lo marcado sin internet se suma a lo del servidor', conPendientes(['a', '
 check('lo quitado sin internet no regresa', conPendientes(['a', 'b'], { a: false }).join() === 'b');
 check('nada pendiente: manda el servidor', conPendientes(['x'], {}).join() === 'x');
 
-console.log(fallas.length ? `\nRESULTADO: ${fallas.length} pruebas FALLARON: ${fallas.join('; ')}` : '\nRESULTADO: todas las pruebas pasaron.');
-process.exit(fallas.length ? 1 : 0);
+/** Pide un archivo al service worker con una red y una cache de mentiras: que guardo y que entrego. */
+async function pedir(sw: string, tipo: string): Promise<{ guardo: number; dio: string }> {
+  const oyentes: Record<string, (e: unknown) => void> = {};
+  let guardo = 0;
+  let salida: Promise<Response> = Promise.reject(new Error('el service worker no contesto'));
+  salida.catch(() => undefined);
+  runInNewContext(readFileSync(sw, 'utf8'), {
+    URL, Response,
+    self: { addEventListener: (n: string, f: (e: unknown) => void) => (oyentes[n] = f), location: new URL('https://app.test/') },
+    caches: { open: async () => ({ match: async () => undefined, put: async () => { guardo++; } }) },
+    fetch: async () => new Response('...', { headers: { 'content-type': tipo } })
+  });
+  oyentes['fetch']({
+    request: { method: 'GET', mode: 'cors', url: 'https://app.test/recetario.json' },
+    respondWith: (r: Promise<Response>) => (salida = r)
+  });
+  const r = await salida;
+  return { guardo, dio: r.headers.get('content-type') ?? '' };
+}
+
+async function fin(): Promise<void> {
+  console.log('\n== Cambiar de red con la app abierta ==');
+  for (const [app, sw] of [['Nutri', 'nutri/public/sw.js'], ['GymTracker', 'public/sw.js']]) {
+    const bueno = await pedir(sw, 'application/json');
+    const pagina = await pedir(sw, 'text/html; charset=UTF-8');
+    check(`${app}: guarda el archivo, no la pagina de verificacion del hosting`, bueno.guardo === 1 && pagina.guardo === 0
+          && bueno.dio.includes('json') && pagina.dio.includes('html'), JSON.stringify([bueno, pagina]));
+  }
+  console.log(fallas.length ? `\nRESULTADO: ${fallas.length} pruebas FALLARON: ${fallas.join('; ')}` : '\nRESULTADO: todas las pruebas pasaron.');
+  process.exit(fallas.length ? 1 : 0);
+}
+void fin();

@@ -124,8 +124,8 @@ import { FilaLista, ORDEN_TIENDAS, TIENDAS, cucharadita } from './menu-semana';
               </p>
             </ng-container>
             <p *ngIf="m.variedad as v">
-              🍽️ {{ v.platillos }} platillos distintos esta semana<ng-container *ngIf="v.semanas">, {{ v.nuevos === v.platillos ? 'ninguno' : v.platillos - v.nuevos }}
-                de {{ v.semanas === 1 ? 'la semana pasada' : 'las últimas ' + v.semanas + ' semanas' }}</ng-container>
+              🍽️ {{ v.platillos }} platillos distintos esta semana<ng-container *ngIf="v.semanas">; {{ v.nuevos === v.platillos
+                ? 'ninguno había salido' : (v.platillos - v.nuevos) + ' ya habían salido' }} en {{ v.semanas === 1 ? 'la pasada' : 'las ' + v.semanas + ' anteriores' }}</ng-container>
               <small *ngIf="m.temporada?.length">De temporada: {{ m.temporada!.join(', ').toLowerCase() }}.</small>
             </p>
             <p *ngIf="m.hogar && m.hogar.factor !== 1">

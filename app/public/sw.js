@@ -57,7 +57,9 @@ self.addEventListener('fetch', (event) => {
       const cacheado = await cache.match(req);
       const red = fetch(req)
         .then((resp) => {
-          if (resp.ok) cache.put(req, resp.clone());
+          // el antibot (y un archivo que ya no existe) contestan 200 con una pagina HTML: esa no se guarda
+          const esPagina = (resp.headers.get('content-type') || '').includes('text/html');
+          if (resp.ok && !esPagina) cache.put(req, resp.clone());
           return resp;
         })
         .catch(() => cacheado);

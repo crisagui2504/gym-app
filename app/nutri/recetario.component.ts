@@ -19,7 +19,7 @@ const POR_PAGINA = 30;
       <p class="prot-hint">Marca ❤️ los que se te antojen: el menú los repite y pone cosas parecidas desde la semana que sigue.</p>
 
       <p class="prot-hint" *ngIf="!libro() && !error()">Abriendo el recetario…</p>
-      <p class="prot-hint aviso" *ngIf="error()">No se pudo abrir. <button type="button" class="rc-otra" (click)="cargar()">Reintentar</button></p>
+      <p class="prot-hint aviso" *ngIf="error()">No se pudo abrir. <button type="button" class="rc-otra" (click)="reintentar()">Reintentar</button></p>
 
       <ng-container *ngIf="libro() as l">
         <input class="ag-buscar" type="search" placeholder="Buscar: nopales, pollo en mole, avena…" aria-label="Buscar platillo"
@@ -113,6 +113,12 @@ export class RecetarioComponent implements OnInit {
     } catch {
       this.error.set(true);
     }
+  }
+
+  /** Si con internet vuelve a fallar, el hosting pide su verificacion (al cambiar de red): recargar la pasa. */
+  async reintentar(): Promise<void> {
+    await this.cargar();
+    if (this.error() && navigator.onLine) location.reload();
   }
 
   /** Cambia un filtro y vuelve a ensenar desde el principio. */

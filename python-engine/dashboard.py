@@ -1709,7 +1709,8 @@ def _menu_vista(m) -> html.Div:
         *_resumen_dieta(m),
         *_resumen_hogar_y_nutrientes(m),
         *([html.P(f"🍽️ {v['platillos']} platillos distintos"
-                  + (f", {v['platillos'] - v['nuevos'] or 'ninguno'} de las últimas {v['semanas']} semanas" if v.get("semanas") else "")
+                  + ("; " + (f"{v['platillos'] - v['nuevos']} ya habían salido" if v["nuevos"] < v["platillos"] else "ninguno había salido")
+                     + (" en la semana anterior" if v["semanas"] == 1 else f" en las {v['semanas']} semanas anteriores") if v.get("semanas") else "")
                   + (". De temporada: " + ", ".join(m["temporada"]).lower() if m.get("temporada") else "") + ".",
                   style={"color": MUTED, "fontSize": "12px", "margin": "4px 0 0"})] if (v := m.get("variedad")) else []),
         *([html.P("Las kcal cambian según el día: " + " · ".join(
