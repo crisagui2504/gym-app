@@ -78,6 +78,13 @@
 - GitHub en verde (las pruebas ahora tardan ~5 minutos, antes ~8) y Nutri al día, vista a 375 px.
 - **Menú de esta semana** otra vez con las mismas 28 comidas: ahora con la lista que dice qué congelar. Al pasar a claras enteras una cena iba a cambiar por 1 g de proteína; al rehacer una semana ya comprada se permite 2 % menos en un día.
 
+### [2026-12-28 20:32] Menú de esta semana rehecho de martes a domingo
+- El lunes se dejó como estaba (ya era de noche) y no cuenta en la lista del súper. De martes a domingo: 22 platillos nuevos, ninguno de las 4 semanas anteriores, sin avisos y dentro del tope.
+- El martes no trae "sobras del lunes": se cocina ese día. Cuando cabe, el platillo de antes quedó como opción en "Cambiar" (15 de 24 comidas).
+- Revisado antes y después de subirlo: kcal, proteína, topes de la semana y la misma lista en el teléfono y en el motor (33 renglones). El menú anterior quedó respaldado en la laptop.
+- Se hizo con una copia del generador, sin cambiar el del repositorio: el botón "Generar otro menú" del dashboard todavía rehace la semana entera, también los días que ya pasaron.
+
 ### Pendiente
-- Ver el primer menú completo con el generador nuevo (se arma solo el domingo en la noche).
+- Ver la primera semana completa con el generador nuevo (se arma sola el domingo en la noche).
+- Decidir si "Generar otro menú" debe respetar los días que ya pasaron.
 - Los precios son de diciembre de 2026: conviene volver a consultarlos cada 2 o 3 meses.
