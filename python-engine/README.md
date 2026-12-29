@@ -71,8 +71,8 @@ python tests/test_motor.py        # las reglas del motor, una por una
 python tests/test_menu.py         # el menú y sus 7 dietas
 python tests/test_funcional.py    # dashboard, demo y estilos
 python tests/test_plan_qa.py      # calidad del plan (35 casos)
-python tests/test_barrido.py      # 19 200 semanas sin violar topes (tarda unos minutos)
-python tests/test_simulacion.py   # 9 atletas virtuales (tarda unos minutos)
+python tests/test_barrido.py      # 23 040 semanas sin violar topes (~2 min)
+python tests/test_simulacion.py   # 9 atletas virtuales (~2 min)
 ```
 
 Las seis corren en GitHub antes de publicar. Ninguna toca tu cuenta real.

@@ -45,3 +45,21 @@
 - Las pruebas de allá fallaron en una: el ejemplo de la demo salía distinto que en la laptop. **No se publicó nada.**
 - Causa: no era el menú. Al armar el entreno del atleta virtual, el motor leía por dentro la configuración real de la laptop. Era un error de antes: la demo pública podía cambiar según la configuración de la laptop.
 - Arreglo: la demo ve solo su propia configuración, con una prueba que falla si alguien vuelve a leer la real. Comprobado en una copia limpia, como la que usa GitHub: sale idéntica.
+
+### [2026-12-28 18:03] Publicado y revisado en vivo
+- GitHub: 6 suites de Python, 7 de la app y 2 de PHP en verde; Nutri publicada.
+- **En vivo a 375 px:** menú con 7 opciones por comida y su precio, recetario con 1,438 platillos (buscar "pozole" da 6), sin desbordes. API: lista de favoritos responde, sin token rechaza (401) y un id malo también (400). No se escribió ningún favorito de prueba.
+- **Menú de esta semana:** se rehízo con las **mismas 28 comidas** (el súper ya puede estar comprado); solo cambian las opciones y los precios. Sirve de comparación: 16 de sus 20 platillos ya habían salido en las 4 semanas anteriores. El de la semana siguiente, en el ensayo, trae 0 repetidos.
+- Configuración: tiendas y presupuesto guardados en la laptop y en la nube.
+- Un favorito fuera de temporada (mango en enero) no sale, pero sí jala algo parecido.
+
+### [2026-12-28 18:17] Últimos detalles antes de cerrar
+- **Texto del menú:** "16 de las últimas 4 semanas" se entendía al revés. Ahora dice "16 ya habían salido en las 4 anteriores", en la app y en el dashboard.
+- **Recetario al cambiar de red** (de Wi-Fi a datos): el hosting puede contestar con una página de verificación y la app la guardaba como si fuera el recetario. Ya no la guarda, y "Reintentar" recarga la app si hace falta. Mismo arreglo en GymTracker.
+- **Pruebas más rápidas:** las dos suites largas se reparten en 4 procesos, con la misma salida línea por línea (barrido de 327 a 131 s, simulación de 282 a 151 s). Probado con un error a propósito: sí falla.
+- El barrido ya revisa 23,040 semanas (la documentación seguía diciendo 19,200).
+- **Ensayo de la semana del 4 de enero con el servidor real, sin guardar nada:** 25 platillos distintos, 0 repetidos de las 5 semanas anteriores, dentro del tope y sin avisos.
+
+### Pendiente
+- Ver el primer menú completo con el generador nuevo (se arma solo el domingo en la noche).
+- Los precios son de diciembre de 2026: conviene volver a consultarlos cada 2 o 3 meses.

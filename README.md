@@ -133,7 +133,7 @@ Corren en cada push. Si una falla, no se publica nada.
 | `test_menu.py` | El menú: recetario, calorías, proteína, las 7 dietas, memoria, favoritos y presupuesto |
 | `test_funcional.py` | El dashboard, la demo y los estilos de las apps |
 | `test_plan_qa.py` | Calidad del plan (35 casos) |
-| `test_barrido.py` | 19 200 semanas: todas las combinaciones sin violar ningún tope |
+| `test_barrido.py` | 23 040 semanas: todas las combinaciones sin violar ningún tope |
 | `test_simulacion.py` | 9 atletas virtuales entrenan con el motor y progresan; y el motor descubre si uno necesita pocas o muchas series |
 | `semana-plan.test.ts` | Mover días: lo demás se acomoda para que cada músculo descanse |
 | `accesorios.test.ts` y `ajustes_plan.test.php` | Los accesorios que cambian de día al mover la semana, en la app y en la API |

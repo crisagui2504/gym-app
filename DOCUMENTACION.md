@@ -526,7 +526,7 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | `test_menu.py` | El menú: reglas DASH (con la sal de cocinar) y mediterránea, énfasis, estrategias (músculo, saciedad), recetario (1,000+ platillos, cada uno dentro de su rango de kcal, proteína y costo), memoria de semanas pasadas, favoritos y parecidos, temporada, precios de tus tiendas, "no me gusta", refri, comidas libres, menú rehecho a media semana y barrido de 156 perfiles en 3 procesos (`barrido_menu.py`). |
    | `test_funcional.py` | Dashboard y helpers, aislamiento del modo demo y su API, menú en demo, **selectores CSS duplicados** en `app/src/styles.css`. |
    | `test_plan_qa.py` | 35 criterios de calidad del plan. |
-   | `test_barrido.py` | 19 200 semanas sin violar topes. |
+   | `test_barrido.py` | 23 040 semanas sin violar topes (4 procesos, ~2 min). |
    | `test_simulacion.py` | 9 atletas virtuales progresan con cargas realistas, y el motor descubre si uno necesita pocas o muchas series. |
    | `app/tests/salud.test.ts` | Lector de la exportación de Salud con un `.zip` sintético: etapas de sueño sin contar doble, reloj contra teléfono, percentil del pulso, pasos sin sumar fuentes, libras a kg, entrenos, `export_cda.xml` ignorado y errores claros. |
    | `app/tests/semana-plan.test.ts` | Acomodo de la semana con la semana real del 19 oct 2026: nunca torso ni pierna dos días seguidos, no toca días pasados ni el deporte, no mueve nada si el plan ya estaba bien. Corre con esbuild + Node después de compilar. |
