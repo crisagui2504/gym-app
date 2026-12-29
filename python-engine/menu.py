@@ -1088,7 +1088,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
             (0.08, False, 0, False, True), (0.08, False, 1, True, False), (0.10, False, 0, False, False),
         )
         for tol, con_enfasis, con_dieta, con_prot, con_variedad in etapas:
-            P = P_obj if con_enfasis else P_min
+            P = (P_obj if con_enfasis else P_min) * (0.98 if conservar else 1.0)     # 3 g menos un dia no valen otra compra
             bloqueo = mucho_huevo | ((tope_usos | misma_fuente | roja_tope) if con_variedad else False)
             pre = (desvio <= K * (tol + 0.05)) & ~bloqueo
             if con_prot:

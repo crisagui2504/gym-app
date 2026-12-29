@@ -74,6 +74,10 @@
 - La lista ya no dice "congélalo" de lo que no se congela (lechuga, pepino, jícama, papa).
 - **Dieta baja en carbos:** probé un arreglo para que siempre llegue a su regla. Con un perfil daba 8 de 8 semanas, pero al medir otros, con uno de 90 kg no salía menú. Lo quité. Queda como estaba: avisa los días que no pudo.
 
+### [2026-12-28 19:30] Publicado y revisado otra vez
+- GitHub en verde (las pruebas ahora tardan ~5 minutos, antes ~8) y Nutri al día, vista a 375 px.
+- **Menú de esta semana** otra vez con las mismas 28 comidas: ahora con la lista que dice qué congelar. Al pasar a claras enteras una cena iba a cambiar por 1 g de proteína; al rehacer una semana ya comprada se permite 2 % menos en un día.
+
 ### Pendiente
 - Ver el primer menú completo con el generador nuevo (se arma solo el domingo en la noche).
 - Los precios son de diciembre de 2026: conviene volver a consultarlos cada 2 o 3 meses.
