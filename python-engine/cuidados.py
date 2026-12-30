@@ -52,14 +52,15 @@ def persona(cfg: dict) -> dict | None:
 
 
 def peso_referencia(cfg: dict, peso: float) -> float:
-    """El peso con el que se calcula la proteina. Con IMC de 30 o mas, el ajustado: el
-    de un IMC de 25 mas la cuarta parte de lo que sobra. El tejido graso casi no pide
-    proteina, y con el peso real salian mas de 200 g al dia."""
+    """El peso con el que se calcula la proteina: arriba de un IMC de 25, el ajustado (el de
+    IMC 25 mas la cuarta parte de lo que sobra). El tejido graso casi no pide proteina, y con
+    el peso real salian mas de 200 g al dia. Sin escalon: al bajar de peso la meta baja poco a
+    poco, no salta de un dia a otro."""
     p = persona(cfg)
     if not p:
         return peso
-    m2 = (p["cm"] / 100) ** 2
-    return peso if peso / m2 < 30 else 25 * m2 + 0.25 * (peso - 25 * m2)
+    sano = 25 * (p["cm"] / 100) ** 2
+    return min(peso, sano + 0.25 * (peso - sano))
 
 
 def metabolismo(cfg: dict, peso: float) -> float:
@@ -112,9 +113,9 @@ _B, _C, _CORE = "B - Volumen", "C - Aislamiento", "Core"
 _PRENSA = ("Prensa de Piernas 45 grados", _B, (10, 15), 90,
            f"Cadera y espalda pegadas al respaldo; baja solo hasta donde no se despeguen. No estires de golpe las rodillas. {_AIRE}")
 _PECHO = ("Press Pecho en Maquina", _B, (10, 15), 90, f"Manijas a la altura del pecho. Regresa despacio, contando 3. {_AIRE}")
-_REMO = ("Remo en Maquina Martillo", _B, (10, 15), 90, f"Pecho apoyado en el cojin. Jala con los codos y junta los omoplatos. {_AIRE}")
+_REMO = ("Remo en Maquina Martillo", _B, (10, 15), 90, f"Pecho apoyado en el cojín. Jala con los codos y junta los omóplatos. {_AIRE}")
 _ISQUIOS = ("Curl de Isquios Sentado (Maquina)", _C, (12, 15), 75,
-            "Espalda en el respaldo, sin tirones. Si sientes corriente o adormecimiento en la pierna, para y cambia de maquina.")
+            "Espalda en el respaldo, sin tirones. Si sientes corriente o adormecimiento en la pierna, para y cambia de máquina.")
 _ABRE = ("Abduccion de Cadera en Maquina", _C, (12, 15), 60, "Abre despacio, pausa de 1 segundo sin dejar de respirar y regresa lento.")
 _PALLOF = ("Pallof Press en Polea", _CORE, (8, 10), 60,
            "De lado a la polea, cable al pecho. Estira los brazos soltando el aire, 2 segundos, y regresa. Luego el otro lado.")
@@ -124,22 +125,22 @@ SEMANA = {
         ("Extension Triceps Polea Cuerda", _C, (12, 15), 60, f"Codos pegados al cuerpo; baja la cuerda y regresa lento. {_AIRE}"),
         _PALLOF]),
     3: ("Cuerpo Completo B (Suave)", [
-        ("Jalon Agarre Neutro", _B, (10, 15), 90, f"Lleva las manijas al pecho, nunca detras de la nuca. Sin balancearte. {_AIRE}"),
+        ("Jalon Agarre Neutro", _B, (10, 15), 90, f"Lleva las manijas al pecho, nunca detrás de la nuca. Sin balancearte. {_AIRE}"),
         ("Press Hombro en Maquina", _B, (10, 15), 90, f"Espalda en el respaldo. Sube sin trabar los codos y con poco peso. {_AIRE}"),
-        ("Patada de Gluteo en Maquina", _C, (12, 15), 75, "Pecho apoyado. Empuja el talon hacia atras sin arquear la espalda. Termina un lado y sigue el otro."),
-        ("Aduccion de Cadera en Maquina", _C, (12, 15), 60, "Cierra despacio y regresa lento, solo hasta donde sea comodo."),
+        ("Patada de Gluteo en Maquina", _C, (12, 15), 75, "Pecho apoyado. Empuja el talón hacia atrás sin arquear la espalda. Termina un lado y sigue el otro."),
+        ("Aduccion de Cadera en Maquina", _C, (12, 15), 60, "Cierra despacio y regresa lento, solo hasta donde sea cómodo."),
         ("Elevaciones de Pantorrilla Sentado", _C, (12, 15), 60, "Sube, pausa de 1 segundo y baja lento."),
         ("Pec Deck Invertido", _C, (12, 15), 60, "Pecho apoyado. Abre los brazos con los codos suaves. Poco peso: es para la postura."),
         ("Curl Polea Baja Cuerda", _C, (12, 15), 60, "Codos quietos junto al cuerpo. Sube sin columpiarte y baja lento.")]),
     5: ("Cuerpo Completo C (Suave)", [
         _PRENSA, _REMO, _PECHO, _ISQUIOS, _ABRE,
-        ("Elevaciones Laterales en Maquina", _C, (12, 15), 60, "Sube los codos hasta la altura del hombro, no mas. Poco peso y sin encoger el cuello."),
+        ("Elevaciones Laterales en Maquina", _C, (12, 15), 60, "Sube los codos hasta la altura del hombro, no más. Poco peso y sin encoger el cuello."),
         _PALLOF]),
 }
 CARDIO = {2: "Bicicleta Estatica", 4: "Caminata en Banda"}
 # minutos por semana del ciclo: se sube de 5 en 5 (OMS: la meta a meses es 150 min por semana)
 _MIN_CARDIO = {1: (10, 15), 2: (15, 20), 3: (20, 25), 4: (25, 30)}
-_NOTA_CARDIO = ("A un ritmo en el que puedas platicar. {extra}Termina con 3 min mas lento: si paras de golpe, la presion puede bajar "
+_NOTA_CARDIO = ("A un ritmo en el que puedas platicar. {extra}Termina con 3 min más lento: si paras de golpe, la presión puede bajar "
                 "y marearte.")
 
 
@@ -154,14 +155,14 @@ def plan_semanal(cfg: dict, ciclo: int = 0) -> list[Fila]:
             for semanas, series in (((1,), 1 if primero else 2), ((2, 3, 4), despues)):
                 filas.append(Fila(dia, nombre, bloque, orden, ej, TECNICA, series, lo, hi, descanso, None, nota, semanas=semanas))
     for dia, ej in CARDIO.items():
-        extra = "Sin inclinacion. " if ej == "Caminata en Banda" else "Asiento alto y poca resistencia. "
+        extra = "Sin inclinación. " if ej == "Caminata en Banda" else "Asiento alto y poca resistencia. "
         for sem, (lo, hi) in _MIN_CARDIO.items():
             mas = 0 if primero else 15
             filas.append(Fila(dia, "Cardio Suave", "Cardio", 1, ej, "Zona 2", 1, lo + mas, hi + mas, None, None,
                               _NOTA_CARDIO.format(extra=extra), semanas=(sem,)))
     for dia in (6, 7):
         filas.append(Fila(dia, "Descanso Activo", "Descanso", 1, "Descanso Activo", None, 0, None, None, None, None,
-                          "Camina de 10 a 20 min a tu paso. Si hay baile o zumba, cuenta como tu actividad del dia: a tu ritmo y sin saltos."))
+                          "Camina de 10 a 20 min a tu paso. Si hay baile o zumba, cuenta como tu actividad del día: a tu ritmo y sin saltos."))
     filas.sort(key=lambda f: (f.dia, f.orden))
     return filas
 
@@ -186,7 +187,7 @@ def siguiente_peso(lp: tuple | None, fila: Fila, semana: int) -> float | None:
 
 def nota_primera_vez(nota: str | None) -> str:
     """Sin historial no se inventa un peso: se dice como encontrarlo."""
-    return f"Primera vez: usa la placa mas ligera. Si al terminar te sobran mas de 5, sube una. {nota or ''}".strip()
+    return f"Primera vez: usa la placa más ligera. Si al terminar te sobran más de 5, sube una. {nota or ''}".strip()
 
 
 # maquinas y poleas que no van en este perfil: cargan la columna o la doblan con peso

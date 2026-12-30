@@ -114,6 +114,7 @@ const CRUDO = new Set(['pollo', 'pechuga', 'res', 'res_magra', 'cerdo', 'higado'
               *ngIf="despensa() >= 20">; de eso, ≈ \${{ despensa() | number: '1.0-0' }} es despensa que te dura otras semanas</ng-container></ng-container>
           </p>
           <div class="menu-extra">
+            <p class="menu-cuidado" *ngIf="m.cuidado">💛 {{ m.cuidado }}</p>
             <ng-container *ngIf="m.dieta as dt">
               <p><b>🥗 {{ dt.nombre }}</b> · {{ dt.enfasis_nombre }}<ng-container
                 *ngIf="dt.estrategia_nombre"> · 💪 {{ dt.estrategia_nombre }}</ng-container></p>

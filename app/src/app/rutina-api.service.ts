@@ -2,6 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../environments/environment';
+import { claveApi } from './acceso';
 import { fechaLocal } from './entreno-data';
 import type { CambioFila, FilaPlan } from './accesorios';
 import type { DiaReloj, EntrenoReloj } from './salud';
@@ -224,6 +225,8 @@ export interface MenuSemana {
   en_casa?: Record<string, number>;
   /** Cuantos platillos trae y cuantos no salian en las ultimas semanas. */
   variedad?: { recetario: number; platillos: number; nuevos: number; semanas: number; favoritos: number; parecidos: number };
+  /** Perfil con cuidados: lo que le diria un nutriologo, en una linea. */
+  cuidado?: string;
   /** Frutas y verduras en su punto este mes. */
   temporada?: string[];
   /** Tipo de dieta (mexicana | dash | mediterranea), enfasis y cada regla contra lo que trae el menu. */
@@ -251,7 +254,7 @@ export interface HorarioResponse {
 @Injectable({ providedIn: 'root' })
 export class RutinaApiService {
   private readonly http = inject(HttpClient);
-  private readonly headers = new HttpHeaders({ 'X-API-Token': environment.apiToken });
+  private readonly headers = new HttpHeaders({ 'X-API-Token': claveApi() });
 
   getRutinaHoy(fecha = new Date()): Observable<RutinaHoyResponse> {
     const iso = fechaLocal(fecha);

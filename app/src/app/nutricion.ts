@@ -231,6 +231,8 @@ export class NutricionService {
   private menuPedido = false;
   /** Comidas que cambiaste: "fecha|tiempo" -> 0 (la del menu) o 1.. (alternativa). */
   readonly eleccion = signal<Record<string, number>>(this.leerJson('menu-eleccion', {}));
+  /** Perfil con cuidados: no se le sugieren suplementos (creatina); eso lo ve con su medico. */
+  readonly conCuidado = computed(() => !!this.menu()?.cuidado);
   /** Recetas que marcaste 👎: no se ofrecen en "Cambiar" y el motor ya no las pone. */
   readonly noMeGusta = signal<string[]>(this.leerJson('no-me-gusta', []));
   /** Lo que el telefono aun no pudo mandar: id -> alta (true) o baja (false). */

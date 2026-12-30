@@ -208,6 +208,12 @@ export interface Alternativa {
   musculos: MuscleId[];
 }
 
+/** Series de un perfil con cuidados (python-engine/cuidados.py): lejos del cansancio total. */
+export function esSuave(tecnica: string | null | undefined): boolean {
+  return /suave/i.test(tecnica ?? '');
+}
+const SUAVE_EVITA = ['Hack Squat (Maquina)', 'Extensiones Lumbares en Maquina', 'Hiperextension Inversa', 'Crunch en Polea Alta', 'Encogimientos en Polea'];
+
 /** El ejercicio en el catalogo del motor (tolera el sufijo "(Asistida)"). */
 export function delMotor(nombre: string): EjercicioMotor | undefined {
   const n = norm(nombre.replace(/\s*\(asistida\)\s*$/i, ''));
@@ -217,9 +223,11 @@ export function delMotor(nombre: string): EjercicioMotor | undefined {
 /** Alternativas REALES: mismo patron de movimiento, primero las que encajan en
  *  el mismo bloque (compuesto por compuesto), por preferencia del motor. Solo si
  *  el ejercicio no esta en el catalogo, cae al mismo musculo primario. */
-export function alternativasDe(nombre: string, enCasa = false): Alternativa[] {
-  // en casa, solo lo que se puede hacer con ligas y tu cuerpo; en el gym, nada de lo de casa
-  const sirve = (c: EjercicioMotor) => (enCasa ? c.casa : !c.soloCasa);
+export function alternativasDe(nombre: string, enCasa = false, suave = false): Alternativa[] {
+  // en casa, solo lo que se puede hacer con ligas y tu cuerpo; en el gym, nada de lo de casa. En un
+  // plan suave, solo maquinas y poleas que no cargan la espalda (cuidados.permitido en el motor)
+  const sirve = (c: EjercicioMotor) =>
+    suave ? ['maquina', 'polea'].includes(c.equipo) && !SUAVE_EVITA.includes(c.nombre) : enCasa ? c.casa : !c.soloCasa;
   const map = (items: EjercicioMotor[]) => items.map((c) => ({ nombre: c.nombre, musculos: musculosDe(c.nombre) }));
   const actual = delMotor(nombre);
   if (actual) {
@@ -363,6 +371,7 @@ export interface Tecnica {
 }
 
 const TECNICAS: Array<{ clave: string; data: Tecnica }> = [
+  { clave: 'suave', data: { titulo: 'Serie suave', texto: 'Al terminar te deben sobrar unas 4 repeticiones. Suelta el aire al hacer fuerza y nunca lo aguantes. Descansa lo que necesites entre series. Si algo duele, para.' } },
   { clave: 'top set', data: { titulo: 'Top Set', texto: 'Tu serie mas pesada del dia (1 serie). Intenta superar el peso o las reps de la semana pasada. Hazla bien descansado (~3 min) tras tus series de aproximacion.' } },
   { clave: 'back-off', data: { titulo: 'Back-off', texto: 'Despues del Top Set baja el peso ~20% y haz 2 series con mas repeticiones. Al marcar el Top Set, la app calcula el peso exacto con las reps y el RPE que hiciste.' } },
   { clave: 'back off', data: { titulo: 'Back-off', texto: 'Despues del Top Set baja el peso ~20% y haz 2 series con mas repeticiones para acumular volumen.' } },
@@ -408,6 +417,7 @@ export function rpeObjetivoDe(tecnica: string | null, ultimaSerie: boolean): str
   if (ultimaSerie && (t.includes('amrap') || t.includes('rest') || t.includes('drop'))) {
     return 'al fallo (RPE 10)';
   }
+  if (esSuave(t)) return 'RPE 5-6 · te deben sobrar 4';
   if (t.includes('top set')) return 'RPE 8-9';
   if (t.includes('back')) return 'RPE 7-8';
   return 'RPE 7-8 · deja 2-3 reps';
@@ -522,9 +532,23 @@ const CAL_SPRINT: Calentamiento = {
   ]
 };
 
+// Perfil con cuidados: primero saber si hoy toca, y calentar sin saltos ni peso.
+const CAL_SUAVE: Calentamiento = {
+  movilidad: [
+    { nombre: 'Antes de empezar', detalle: 'Si te mediste la presión y está en 180/110 o más, hoy no entrenes y avisa a tu médico. Si te sientes mal, descansa.', meta: 'primero' },
+    { nombre: 'Caminar o bici sin resistencia', detalle: 'Despacio, hasta sentir el cuerpo tibio.', meta: '5 min' },
+    { nombre: 'Hombros, cadera y tobillos', detalle: 'Círculos lentos, 10 de cada uno, sin forzar.', meta: '2 min' }
+  ],
+  activacion: [
+    { nombre: 'Una vuelta casi sin peso', detalle: '10 repeticiones en tu primera máquina con la placa más ligera.', meta: '1 x 10' },
+    { nombre: 'Para y pide ayuda si', detalle: 'Te duele el pecho, te falta el aire y no se quita, te mareas fuerte o se te adormece o debilita una pierna.', meta: 'importante' }
+  ]
+};
+
 /** Rutina de calentamiento adaptada al enfoque del dia (y a si entrenas en casa). */
 export function calentamientoDe(nombreDia: string, enCasa = false): Calentamiento {
   const n = norm(nombreDia);
+  if (esSuave(n)) return CAL_SUAVE;
   if (n.includes('velocidad')) return CAL_SPRINT;
   if (enCasa) {
     const gym = calentamientoDe(nombreDia);

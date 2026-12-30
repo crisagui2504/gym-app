@@ -6,5 +6,6 @@ export const environment = {
   vapidPublica: '',
   apiToken: 'NUTRI_TOKEN_DEL_CI',
   // misma API publica de la demo (dashboard de la VM): solo datos simulados
-  demoApi: 'https://20-150-209-104.sslip.io/demo/api'
+  demoApi: 'https://20-150-209-104.sslip.io/demo/api',
+  otraApp: ''
 };

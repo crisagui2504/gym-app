@@ -76,7 +76,7 @@ def sesion_infinityfree(base_url: str) -> requests.Session:
 
 
 def descargar_historial(sesion: requests.Session, base_url: str, token: str) -> pd.DataFrame:
-    r = sesion.get(f"{base_url}/exportar_csv.php", params={"token": token}, timeout=30)
+    r = sesion.get(f"{base_url}/exportar_csv.php", headers={"X-API-Token": token}, timeout=30)
     r.raise_for_status()
     if not r.text.strip():
         return pd.DataFrame()
@@ -1223,7 +1223,7 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
             umbral = 9 if _es(f.tecnica, "top set") else 8
             if _suave:
                 if lp[2] > _cuid.RPE_SUBE:
-                    nota = f"La vez pasada te costo (RPE {lp[2]:.0f}): mismo peso o menos, hasta que te sobren 4. {nota or ''}".strip()
+                    nota = f"La vez pasada te costó (RPE {lp[2]:.0f}): mismo peso o menos, hasta que te sobren 4. {nota or ''}".strip()
             elif lp[1] >= f.reps_max and lp[2] > umbral:
                 nota = (f"Cerraste el rango a RPE {lp[2]:.0f}: la carga no sube "
                         f"hasta que lo cierres a RPE {umbral} o menos "

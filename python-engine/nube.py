@@ -4,6 +4,7 @@
     python nube.py semanal       rutina de la semana si falta (respaldo_semanal.py)
     python nube.py datos         refresco de datos (exportar_local.py: check-in, reloj, peso)
     python nube.py recordatorio  aviso de las 18:00 si hoy toca gym (recordatorio.py)
+    python nube.py rehacer       rehace la rutina y el menu de la semana aunque ya esten (persona.py)
     python nube.py prueba        InfinityFree acepta a GitHub? (sin datos tuyos)
 
 EL REPO ES PUBLICO: cualquiera puede ver los registros de Actions. Por eso aqui
@@ -141,6 +142,10 @@ def _correr(tarea: str) -> int:
     elif tarea == "semanal":
         import respaldo_semanal
         codigo = respaldo_semanal.main()
+    elif tarea == "rehacer":
+        import respaldo_semanal
+        sys.argv.append("--forzar")
+        codigo = respaldo_semanal.main()
     elif tarea == "datos":
         import exportar_local
         exportar_local.main()
@@ -157,7 +162,7 @@ def _correr(tarea: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     tarea = argv[0] if argv else ""
-    if tarea not in ("auto", "semanal", "datos", "recordatorio", "prueba"):
+    if tarea not in ("auto", "semanal", "datos", "recordatorio", "prueba", "rehacer"):
         print(__doc__)
         return 2
     os.chdir(AQUI)

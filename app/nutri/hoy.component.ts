@@ -107,7 +107,7 @@ const R_DENTRO = 68;     // anillo de proteina
     <ng-container *ngIf="esHoy()">
       <h2 class="hy-titulo">Hábitos</h2>
       <div class="hy-habitos">
-        <button type="button" class="hy-habito" [class.on]="nut.creatinaHoy()" (click)="nut.alternarCreatina()">
+        <button type="button" class="hy-habito" *ngIf="!nut.conCuidado()" [class.on]="nut.creatinaHoy()" (click)="nut.alternarCreatina()">
           <span class="hy-habito-ico" aria-hidden="true">💊</span>
           <b>Creatina</b>
           <small>{{ nut.creatinaHoy() ? '✓ Tomada hoy' : '3-5 g · toca para marcar' }}</small>

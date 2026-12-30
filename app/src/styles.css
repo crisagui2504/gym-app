@@ -3154,3 +3154,6 @@ button.menu-li.tengo span {
   font-weight: 700;
   text-decoration: underline;
 }
+
+/* enlace a la otra app (copias de otras personas): igual que los botones de al lado */
+a.ab-icon { text-decoration: none; }

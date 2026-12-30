@@ -9,6 +9,7 @@ import { HoyComponent } from './hoy.component';
 import { ProgresoComponent } from './progreso.component';
 import { CheckinComponent } from './checkin.component';
 import { RecetarioComponent } from './recetario.component';
+import { environment } from '../src/environments/environment';
 import { tiempoPorHora } from './iconos';
 
 type Pestana = 'hoy' | 'menu' | 'progreso' | 'checkin';
@@ -40,7 +41,8 @@ type Pestana = 'hoy' | 'menu' | 'progreso' | 'checkin';
           <small>{{ saludo }} 👋</small>
           <h1>{{ tab() === 'menu' && recetario() ? 'Recetario' : titulos[tab()] }}</h1>
         </div>
-        <span class="nu-fecha">{{ fechaCorta }}</span>
+        <a class="nu-fecha nu-otra" *ngIf="otraApp; else fecha" [href]="otraApp">🏋️ Rutina</a>
+        <ng-template #fecha><span class="nu-fecha">{{ fechaCorta }}</span></ng-template>
       </header>
 
       <div class="nu-demo" *ngIf="esDemo">
@@ -95,6 +97,8 @@ export class NutriComponent implements OnInit, OnDestroy {
   readonly tab = signal<Pestana>(this.tabGuardada());
   readonly agregarEn = signal<string | null>(null);
   readonly recetario = signal(false);
+  /** Copias de otras personas: GymTracker vive en el mismo sitio y se abre desde aqui. */
+  readonly otraApp = environment.otraApp;
   readonly bienvenida = signal(!this.leer('nu-bienvenida') && !ES_DEMO);
   readonly saludo = ((h) => (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'))(new Date().getHours());
   readonly fechaCorta = new Date().toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });

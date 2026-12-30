@@ -19,6 +19,8 @@ export interface CartaHoy {
   cardio: boolean;
   /** La superserie que ya trae el plan (biceps + triceps): se queda o se va completa. */
   superserie: boolean;
+  /** Plan suave: nunca se junta con otro, el descanso no se recorta. */
+  sinPareja?: boolean;
   series: SerieHoy[];
 }
 
@@ -70,7 +72,8 @@ export function sesionCorta(cartas: CartaHoy[], minutos: number): SesionCorta {
 
   // 1) superseries de musculos contrarios entre accesorios (nunca con lo pesado del Bloque A)
   const libre = (u: { idx: number[]; nueva: boolean }) =>
-    !u.nueva && u.idx.length === 1 && !empezada[u.idx[0]] && letra(cartas[u.idx[0]].bloque) !== 'A' && !cartas[u.idx[0]].cardio;
+    !u.nueva && u.idx.length === 1 && !empezada[u.idx[0]] && letra(cartas[u.idx[0]].bloque) !== 'A' && !cartas[u.idx[0]].cardio
+    && !cartas[u.idx[0]].sinPareja;
   while (total() > minutos) {
     let mejor: { a: number; b: number; ahorro: number } | null = null;
     for (let a = 0; a < unidades.length; a++) {

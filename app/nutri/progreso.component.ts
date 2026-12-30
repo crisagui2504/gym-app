@@ -60,7 +60,7 @@ const MARGEN = 14;
       <div class="nu-metas">
         <div><b>{{ meta().proteina_min }}–{{ meta().proteina_max }}</b><span>g de proteína al día</span></div>
         <div><b>{{ meta().kcal ? (meta().kcal | number: '1.0-0') : '—' }}</b><span>kcal al día (promedio)</span></div>
-        <div><b>{{ nut.rachaCreatina() }}</b><span>día{{ nut.rachaCreatina() !== 1 ? 's' : '' }} seguidos de creatina</span></div>
+        <div *ngIf="!nut.conCuidado()"><b>{{ nut.rachaCreatina() }}</b><span>día{{ nut.rachaCreatina() !== 1 ? 's' : '' }} seguidos de creatina</span></div>
       </div>
       <p class="nu-nota" *ngIf="nut.meta(); else provisional">
         Calculada por el motor para {{ meta().peso }} kg<ng-container *ngIf="meta().enfoque"> y tu enfoque ({{ meta().enfoque }})</ng-container>.

@@ -97,7 +97,7 @@ def _peso(cfg: dict) -> float:
 
 def peso_proteina(cfg: dict) -> float:
     """El peso con el que se cuenta la proteina: el tuyo, o el ajustado si el perfil trae
-    estatura, edad y sexo y el IMC pasa de 30 (cuidados.py)."""
+    estatura, edad y sexo y el IMC pasa de 25 (cuidados.py)."""
     return cuidados.peso_referencia(cfg, _peso(cfg))
 
 

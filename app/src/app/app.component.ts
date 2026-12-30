@@ -31,6 +31,7 @@ import {
   calentamientoDe,
   cargaBackoffRts,
   descansoPorTecnica,
+  esSuave,
   explicacionTecnica,
   fatigaMuscular,
   fechaLocal,
@@ -281,8 +282,10 @@ export class AppComponent implements OnInit, OnDestroy {
   });
   readonly calentamiento = computed<Calentamiento>(() => calentamientoDe(this.nombreDia(), this.enCasa()));
   readonly aproximacion = computed<{ ejercicio: string; barra: number | null; series: ReturnType<typeof seriesAproximacion> } | null>(() => {
-    // en un dia de cardio no hay nada pesado que aproximar (salia una rampa para el crunch)
-    if (this.ejercicios()[0]?.medida.cardio) return null;
+    // en un dia de cardio no hay nada pesado que aproximar (salia una rampa para el crunch), y en un
+    // plan suave tampoco: su calentamiento ya trae una vuelta casi sin peso
+    const primero = this.ejercicios()[0];
+    if (primero?.medida.cardio || primero?.tecnicas.some(esSuave)) return null;
     // la rampa es para el Top Set del dia (el peso mas alto puede ser el de una polea)
     const conTop = this.ejercicios().filter((e) => e.tecnicas.some((x) => /top set/i.test(x)) && !this.esAsistida(e));
     let mejor: EjercicioVM | null = null;
@@ -812,7 +815,7 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     const r = sesionCorta(todas.map((e) => ({
       bloque: e.bloque, musculos: e.musculos, cardio: e.medida.cardio,
-      superserie: e.tecnicas.some((t) => /super/i.test(t)), series: e.series
+      superserie: e.tecnicas.some((t) => /super/i.test(t)), sinPareja: e.tecnicas.some(esSuave), series: e.series
     })), min);
     for (const [a, b] of r.pares) {
       todas[a].pareja = { nombre: todas[b].ejercicio, primero: true };
@@ -1228,7 +1231,7 @@ export class AppComponent implements OnInit, OnDestroy {
         repsObjetivo,
         reps: valor,        // "reps" = el conteo (reps / min / seg / metros / rondas)
         peso,
-        rpe: med.rpe ? 8 : (med.cardio ? 6 : 8),
+        rpe: esSuave(ej.tecnica) ? 6 : med.rpe ? 8 : (med.cardio ? 6 : 8),
         hecho: false,
         abierta: false,
         repsMin: ej.reps_min,
@@ -1507,6 +1510,7 @@ export class AppComponent implements OnInit, OnDestroy {
    *  En dia de baja energia (readiness) se entrena igual pero lejos del fallo:
    *  la autorregulacion diaria protege la recuperacion sin perder la sesion. */
   rpeObjetivo(s: SerieVM, ultima: boolean): string {
+    if (esSuave(s.tecnica)) return rpeObjetivoDe(s.tecnica, ultima);
     if (this.diaSuave()) return 'RPE 7-8 · hoy sin fallo (RIR 3-4)';
     if (s.alFallo) return 'al fallo (RPE 10)';
     return rpeObjetivoDe(s.tecnica, ultima);
@@ -1717,6 +1721,8 @@ export class AppComponent implements OnInit, OnDestroy {
   /** Panel Comida (proteina, peso, menu) oculto mientras se termina: quiza pase a
    *  ser una app aparte. El codigo y los datos siguen; poner true lo vuelve a mostrar. */
   readonly comidaVisible = false;
+  /** Copias de otras personas: Nutri vive en el mismo sitio y se abre desde aqui. */
+  readonly otraApp = environment.otraApp;
 
   toggleProteina(): void {
     this.mostrarProteina.update((v) => !v);
@@ -1889,7 +1895,7 @@ export class AppComponent implements OnInit, OnDestroy {
       const otros = new Set(
         this.ejercicios().filter((e) => e !== ej).map((e) => norm(e.ejercicio))
       );
-      ej.alternativas = alternativasDe(ej.ejercicio, this.enCasa()).filter((a) => !otros.has(norm(a.nombre)));
+      ej.alternativas = alternativasDe(ej.ejercicio, this.enCasa(), ej.tecnicas.some(esSuave)).filter((a) => !otros.has(norm(a.nombre)));
     }
   }
 

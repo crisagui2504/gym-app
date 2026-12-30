@@ -1,0 +1,77 @@
+# El motor de OTRAS personas (instancias/instancias.json), aparte del tuyo.
+# Guia: docs/NUEVO_USUARIO.md.
+#
+# No toca motor-nube.yml: solo arranca cuando ese termina, bien o mal (el despertador lo lanza
+# cada hora). Si uno falla, el otro sigue. Cada persona corre en su propia maquina, con SU
+# secreto y SU base de datos:
+#   MOTOR_ENV_CLAVE = instancias/<nombre>/motor.env (lo pone "Nuevo usuario.bat")
+# Sin horario propio a proposito: GitHub apaga los workflows con horario a los 60 dias sin cambios.
+#
+# EL REPO ES PUBLICO y sus registros tambien: nube.py no imprime datos, solo OK o el tipo de error.
+name: Motor de otras personas
+
+on:
+  workflow_run:
+    workflows: ["Motor en la nube"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tarea:
+        description: "Que correr"
+        type: choice
+        options: [auto, prueba, datos, semanal, recordatorio, rehacer]
+        default: auto
+
+concurrency:
+  group: motor-personas
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    outputs:
+      instancias: ${{ steps.leer.outputs.instancias }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: leer
+        run: echo "instancias=$(jq -c '.instancias' instancias/instancias.json)" >> "$GITHUB_OUTPUT"
+
+  motor:
+    needs: lista
+    if: ${{ needs.lista.outputs.instancias != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        instancia: ${{ fromJSON(needs.lista.outputs.instancias) }}
+    name: motor (${{ matrix.instancia.nombre }})
+    env:
+      TZ: America/Mexico_City
+      TAREA: ${{ github.event_name == 'workflow_dispatch' && inputs.tarea || 'auto' }}
+    defaults:
+      run:
+        working-directory: python-engine
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: python-engine/requirements.txt
+      - run: pip install -q -r requirements.txt
+      - name: Sus secretos (.env)
+        env:
+          MOTOR_ENV: ${{ secrets[format('MOTOR_ENV_{0}', matrix.instancia.clave)] }}
+          API: ${{ matrix.instancia.api }}
+        run: |
+          test -n "$MOTOR_ENV" || { echo "::error::Falta el secreto MOTOR_ENV_${{ matrix.instancia.clave }} en GitHub"; exit 1; }
+          printf '%s\n' "$MOTOR_ENV" | tr -d '\r' > .env
+          chmod 600 .env
+          # que nunca corra con la base de otro: la direccion de su secreto tiene que ser la suya
+          grep -qxF "API_BASE_URL=$API" .env || { echo "::error::MOTOR_ENV_${{ matrix.instancia.clave }} apunta a otro sitio"; exit 1; }
+      - name: Motor
+        run: python nube.py "$TAREA"

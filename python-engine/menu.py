@@ -203,7 +203,7 @@ def dieta_de(cfg: dict) -> tuple[str, dict]:
     if clave == "mexicana" and "presion" in cuidados.de(cfg):
         # la de siempre para alguien con la presion alta: sin embutidos, con tope de sal y mas verdura. DASH
         # completa (2 lacteos, 600 g de verdura y fruta, integrales) salia en $640-770 por semana con tope de $600
-        d.update(nombre="Mexicana baja en sal (presión alta)", cambios={"leche": "leche_light"}, sodio_max=2300, sal_g=2.0,
+        d.update(nombre="Mexicana baja en sal", cambios={"leche": "leche_light"}, sodio_max=2300, sal_g=2.0,
                  sat_pct=0.09, verdfruta=(350, 450), lacteos_min=1, sin=("chorizo", "jamon", "salchicha"))
     # La mayor parte del sodio viene de la sal y de lo procesado: el limite DASH es
     # de TODO el dia, asi que a los alimentos les toca el limite menos la sal que

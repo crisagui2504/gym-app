@@ -1,0 +1,141 @@
+# Las copias de OTRAS personas (instancias/instancias.json), en Cloudflare. Guia: docs/NUEVO_USUARIO.md
+#
+# Aparte de tu despliegue (desplegar.yml) a proposito: si aqui algo falla, lo tuyo sigue igual.
+# Corre cuando lo tuyo termina bien (es el mismo codigo, ya probado) y cuando cambia algo de las copias.
+#
+# Secretos (los pone "Nuevo usuario.bat"): CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID, una vez, y
+# MOTOR_ENV_NOMBRE por persona. EL REPO ES PUBLICO y sus registros tambien: no se imprime ningun dato.
+name: Copias de otras personas
+
+on:
+  workflow_run:
+    workflows: ["Probar y desplegar"]
+    types: [completed]
+    branches: [main]
+  push:
+    paths:
+      - "instancias/instancias.json"
+      - "cloudflare/**"
+      - "infinityfree/api/**"
+      - "servidor/armar_persona.sh"
+      - "servidor/publicar_persona.sh"
+      - "python-engine/persona.py"
+      - "python-engine/tests/ensayo_persona.py"
+      - ".github/workflows/personas.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: personas-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  lista:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      instancias: ${{ steps.leer.outputs.instancias }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: leer
+        run: echo "instancias=$(jq -c '.instancias' instancias/instancias.json)" >> "$GITHUB_OUTPUT"
+
+  # Una copia de mentiras, completa y sin cuenta de Cloudflare: la API, su base y el motor de verdad
+  ensayo:
+    needs: lista
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CLAVE: clave-de-prueba-00
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: python-engine/requirements.txt
+      - name: La API contesta igual que la de siempre (PHP + MySQL)
+        run: |
+          sudo systemctl start mysql
+          export MYSQL_PWD=root
+          mysql -uroot -e "CREATE DATABASE contrato; CREATE USER 'prueba'@'%' IDENTIFIED BY 'prueba'; GRANT ALL ON contrato.* TO 'prueba'@'%'"
+          mysql -uroot contrato < infinityfree/schema.sql
+          mysql -uroot contrato -e "DELETE FROM plan_rutina"
+          mkdir -p /tmp/php/api
+          cp infinityfree/api/*.php /tmp/php/api/
+          sed "s/sqlXXX.infinityfree.com/127.0.0.1/; s/if0_XXXXXXX_gym/contrato/; s/if0_XXXXXXX/prueba/; s/TU_PASSWORD/prueba/; s/CAMBIA_ESTE_TOKEN_LARGO/$CLAVE/" \
+            infinityfree/api/config.example.php > /tmp/php/api/config.php
+          php -d date.timezone=America/Mexico_City -S 127.0.0.1:4330 -t /tmp/php > /tmp/php.log 2>&1 &
+          timeout 30 bash -c 'until curl -s -o /dev/null http://127.0.0.1:4330/api/get_menu.php; do sleep 0.5; done'
+          node --no-warnings cloudflare/tests/contrato.mjs http://127.0.0.1:4330/api "$CLAVE"
+      - name: Levantarla en el motor de Cloudflare
+        working-directory: cloudflare
+        run: |
+          mkdir -p ../deploy-persona && echo '<app-root></app-root>' > ../deploy-persona/index.html
+          bash ../servidor/publicar_persona.sh ana --local
+          echo "API_TOKEN=$CLAVE" > .dev.vars
+          V="$(sed -n 's/^WRANGLER=//p' ../servidor/publicar_persona.sh)"
+          for puerto in 8787 8788; do
+            npx --yes "wrangler@$V" d1 execute DB --local --file esquema.sql --persist-to "/tmp/d1_$puerto" > /dev/null
+            nohup npx --yes "wrangler@$V" dev --port "$puerto" --persist-to "/tmp/d1_$puerto" > "/tmp/dev_$puerto.log" 2>&1 &
+            timeout 60 bash -c "until [ \"\$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$puerto/api/get_menu.php)\" = 401 ]; do sleep 1; done" \
+              || { cat "/tmp/dev_$puerto.log"; exit 1; }
+          done
+          curl -s http://127.0.0.1:8787/ | grep -q app-root
+          echo '{"API_TOKEN": "x"}' > /tmp/clave.json
+          npx --yes "wrangler@$V" deploy --dry-run --secrets-file /tmp/clave.json > /dev/null
+      - name: La API, en el motor de Cloudflare
+        run: node --no-warnings cloudflare/tests/contrato.mjs http://127.0.0.1:8787/api "$CLAVE"
+      - run: pip install -q -r python-engine/requirements.txt
+      - name: Una persona inventada, con el motor de verdad
+        run: python python-engine/tests/ensayo_persona.py http://127.0.0.1:8788/api "$CLAVE"
+
+  publicar:
+    needs: [lista, ensayo]
+    if: ${{ github.ref == 'refs/heads/main' && needs.lista.outputs.instancias != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false        # si falla la de una persona, las demas siguen
+      matrix:
+        instancia: ${{ fromJSON(needs.lista.outputs.instancias) }}
+    name: publicar (${{ matrix.instancia.nombre }})
+    env:
+      NOMBRE: ${{ matrix.instancia.nombre }}
+      API: ${{ matrix.instancia.api }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - name: Compilar sus dos apps
+        run: bash servidor/armar_persona.sh "$API"
+      - name: Publicar en Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MOTOR_ENV: ${{ secrets[format('MOTOR_ENV_{0}', matrix.instancia.clave)] }}
+        run: |
+          test -n "$MOTOR_ENV" || { echo "::error::Falta el secreto MOTOR_ENV_${{ matrix.instancia.clave }}"; exit 1; }
+          CLAVE="$(printf '%s\n' "$MOTOR_ENV" | tr -d '\r' | sed -n 's/^API_TOKEN=//p')"
+          echo "::add-mask::$CLAVE"
+          CLAVE="$CLAVE" bash servidor/publicar_persona.sh "$NOMBRE"
+      - name: Contesta
+        run: |
+          # sin clave tiene que decir 401: la API esta viva y cerrada
+          for _ in $(seq 20); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' -A gymtracker "$API/get_menu.php")" = 401 ] && exit 0
+            sleep 3
+          done
+          echo "::error::Publicada, pero su API no contesta en $API"
+          exit 1

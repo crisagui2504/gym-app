@@ -1,5 +1,8 @@
 @echo off
 chcp 65001 >nul
-title GymTracker - Nuevo usuario
+title GymTracker - Nueva persona
 REM Asistente para darle GymTracker a otra persona. Guia: docs\NUEVO_USUARIO.md
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0servidor\nuevo_usuario.ps1"
+cd /d "%~dp0"
+python-engine\.venv\Scripts\python.exe -X utf8 python-engine\persona.py nueva
+echo.
+pause

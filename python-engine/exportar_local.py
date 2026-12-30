@@ -40,7 +40,7 @@ def _respaldar(texto: str, prefijo: str = "historial", raiz: pathlib.Path = AQUI
 def main() -> None:
     base_url, token = api_config()
     sesion = sesion_infinityfree(base_url)
-    respuesta = sesion.get(f"{base_url}/exportar_csv.php", params={"token": token}, timeout=30)
+    respuesta = sesion.get(f"{base_url}/exportar_csv.php", headers={"X-API-Token": token}, timeout=30)
     respuesta.raise_for_status()
 
     texto = respuesta.text if respuesta.text.strip() else CABECERAS

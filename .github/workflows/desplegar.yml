@@ -12,10 +12,7 @@
 #   FTP_SERVIDOR  = (opcional) otro host si ftpupload.net falla, p. ej. ftp.epizy.com
 # Sin FTP_PASSWORD el workflow corre las pruebas y compila, pero no sube.
 #
-# OTRAS PERSONAS (docs/NUEVO_USUARIO.md): cada una de instancias/instancias.json
-# recibe su propia app, compilada con SU API y SU token, en SU InfinityFree.
-# Secretos por persona (CLAVE = la "clave" de su entrada, en mayusculas):
-#   TOKEN_CLAVE, FTP_USUARIO_CLAVE, FTP_PASSWORD_CLAVE
+# Las copias de OTRAS personas se publican aparte: personas.yml.
 name: Probar y desplegar
 
 on:
@@ -25,7 +22,6 @@ on:
       - "app/**"
       - "infinityfree/**"
       - "python-engine/**"
-      - "instancias/instancias.json"
       - "servidor/armar_deploy.sh"
       - "servidor/armar_deploy_nutri.sh"
       - "servidor/subir_ftp.sh"
@@ -61,6 +57,8 @@ jobs:
         run: python tests/test_plan_qa.py
       - name: Barrido de 23.040 semanas
         run: python tests/test_barrido.py
+      - name: Perfiles con cuidados y alta de otras personas
+        run: python tests/test_cuidados.py
       - name: Atleta virtual (el motor como entrenador)
         run: python tests/test_simulacion.py
 
@@ -111,6 +109,11 @@ jobs:
         run: |
           npx esbuild tests/ligas.test.ts --bundle --platform=node --log-level=warning --outfile=tests/.ligas.js
           node tests/.ligas.js
+      - name: Perfil con cuidados y entrada con clave
+        working-directory: app
+        run: |
+          npx esbuild tests/cuidados.test.ts --bundle --platform=node --log-level=warning --outfile=tests/.cui.js
+          node tests/.cui.js
       - name: Cronometro de cardio, anclajes y colores del kit
         working-directory: app
         run: |
@@ -181,61 +184,3 @@ jobs:
         if: ${{ env.HAY_NUTRI != 'true' }}
         run: |
           echo "::notice::Faltan NUTRI_PASSWORD / NUTRI_TOKEN en los secretos del repo: la app de nutricion se compilo pero no se subio."
-
-  # ── Otras personas: una app por cada entrada de instancias/instancias.json ──
-  lista:
-    runs-on: ubuntu-latest
-    outputs:
-      instancias: ${{ steps.leer.outputs.instancias }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: leer
-        run: echo "instancias=$(jq -c '.instancias' instancias/instancias.json)" >> "$GITHUB_OUTPUT"
-
-  desplegar-instancias:
-    needs: [pruebas, lista]
-    if: ${{ needs.lista.outputs.instancias != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false        # si falla la de una persona, las demas siguen
-      max-parallel: 1
-      matrix:
-        instancia: ${{ fromJSON(needs.lista.outputs.instancias) }}
-    name: desplegar (${{ matrix.instancia.nombre }})
-    env:
-      API: ${{ matrix.instancia.api }}
-      TOKEN: ${{ secrets[format('TOKEN_{0}', matrix.instancia.clave)] }}
-      FTP_USUARIO: ${{ secrets[format('FTP_USUARIO_{0}', matrix.instancia.clave)] }}
-      FTP_PASSWORD: ${{ secrets[format('FTP_PASSWORD_{0}', matrix.instancia.clave)] }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - name: Apuntar la app a SU servidor
-        run: |
-          CLAVE="${{ matrix.instancia.clave }}"
-          test -n "$TOKEN" || { echo "::error::Falta el secreto TOKEN_$CLAVE en GitHub"; exit 1; }
-          f=app/src/environments/environment.ts
-          sed -i "s#apiBaseUrl: '[^']*'#apiBaseUrl: '$API'#; s#apiToken: '[^']*'#apiToken: '$TOKEN'#" "$f"
-          grep -q "apiBaseUrl: '$API'" "$f"
-      - name: Compilar la app
-        working-directory: app
-        run: |
-          npm ci
-          npx ng build
-      - name: Armar deploy/ (sin config.php)
-        run: bash servidor/armar_deploy.sh
-      - name: Subir a SU InfinityFree (FTPS)
-        if: ${{ env.FTP_USUARIO != '' && env.FTP_PASSWORD != '' }}
-        env:
-          FTP_SERVIDOR: ${{ matrix.instancia.ftp || 'ftpupload.net' }}
-        run: bash servidor/subir_ftp.sh deploy
-      - name: Sin credenciales FTP
-        if: ${{ env.FTP_USUARIO == '' || env.FTP_PASSWORD == '' }}
-        run: |
-          echo "::error::Faltan FTP_USUARIO_${{ matrix.instancia.clave }} / FTP_PASSWORD_${{ matrix.instancia.clave }} en los secretos de GitHub."
-          exit 1

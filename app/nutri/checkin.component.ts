@@ -60,7 +60,7 @@ import { NutricionService, PESAJES_TENDENCIA } from '../src/app/nutricion';
           <div class="m-prot"><b>{{ e.proteina.promedio !== null ? (e.proteina.promedio | number: '1.0-0') : '—' }}</b><span>g de proteína / día (meta {{ e.proteina.meta }})</span></div>
           <div class="m-kcal"><b>{{ nut.semana7().kcal !== null ? (nut.semana7().kcal! | number: '1.0-0') : '—' }}</b><span>kcal / día anotadas (meta {{ e.kcal | number: '1.0-0' }})</span></div>
           <div class="m-carb"><b>{{ e.proteina.en_meta }}</b><span>días con la proteína cumplida</span></div>
-          <div class="m-grasa"><b>{{ e.creatina_dias }}</b><span>días con creatina</span></div>
+          <div class="m-grasa" *ngIf="!nut.conCuidado()"><b>{{ e.creatina_dias }}</b><span>días con creatina</span></div>
         </div>
       </section>
 
