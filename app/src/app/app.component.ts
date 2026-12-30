@@ -6,6 +6,8 @@ import { EjercicioPlan, FeedbackItem, RutinaApiService, SerieHistorial, SeriePay
 import { MuscleMapComponent } from './muscle-map.component';
 import { AcentosPipe } from './acentos';
 import * as almacen from './almacen';
+import { GuiaComponent } from './guia.component';
+import { precargarGuias } from './guia-ejercicio';
 import { DemoApiService, ES_DEMO, entrarDemo, salirDemo } from './demo';
 import { NutricionService } from './nutricion';
 import { UltimaImportacion, leerExportSalud, resumenCorto } from './salud';
@@ -31,6 +33,9 @@ import {
   calentamientoDe,
   cargaBackoffRts,
   descansoPorTecnica,
+  CARITAS,
+  caritaDe,
+  conCaritas,
   esSuave,
   explicacionTecnica,
   fatigaMuscular,
@@ -130,7 +135,7 @@ interface EjercicioVM {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, MuscleMapComponent, AcentosPipe, ProteinaComponent, CronometroComponent],
+  imports: [CommonModule, FormsModule, MuscleMapComponent, AcentosPipe, ProteinaComponent, CronometroComponent, GuiaComponent],
   templateUrl: './app.component.html'
 })
 export class AppComponent implements OnInit, OnDestroy {
@@ -162,6 +167,10 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly nombreDia = signal('Rutina de hoy');
   readonly ejercicios = signal<EjercicioVM[]>([]);
   readonly rpeValores = [5, 6, 7, 8, 9, 10];
+  readonly caritas = CARITAS;
+  readonly caritaDe = caritaDe;
+  /** Plan suave: con la guia "¿Cómo se hace?" en cada ejercicio. */
+  readonly planSuave = computed(() => esSuave(this.nombreDia()));
   readonly etiquetas = MUSCLE_LABEL;
 
   readonly tema = signal<'light' | 'dark'>('dark');
@@ -756,6 +765,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.nombreDia.set(rutina.length ? rutina[0].nombre_dia : 'Descanso');
     this.ejercicios.set(this.agrupar(rutina));
     this.sesionMostrada = sesion;
+    if (this.planSuave()) precargarGuias(rutina.map((x) => x.ejercicio));
     void this.prepararSesion();
     this.cargando.set(false);
   }
@@ -1500,6 +1510,15 @@ export class AppComponent implements OnInit, OnDestroy {
 
   abrirRpe(): void {
     this.tecnicaActiva.set(RPE_INFO);
+  }
+
+  /** Series suaves: el esfuerzo se marca con caritas en lugar de RPE. */
+  conCaras(ej: EjercicioVM): boolean {
+    return ej.tecnicas.some(esSuave);
+  }
+
+  notaDe(ej: EjercicioVM, nota: string): string {
+    return this.conCaras(ej) ? conCaritas(nota) : nota;
   }
 
   rpeTexto(rpe: number): string {

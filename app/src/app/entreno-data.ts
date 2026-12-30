@@ -212,6 +212,17 @@ export interface Alternativa {
 export function esSuave(tecnica: string | null | undefined): boolean {
   return /suave/i.test(tecnica ?? '');
 }
+/** El esfuerzo con caritas, para quien empieza. Cada una guarda el RPE que lee el motor. Con dudas entre
+ *  2 y 3 repeticiones de sobra se guarda 8: asi el peso no sube. */
+export const CARITAS = [
+  { rpe: 5, cara: '😀', texto: 'Muy fácil', pista: 'Me sobraron 5 o más' },
+  { rpe: 6, cara: '🙂', texto: 'Bien', pista: 'Me sobraron unas 4' },
+  { rpe: 8, cara: '😓', texto: 'Pesado', pista: 'Me sobraron 2 o 3' },
+  { rpe: 9, cara: '🥵', texto: 'Demasiado', pista: 'Me sobró 1 o ninguna' }
+];
+export const caritaDe = (rpe: number) => CARITAS[rpe <= 5 ? 0 : rpe === 6 ? 1 : rpe <= 8 ? 2 : 3];
+/** Las notas del motor hablan de RPE: aqui se cambia por su carita. */
+export const conCaritas = (nota: string): string => nota.replace(/@?RPE\s?(\d+)/g, (_, n: string) => caritaDe(Number(n)).cara);
 const SUAVE_EVITA = ['Hack Squat (Maquina)', 'Extensiones Lumbares en Maquina', 'Hiperextension Inversa', 'Crunch en Polea Alta', 'Encogimientos en Polea'];
 
 /** El ejercicio en el catalogo del motor (tolera el sufijo "(Asistida)"). */

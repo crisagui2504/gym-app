@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225" font-family="system-ui,sans-serif" font-size="13" font-weight="700">
+<style>.p{transform-origin:196px 118px;animation:p 4.5s ease-in-out infinite}.f{animation:f 4.5s infinite}
+@keyframes p{0%,12%{transform:rotate(0)}42%,58%{transform:rotate(38deg)}100%{transform:rotate(0)}}@keyframes f{0%,20%{opacity:.25}40%,60%{opacity:1}85%,100%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect width="400" height="225" fill="#eef1f5"/><rect y="200" width="400" height="25" fill="#d5dae2"/>
+<path d="M300 200 V70" stroke="#59606c" stroke-width="10"/><rect x="246" y="72" width="16" height="54" rx="8" transform="rotate(28 254 99)" fill="#59606c"/><path d="M262 108 L300 122" stroke="#59606c" stroke-width="8"/><path d="M300 66 L276 60" stroke="#222" stroke-width="7" stroke-linecap="round"/>
+<path d="M200 118 L208 158 L200 196 L216 196" stroke="#3a4358" stroke-width="17" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M196 116 L240 66" stroke="#7a5cff" stroke-width="32" stroke-linecap="round"/><circle cx="262" cy="38" r="17" fill="#f0c6a4"/><path d="M247 32 q12 -20 30 -4 q-14 -2 -17 4 z" fill="#5b3b2a"/><path d="M242 70 L262 84 L278 62" stroke="#f0c6a4" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="p"><path d="M196 118 L190 158 L176 190 L190 194" stroke="#55607a" stroke-width="17" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="158" y="180" width="12" height="24" rx="4" fill="#222"/></g>
+<circle cx="190" cy="112" r="17" fill="#ff5a3c" class="f"/><text x="14" y="28" fill="#333">Pecho apoyado y espalda quieta</text><text x="14" y="112" fill="#c23a1f" class="f">Aprieta el glúteo</text><text x="14" y="50" fill="#667">Empuja el talón hacia atrás</text></svg>

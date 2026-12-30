@@ -1,6 +1,8 @@
 // Pruebas del perfil con cuidados y de la entrada con clave (entreno-data.ts, acceso.ts).
 //   cd app && npx esbuild tests/cuidados.test.ts --bundle --platform=node --outfile=tests/.cui.js && node tests/.cui.js
-import { alternativasDe, calentamientoDe, delMotor, esSuave, explicacionTecnica, rpeMaxDe, rpeObjetivoDe } from '../src/app/entreno-data';
+import { existsSync, readFileSync } from 'node:fs';
+import { CARITAS, caritaDe, conCaritas, alternativasDe, calentamientoDe, delMotor, esSuave, explicacionTecnica, rpeMaxDe, rpeObjetivoDe } from '../src/app/entreno-data';
+import { GUIAS, imagenDe } from '../src/app/guia-ejercicio';
 import { claveApi, limpiarClave, pideClave } from '../src/app/acceso';
 
 const fallas: string[] = [];
@@ -29,6 +31,17 @@ const cal = calentamientoDe('Cuerpo Completo A (Suave)');
 check('empieza por saber si hoy toca y dice cuando parar', /180\/110/.test(cal.movilidad[0].detalle) && /pecho/.test(cal.activacion.map((x) => x.detalle).join(' ')));
 check('sin barra, planchas ni saltos', !/barra|plancha|salt/i.test(JSON.stringify(cal)) && calentamientoDe('Cardio Suave') === cal);
 check('los demas dias, igual que antes', calentamientoDe('Torso A - Fuerza') !== cal && calentamientoDe('Full Body A') !== cal && calentamientoDe('Cardio LISS + Core') !== cal);
+
+console.log('\n== Guia visual ==');
+const motor = readFileSync('../python-engine/cuidados.py', 'utf8');
+const suyos = [...new Set([...motor.matchAll(/^\s*(?:_[A-Z]+ = )?\("([A-Z][^"]+)", _(?:B|C|CORE),/gm)].map((m) => m[1]).concat('Bicicleta Estatica', 'Caminata en Banda'))];
+check('todos los ejercicios de su semana tienen guia', suyos.length === 17 && suyos.every((e) => GUIAS[e]), suyos.filter((e) => !GUIAS[e]).join(', ') + ' ' + suyos.length);
+const faltan = Object.values(GUIAS).flatMap((x) => [imagenDe(x), imagenDe(x, true)]).filter((f) => !existsSync('public/' + f));
+check('y todas sus imagenes existen', !faltan.length, faltan.join(', '));
+check('cada una dice como ajustar, hacer, sentir y que evitar, en corto', Object.values(GUIAS).every((x) => [x.ajusta, x.haz, x.siente, x.no].every((t) => t.length > 8 && t.length < 130)),
+      Object.entries(GUIAS).flatMap(([e, x]) => [x.ajusta, x.haz, x.siente, x.no].filter((t) => t.length >= 130).map((t) => `${e} ${t.length}`)).join(', '));
+check('las caritas guardan el RPE que lee el motor: con duda no sube', CARITAS.map((c) => c.rpe).join() === '5,6,8,9' && [5, 6, 7, 8, 9, 10].map((r) => caritaDe(r).rpe).join() === '5,6,8,8,9,9');
+check('las notas del motor salen con carita', conCaritas('Anterior: 10 kg x 15 @RPE 6. Te costó (RPE 9)') === 'Anterior: 10 kg x 15 🙂. Te costó (🥵)');
 
 console.log('\n== Entrar con clave ==');
 check('perdona espacios, mayusculas, acentos y guiones del teclado', ['Mango-Tren-Lago-83', 'mángo-trén-lago-83', ' mango - tren - lago - 83 ', 'mango tren lago 83', 'mango–tren—lago-83'].every((x) => limpiarClave(x) === 'mango-tren-lago-83'));

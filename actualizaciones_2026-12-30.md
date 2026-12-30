@@ -87,6 +87,12 @@
 - **Alta completa:** sitio, base propia, primera semana y menú. Las claves no se cruzan: la de una copia da 401 en la otra.
 - **Arreglo en el asistente:** guardar la config segundos después de publicar podía fallar. Ahora reintenta hasta 5 veces, y el último paso (`terminar`) se puede repetir sin volver a publicar.
 
+### [2026-12-30 15:40] Guía visual para principiantes (solo planes suaves)
+- **"¿Cómo se hace?" en los 17 ejercicios** (`guia-ejercicio.ts`, `guia.component.ts`, `public/guia/`): movimiento animado, tres pasos (ajusta, hazlo, debes sentir) y el error a evitar. 12 videos libres recortados de wger, 3 con fotos y 2 dibujos propios donde ninguna foto correspondía. Créditos en `public/guia/CREDITOS.md`.
+- **Se bajan al abrir la rutina**, por si en el gym no hay señal, y se pueden cerrar por ejercicio. Con las animaciones del teléfono reducidas, el movimiento sale al tocarlo.
+- **Caritas en lugar de RPE:** 😀 5, 🙂 6, 😓 8 y 🥵 9. Con 2 o 3 repeticiones de sobra se guarda 8, así el peso no sube si hay duda.
+- **Pruebas:** cada ejercicio de la semana suave tiene guía y sus imágenes existen. Revisado a 375 y 412 px, en claro y oscuro.
+
 ### Pendiente
 - Opcional al terminar: borrar los secretos viejos `FTP_*` y `NUTRI_*` en GitHub.
 - Más adelante, revisar los dos detalles menores de UX móvil vistos en ensayo (*Semana* con título largo junto a los botones y scroll automático al abrir *Historial* con *Semana* abierta).

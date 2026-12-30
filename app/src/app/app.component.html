@@ -343,11 +343,12 @@
         </ng-container>
         <!-- Autorregulacion: el peso de las series siguientes se corrigio solo -->
         <p class="auto-aviso" *ngIf="ej.aviso as av" [class.baja]="!av.sube">{{ av.texto | acentos }}</p>
+        <app-guia *ngIf="planSuave()" [ejercicio]="ej.ejercicio" [nombre]="titulo(ej.ejercicio) | acentos"></app-guia>
         <!-- Lo que explica el motor: de donde sale el peso, por que no subio, avisos de la encuesta -->
         <button type="button" class="coach" *ngIf="ej.notasMotor.length" [class.abierta]="ej.verNotas"
                 (click)="ej.verNotas = !ej.verNotas" [attr.aria-expanded]="ej.verNotas">
           <span class="coach-lbl">Coach</span>
-          <span class="coach-txt" *ngFor="let n of ej.notasMotor">{{ n | acentos }}</span>
+          <span class="coach-txt" *ngFor="let n of ej.notasMotor">{{ notaDe(ej, n) | acentos }}</span>
         </button>
         <div class="segments" *ngIf="ej.series.length > 1" aria-hidden="true">
           <span class="seg" *ngFor="let s of ej.series" [class.on]="s.hecho" [class.now]="s === serieActiva(ej)"></span>
@@ -388,7 +389,7 @@
                 <small class="serie-reps" *ngIf="s.repsObjetivo">· {{ s.repsObjetivo }}</small>
               </span>
               <span class="serie-resumen" *ngIf="!serieAbierta(ej, s)">
-                <ng-container *ngIf="ej.medida.peso">{{ s.peso }} {{ unidadPeso(ej) }} · </ng-container>{{ s.reps }}<ng-container *ngIf="ej.medida.rpe"> · RPE {{ s.rpe }}</ng-container>
+                <ng-container *ngIf="ej.medida.peso">{{ s.peso }} {{ unidadPeso(ej) }} · </ng-container>{{ s.reps }}<ng-container *ngIf="ej.medida.rpe"> · {{ conCaras(ej) ? caritaDe(s.rpe).cara : 'RPE ' + s.rpe }}</ng-container>
               </span>
               <button class="serie-check" type="button" (click)="toggleSerie(ej, s); $event.stopPropagation()"
                       [attr.aria-label]="'completar ' + s.etiqueta">
@@ -435,7 +436,17 @@
               <small>{{ esDrop(s) ? 'En Reps, solo el primer peso. Cada bajada de peso es un tramo.' : 'En Reps, solo las del primer tramo. Cada vuelta tras la pausa es un tramo.' }}</small>
             </div>
 
-            <div class="rpe" *ngIf="ej.medida.rpe">
+            <div class="rpe" *ngIf="ej.medida.rpe && conCaras(ej)">
+              <p class="caras-lbl" [id]="'caras' + i">¿Cómo la sentiste? <small>Busca la 🙂</small></p>
+              <div class="caras" role="group" [attr.aria-labelledby]="'caras' + i">
+                <button type="button" *ngFor="let c of caritas" [class.active]="caritaDe(s.rpe) === c" [attr.aria-pressed]="caritaDe(s.rpe) === c"
+                        [attr.aria-label]="c.texto + ': ' + c.pista" (click)="setRpe(s, c.rpe); guardarEnCurso()">
+                  <span aria-hidden="true">{{ c.cara }}</span><small>{{ c.texto }}</small>
+                </button>
+              </div>
+              <p class="rpe-sig">{{ caritaDe(s.rpe).pista }} antes de no poder más.</p>
+            </div>
+            <div class="rpe" *ngIf="ej.medida.rpe && !conCaras(ej)">
               <button class="rpe-label" type="button" (click)="abrirRpe()">RPE <span class="info">?</span></button>
               <span class="rpe-target">Objetivo: {{ rpeObjetivo(s, i === ej.series.length - 1) }}</span>
               <div class="rpe-grid">

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225" font-family="system-ui,sans-serif" font-size="13" font-weight="700">
+<style>.b{animation:b 5s ease-in-out infinite}.c{transform-origin:62px 112px;animation:c 5s ease-in-out infinite}.i{animation:i 5s infinite}.f{animation:f 5s infinite}
+@keyframes b{0%,15%{transform:translateY(0)}42%,72%{transform:translateY(-52px)}100%{transform:translateY(0)}}
+@keyframes c{0%,15%,100%{transform:rotate(0) scaleX(1)}42%,72%{transform:rotate(-18deg) scaleX(1.05)}}
+@keyframes i{0%,20%{opacity:1}28%,88%{opacity:0}96%{opacity:1}}@keyframes f{0%,28%{opacity:0}40%,72%{opacity:1}80%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect width="400" height="225" fill="#eef1f5"/><text x="12" y="22" fill="#667">Vista desde arriba</text>
+<rect x="34" y="82" width="28" height="60" rx="6" fill="#59606c"/><text x="26" y="162" fill="#59606c">Polea</text>
+<path class="c" d="M62 112 L222 112" stroke="#59606c" stroke-width="3" fill="none"/>
+<ellipse cx="222" cy="158" rx="50" ry="22" fill="#7a5cff"/><circle cx="222" cy="154" r="19" fill="#f0c6a4" stroke="#5b3b2a" stroke-width="5"/>
+<g class="b"><path d="M180 152 L214 114 M264 152 L230 114" stroke="#f0c6a4" stroke-width="13" stroke-linecap="round"/><circle cx="222" cy="112" r="12" fill="#f0c6a4"/><rect x="211" y="106" width="22" height="9" rx="4" fill="#222"/></g>
+<text x="268" y="118" fill="#333" class="i">1. Manos al pecho</text><text x="268" y="66" fill="#1c7a3e" class="f">2. Estira y suelta</text><text x="268" y="82" fill="#1c7a3e" class="f">el aire. 2 segundos</text>
+<text x="120" y="208" fill="#333">La cadera y los hombros no giran</text></svg>

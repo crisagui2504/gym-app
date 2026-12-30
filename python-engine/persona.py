@@ -446,8 +446,9 @@ def terminar(nombre: str, sitio: str, clave: str, cfg: dict) -> None:
         raise Alto(f"su motor no terminó bien: {corrida['url']}")
 
     mensaje = (f"Tu app: {sitio}\nTu clave: {clave}\n\n"
-               "1. Abre el enlace en tu celular (iPhone: Safari; Android: Chrome) y pega tu clave.\n"
-               "2. Compartir (en Android, los tres puntos) -> Agregar a inicio.\n"
+               "1. Abre el enlace en tu celular (Samsung y otros Android: Chrome; iPhone: Safari) y pega tu clave.\n"
+               "2. Agrégala a tu pantalla. Android: los tres puntos de arriba -> Agregar a la pantalla principal -> Instalar.\n"
+               "   iPhone: Compartir -> Agregar a inicio.\n"
                "3. Abre la app desde ese icono. Si te pide la clave otra vez, pégala: es la última.\n"
                "Tu comida está abajo, en el botón Comida.\n")
     (PERSONAS / nombre / "para_compartir.txt").write_text(mensaje, encoding="utf-8")
