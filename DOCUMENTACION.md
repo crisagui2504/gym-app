@@ -17,8 +17,8 @@ Si solo quieres entender o usar el sistema, empieza por el [`README.md`](README.
 5. [Estructura del repositorio](#5-estructura-del-repositorio)
 6. [Módulos de la app (Angular)](#6-módulos-de-la-app-angular)
 7. [Módulos del motor y del dashboard (Python)](#7-módulos-del-motor-y-del-dashboard-python)
-8. [API (PHP)](#8-api-php)
-9. [Modelo de datos (MySQL)](#9-modelo-de-datos-mysql)
+8. [API](#8-api)
+9. [Modelo de datos (D1)](#9-modelo-de-datos-d1)
 10. [Pruebas y despliegue](#10-pruebas-y-despliegue)
 11. [Glosario](#11-glosario)
 
@@ -30,7 +30,7 @@ Si solo quieres entender o usar el sistema, empieza por el [`README.md`](README.
 |---|---|
 | **App de entreno** (Angular 20, PWA) | Muestra la rutina del día y registra cada serie (peso, reps, RPE). Funciona sin conexión. Además: encuesta por músculo, bienestar, mover días, importar el reloj y avisos push. |
 | **Nutri** (Angular 20, PWA) | App hermana de comida: calorías y macros, proteína por porciones, menú, lista del súper, peso y check-in semanal. Es la fuente única de los datos de comida. |
-| **API** (PHP 8 + MySQL, InfinityFree) | Guarda y sirve los datos. Cada app tiene su sitio y su base, con el mismo código. |
+| **API** (Cloudflare Workers + D1) | Guarda y sirve los datos (`cloudflare/worker.mjs`). Cada persona tiene su sitio, su base y su clave; las dos apps comparten la base. |
 | **Motor** (Python) | Lee el historial, estima el 1RM de cada ejercicio con el RPE y arma la semana siguiente dentro de un mesociclo de 5 semanas. También calcula las metas de nutrición y el menú. Corre cada hora en GitHub Actions ([guía](docs/MOTOR_EN_LA_NUBE.md)). |
 | **Dashboard** (Dash/Plotly) | Progresión, récords, fatiga, volumen, peso, menú, configuración, plan y mesociclo. Corre en la laptop (`GymTracker.bat`). |
 | **Laptop** | Además del dashboard, es el respaldo: genera la rutina si la nube no lo hizo. |
@@ -85,26 +85,25 @@ flowchart TB
         GYM["App de entreno<br/>IndexedDB + cola sin conexión<br/>lee el .zip de Salud"]
         NUT["Nutri"]
     end
-    subgraph INF["InfinityFree (dos sitios)"]
-        AGYM[("API y MySQL de entreno<br/>plan, series, encuesta,<br/>reloj, config del motor")]
-        ANUT[("API y MySQL de Nutri<br/>proteína, peso, metas,<br/>menú, check-in")]
+    subgraph CF["Cloudflare (un sitio por persona)"]
+        API["Worker: las dos apps y su API"]
+        BASE[("D1: plan, series, encuesta, reloj,<br/>comida, menú, config del motor")]
     end
     subgraph GH["GitHub Actions"]
         MOTOR["motor-nube.yml<br/>rutina, datos, recordatorio"]
-        CI["desplegar.yml<br/>pruebas, compilar, publicar"]
+        CI["desplegar.yml: pruebas<br/>personas.yml: publicar"]
     end
     DESP["⏰ Despertador<br/>Google Apps Script"]
     PC["💻 Laptop<br/>dashboard y respaldo"]
 
-    GYM <--> AGYM
-    NUT <--> ANUT
+    GYM <--> API
+    NUT <--> API
+    API <--> BASE
     DESP -->|cada hora| MOTOR
-    MOTOR <--> AGYM
-    MOTOR <--> ANUT
+    MOTOR <--> API
     MOTOR -.->|avisos push| TEL
-    PC <--> AGYM
-    PC <--> ANUT
-    CI -->|FTPS en cada push| INF
+    PC <--> API
+    CI -->|cada push a main| CF
 ```
 
 ### Flujo de una semana
@@ -118,38 +117,38 @@ flowchart TB
 3. **Cada hora:** la nube refresca los datos, aplica el ajuste aceptado en el check-in de Nutri, pasa el peso del reloj a Nutri y, de 18:00 a 21:59, manda el recordatorio si toca.
 4. **Si la nube falla,** la laptop genera la rutina el domingo a las 23:30 o al encenderse.
 
-La config del motor (`config_usuario.json`) vive también en MySQL. La nube y la laptop la sincronizan y mezclan campo por campo (`config_nube.py`).
+La config del motor (`config_usuario.json`) vive también en la base. La nube y la laptop la sincronizan y mezclan campo por campo (`config_nube.py`).
 
-### Autenticación y antibot
+### Autenticación
 
-- **Token compartido:** todas las llamadas llevan `X-API-Token` (o `?token=` en GET). Es una app personal, sin cuentas de usuario.
-- **Antibot de InfinityFree:** responde a clientes automatizados con un reto AES (cookie `__test`). El navegador lo resuelve solo; Python lo resuelve con `pycryptodome` en `planificar.sesion_infinityfree()`.
+- **Una clave por persona:** la app la pide una vez, la guarda en el teléfono y la manda en `X-API-Token`. No va dentro de la app publicada.
+- **El sitio viejo (InfinityFree)** quedó congelado. Su API en PHP sigue en `infinityfree/api/` porque la prueba de contrato compara el Worker contra ella.
 
 ### Stack
 
 | Capa | Tecnologías |
 |---|---|
 | App | Angular 20 (standalone + signals), TypeScript, RxJS, service worker propio, IndexedDB, Web Push |
-| API | PHP 8, PDO, MySQL/MariaDB, `.htaccess` (Apache) |
+| API | Cloudflare Workers (JavaScript) y D1 (SQLite) |
 | Motor y dashboard | Python 3.11+ (en la nube 3.12), pandas, numpy, requests, pycryptodome, Dash, Plotly, pywebpush |
 | Ejecución del motor | GitHub Actions (`motor-nube.yml`) + Google Apps Script como despertador |
-| Pruebas y despliegue | GitHub Actions (`desplegar.yml`) + `curl` (FTPS, `servidor/subir_ftp.sh`) |
+| Pruebas y despliegue | GitHub Actions (`desplegar.yml`, `personas.yml`) + `wrangler` |
 
 ---
 
 ## 3. Limitaciones y decisiones de diseño
 
-### Hosting gratuito (InfinityFree)
+### Hosting gratuito (Cloudflare)
 
-- **Antibot:** si InfinityFree cambia el reto, el motor deja de conectar hasta adaptarlo.
-- **Base de datos pequeña** y procesos PHP cortos: queries simples y tablas que se crean solas con `CREATE TABLE IF NOT EXISTS`.
-- **No manda `Cache-Control` por defecto:** el `.htaccess` marca `index.html`, `sw.js` y el manifiesto como `no-cache`. Sin esto, la app seguía cargando la versión anterior tras cada despliegue.
-- **SPA:** el `.htaccess` manda todo lo que no es archivo a `index.html`. Así se evitan los 404, que InfinityFree castiga.
+- **Límites del plan gratis:** 100 mil visitas a la API al día y 500 MB por base, muy por encima de lo que usan dos personas.
+- **Regresar la base:** D1 permite volver a cualquier momento de los últimos 7 días. Además, la laptop guarda una copia semanal de cada perfil (`persona.py respaldar`).
+- **La semana en una visita:** `get_semana` trae los 7 días y el orden juntos (antes eran 8 llamadas).
 
 ### Seguridad (estado actual)
 
-- **Un solo token, sin cuentas.** El token va dentro de la app (`environment.ts`), así que cualquiera que abra la app puede verlo. Sirve para una app personal, no para datos de terceros.
-- **`config.php` (credenciales de MySQL y token) se dejó de versionar.** Vive solo en el servidor y nunca lo sube el CI. Sus valores anteriores quedaron en el historial de git, así que **hay que rotarlos**: nueva contraseña de MySQL en el panel y nuevo token en `config.php`, `environment.ts` y los `.env`.
+- **Sin cuentas: una clave larga por persona.** Quien la tenga ve esos datos, así que se comparte solo con su dueño. La de un perfil da `401` en el otro.
+- **Desde el teléfono solo se cambia lo inofensivo:** `guardar_ajustes` acepta minutos, presupuesto y cuántos comen, con límites. Cuidados de salud, calorías y peso solo se cambian desde la laptop.
+- **El token viejo de InfinityFree es público** (quedó en el historial de git). Ya no abre nada de Cloudflare, pero sí la API vieja mientras siga en línea.
 - **El dashboard no pide contraseña.** Hoy solo abre en la laptop (`127.0.0.1`). Cuando esté en línea en la VM, cualquiera con el enlace ve los datos: decisión del usuario.
 - **El repo es público, y los registros de GitHub Actions también.** Lo que corre en `motor-nube.yml` no puede imprimir datos del usuario: `nube.py` manda la salida del motor a un archivo del runner y solo publica "OK" o el tipo de error (nunca el mensaje). El `.env` va en el secreto `MOTOR_ENV`.
 - **Datos de salud:** la exportación de Salud se lee en el teléfono y solo suben totales por día. Nunca se escriben en el repo, tampoco en la documentación: las pruebas usan datos sintéticos y los CSV del reloj están en `.gitignore`.
@@ -163,7 +162,7 @@ La config del motor (`config_usuario.json`) vive también en MySQL. La nube y la
 - **Apple Health sin app nativa:** no hay lectura automática (iOS no deja), así que la exportación es manual cada 1–2 semanas y la app lee el `.zip` en el teléfono ([guía](docs/RELOJ_AMAZFIT.md)). Apple Watch como app y las Live Activities siguen fuera: requieren app nativa.
 - **iPhone (iOS 26) y la barra de abajo:** tras cerrar el teclado, WebKit dejaba la barra fija anclada a media pantalla, moviéndose con el contenido. Con la app instalada, el que se desplaza es el `body` y no la página (`html.app-inicio`), así que la página nunca queda "corrida". Además, `repararViewport` actúa si la barra quedó despegada del borde, con una segunda pasada cuando termina de bajar el teclado. No se pudo probar en un iPhone real; si vuelve, la siguiente idea es dejar la barra en el flujo (flex) en vez de `position: fixed`.
 - **Mover días no rehace el menú:** la comida quizá ya está cocinada. Cambia la meta de kcal de cada día y la diferencia va en carbohidratos.
-- **El RPE sigue siendo obligatorio en MySQL.** En los ejercicios donde la app no lo pregunta (abdomen, caminatas con carga, isométricos) guarda 8, y el motor lo ignora (`entrenador.ejercicios_sin_rpe`).
+- **El RPE sigue siendo obligatorio en la base.** En los ejercicios donde la app no lo pregunta (abdomen, caminatas con carga, isométricos) guarda 8, y el motor lo ignora (`entrenador.ejercicios_sin_rpe`).
 - **Rehacer el menú a media semana conserva tus recetas** y cambia las porciones, aunque alguna cena quede con unos gramos menos de proteína: el súper ya está comprado.
 - **Otra persona = otra copia completa** (`docs/NUEVO_USUARIO.md`), no multiusuario.
 
@@ -171,21 +170,11 @@ La config del motor (`config_usuario.json`) vive también en MySQL. La nube y la
 
 ## 4. Instalación y configuración
 
-### 4.1 Backend (InfinityFree)
+### 4.1 Sitio y base (Cloudflare)
 
-1. Crea la base MySQL e importa `infinityfree/schema.sql` en phpMyAdmin. Las tablas nuevas también se crean solas.
-2. Copia `infinityfree/api/config.example.php` como `config.php` en `htdocs/api/` **del servidor**, nunca en git:
+`Nuevo usuario.bat` crea el sitio, la base y la clave de una persona y publica sus dos apps. Guía: [`docs/NUEVO_USUARIO.md`](docs/NUEVO_USUARIO.md).
 
-   ```php
-   const DB_HOST = 'sqlXXX.infinityfree.com';
-   const DB_NAME = 'if0_XXXXXXX_gym';
-   const DB_USER = 'if0_XXXXXXX';
-   const DB_PASS = '…';
-   const API_TOKEN = 'token-largo';
-   const ALLOWED_ORIGIN = '*';
-   ```
-
-3. La app y la API las publica el CI (sección 10). A mano: `Construir app para subir.bat` deja `deploy/` listo para FTP.
+Para probarlo en esta computadora sin tocar nada real: `servidor/armar_persona.sh http://127.0.0.1:4321/api` en una copia de la carpeta y `cloudflare/tests/servidor.mjs`.
 
 ### 4.2 App
 
@@ -201,7 +190,7 @@ npx ng build               # dist/gym-rutinas/browser/
 | Variable | Contenido |
 |---|---|
 | `apiBaseUrl` | La API |
-| `apiToken` | El mismo token de `config.php` |
+| `apiToken` | Vacío en lo publicado: la app pide la clave |
 | `vapidPublica` | La clave pública de los avisos push |
 | `demoApi` | La API de la demo (vive en la VM; sin ella, la app usa el ejemplo que lleva adentro) |
 
@@ -219,7 +208,7 @@ copy .env.example .env
 
 | Variable | Contenido |
 |---|---|
-| `API_BASE_URL`, `API_TOKEN` | La API de entreno y el token de su `config.php` |
+| `API_BASE_URL`, `API_TOKEN` | Tu API en Cloudflare y tu clave |
 | `NUTRI_API_BASE_URL`, `NUTRI_API_TOKEN` | La API de Nutri. Sin ellas, la comida se guarda en la de entreno |
 | `MES_INICIO` | Lunes de la S1 del mesociclo, por ejemplo `2026-11-23`. Si lo reinicias desde el dashboard, manda `mes_inicio` de la config |
 | `VAPID_PRIVADA`, `VAPID_PUBLICA` | Claves de los avisos push (la pública va también en la app) |
@@ -234,7 +223,7 @@ copy .env.example .env
 - **Nutrición:** ajuste de kcal y su fecha, alimentos excluidos, suplementos en el menú, presupuesto, adultos y niños, dieta, énfasis, estrategia, sobras, tiendas, refri (`menu_refrigerador`) y comidas libres (`menu_comidas_libres`, por ejemplo `"6:cena"`).
 - **Avisos:** `recordatorio_hora` (18 por defecto) y la marca del último enviado.
 
-Al guardar, el dashboard la sube también a MySQL para que la use la nube.
+Al guardar, el dashboard la sube también a la base para que la use la nube.
 
 Comandos:
 
@@ -249,7 +238,7 @@ python exportar_local.py          # baja historial y demás CSV
 ### 4.4 La nube
 
 1. En GitHub, secreto **`MOTOR_ENV`** con el contenido completo de `python-engine/.env`.
-2. Abre el dashboard en la laptop: sube tu config a MySQL.
+2. Abre el dashboard en la laptop: sube tu config a la base.
 3. Crea el despertador en Google Apps Script con `servidor/despertador_google.gs`, un token fino de GitHub (solo este repo, permiso *Actions: Read and write*) en la propiedad `GITHUB_TOKEN`, y un activador de `pedirMotor` cada hora.
 4. Prueba: Actions → Motor en la nube → Run workflow → `prueba`.
 
@@ -276,7 +265,7 @@ gym/
 │   └── fuente/                    el programa que genera el PDF de los motores
 ├── .github/workflows/
 │   ├── motor-nube.yml             corre el motor
-│   ├── desplegar.yml              prueba y verifica compilación (sin FTPS a InfinityFree)
+│   ├── desplegar.yml              prueba y verifica compilación
 │   ├── personas.yml               ensaya y publica copias en Cloudflare
 │   └── motor-personas.yml         corre el motor de las copias en Cloudflare
 ├── GymTracker.bat                 abre el dashboard (el .vbs, sin ventana negra)
@@ -300,7 +289,11 @@ No se versionan:
 
 | Archivo | Qué hace |
 |---|---|
-| `app.component.ts/.html` | Pantalla principal. Incluye: rutina del día por tarjetas (solo la que toca abierta y la serie actual en grande, editable; lo demás en una línea), series, RPE objetivo, cronómetro, "¿Cómo te sientes hoy?" con día suave, "¿Cuánto tiempo tienes?" y encuesta, cambio de ejercicio ("Máquina ocupada" / "Usar siempre"), mover días de la semana ("Mover" / "⇄ Con mañana", lo demás se acomoda por recuperación), historial (con la sección **⌚ Tu reloj** para importar la exportación de Salud), resumen al guardar, racha, tema, avisos push, la banda del modo demo, "jalar para actualizar" (instalada en inicio) y el aviso de versión nueva. Guarda el entreno en curso y lo restaura si la app se cierra. Con la app instalada, el que se desplaza es el `body` (arreglo de la barra en iOS 26, sección 3). |
+| `app.component.ts/.html` | Secciones de la app: **Hoy**, **Semana**, **Entreno** y **Perfil** (la comida es Nutri). El entreno muestra las tarjetas con la serie actual en grande, "¿Cómo te sientes hoy?", tiempo disponible, calentamiento, cambio de ejercicio, cronómetro, resumen y encuesta. Guarda el entreno en curso y lo restaura si la app se cierra. El gesto de "atrás" regresa a Hoy. Con la app instalada, el que se desplaza es el `body` (arreglo de la barra en iOS 26, sección 3). |
+| `inicio.component.ts` | **Hoy:** qué toca, la semana en íconos, la comida que sigue según la hora y la proteína. Un solo botón importante. |
+| `perfil.component.ts` | **Perfil:** fondo oscuro, un ejercicio a la vez, avisos, presupuesto, cuántos comen, minutos y "Quiero otro menú". |
+| `ritmo.ts` / `ritmo.component.ts` | Guía de ritmo por serie: fuerza 2 s soltando el aire, pausa 1 s, regreso 3 s tomando aire. Cuenta las repeticiones. |
+| `guia-ejercicio.ts` / `guia.component.ts` | "¿Cómo se hace?": movimiento, tres pasos y el error a evitar (planes suaves). Imágenes y créditos en `public/guia/`. |
 | `salud.ts` | Lee en el teléfono el `.zip` de "Exportar todos los datos de salud" (streaming con `DecompressionStream`, línea por línea) y lo resume por día: sueño, pulso nocturno (percentil 10 dentro de los tramos dormido), pulso en reposo, HRV, pasos (la fuente con más) y peso, más los entrenos. Pruebas en `app/tests/salud.test.ts` con un `.zip` sintético. |
 | `rutina-api.service.ts` | Cliente HTTP de la API (sección 8). Interfaces de rutina, historial, encuesta, nutrición y menú. |
 | `almacen.ts` | Almacén durable en IndexedDB, con localStorage como respaldo y memoria en demo: entreno en curso, colas de envío, proteína del día. |
@@ -362,7 +355,7 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 | `dashboard.py` | Dash/Plotly con 11 pestañas: Resumen, Progresión, Récords, Fatiga, Volumen, Peso corporal, Menú, Logbook, Configuración, Plan semana, Mesociclo. Al abrirlo y al guardar, sincroniza la config con MySQL. Modo demo por cookie y API pública de la demo (`/demo`, `/demo/salir`, `/demo/api/opciones`, `/demo/api/escenario`). |
 | `exportar_local.py` | Baja historial, encuesta, preferencias, nutrición y reloj a CSV, con respaldos fechados en `backups/`. Aplica el check-in de Nutri pasa el peso del reloj a Nutri y le copia los días que moviste. |
 | `nube.py` | El motor en GitHub Actions: `auto` (todo lo pendiente; lo que corre el programador), `semanal`, `datos`, `recordatorio` y `prueba` (antibot, token y config). No imprime datos del usuario: la salida va a un archivo del runner y solo publica "OK" o el tipo de error. |
-| `config_nube.py` | `config_usuario.json` también en MySQL. Si la laptop y la nube cambiaron algo, las mezcla campo por campo con la última versión en común (`.config_sincronizada`). |
+| `config_nube.py` | `config_usuario.json` también en la base. Si la laptop y la nube cambiaron algo, las mezcla campo por campo con la última versión en común (`.config_sincronizada`). |
 | `respaldo_semanal.py` / `motor_semanal.py` | Generan la semana solo si falta (nube, laptop o a mano) y sincronizan la config. |
 | `avisos.py` / `recordatorio.py` | Web Push (VAPID): rutina lista, revisión semanal de nutrición, lo que vio el reloj y el recordatorio de las 6 pm. |
 | `demo_motor.py` / `exportar_demo.py` / `exportar_catalogo.py` / `exportar_recetario.py` | Escenarios de la demo (cualquier enfoque y split), respaldo de demo, catálogo de ejercicios y recetario para la app. |
@@ -407,9 +400,9 @@ Nutri (`app/nutri/`) tiene sus pantallas (`hoy`, `agregar`, `progreso`, `checkin
 
 ---
 
-## 8. API (PHP)
+## 8. API
 
-**Base:** `https://TU-SITIO/api`.
+**Base:** `https://TU-SITIO/api`. La sirve `cloudflare/worker.mjs`; los nombres terminan en `.php` por compatibilidad con la versión anterior.
 
 - **Autenticación:** `X-API-Token: <token>`, o `?token=` en GET.
 - **Formato:** JSON, salvo `exportar_csv.php`.
@@ -487,12 +480,14 @@ Reglas de `porciones` en `guardar_proteina.php`:
 | `guardar_horario.php` | POST | `{semana_inicio, orden: [s1..s7]}` o `{semana_inicio, restaurar: true}`; opcional `cambios: [{id, dia, orden, nota}]` | `{ok, orden, aplicados}`. Solo acepta una permutación de 1..7. `cambios` trae **todos** los accesorios movidos de la semana: deshace los anteriores y aplica estos en la misma fila (`[]` = deshacer; sin el campo no toca el plan; una fila con series registradas no se mueve). Lo manda la app al mover un día; `exportar_local.espejar_horario` lo copia a Nutri. |
 | `guardar_reloj.php` | POST | `{dias: [{fecha, sueno_min, pulso_noche, pulso_reposo, hrv, pasos, peso}], entrenos: [{inicio, fin, tipo, minutos, pulso_prom}]}` (≤ 400 de cada uno) | `{ok, dias, entrenos}`. Upsert por fecha y por (inicio, tipo); un dato que falte conserva el anterior. Lo manda la app al importar la exportación de Salud. |
 | `get_reloj.php` | GET | `dias` (1–400, defecto 90) | `{ok, dias: [...], entrenos: [...]}`, del más viejo al más nuevo (`reloj.py` y `exportar_local.py`) |
-| `get_config_motor.php` | GET | — | `{ok, config \| null, actualizado_en}`: la config del motor guardada en MySQL (`config_nube.py`) |
+| `get_config_motor.php` | GET | — | `{ok, config \| null, actualizado_en}`: la config del motor (`config_nube.py`) |
 | `guardar_config_motor.php` | POST | `{config: {...}}` (objeto, ≤ 60 KB) | `{ok}`. Reemplaza la config completa; la sube `config_nube.py` cuando cambió. |
+| `get_semana.php` | GET | `fecha` | `{ok, semana_inicio, dias: [7 listas], horario}`: lo mismo que 7 `get_rutina_hoy` y un `get_horario`. Solo en Cloudflare. |
+| `guardar_ajustes.php` | POST | `{ajustes: {duracion_min, menu_presupuesto, menu_adultos, menu_ninos}, rehacer_menu}` | `{ok}`. Cambia solo esos campos y rechaza los demás. Con `rehacer_menu`, el motor arma otro menú en su siguiente hora, de mañana en adelante. Solo en Cloudflare. |
 
 ---
 
-## 9. Modelo de datos (MySQL)
+## 9. Modelo de datos (D1)
 
 | Tabla | Contenido |
 |---|---|
@@ -541,7 +536,7 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | `app/tests/cuidados.test.ts` | Entrada por clave (`acceso.ts`), calentamiento y reemplazos seguros en perfiles con cuidados, ausencia de series de aproximación en plan suave y recorte por tiempo sin superseries. |
    | `infinityfree/tests/favoritos.test.php` | Los endpoints de favoritos y "no me gusta" contra una base SQLite temporal: no duplica, un ❤️ quita el 👎 y al revés, rechaza ids raros. |
    | `infinityfree/tests/ajustes_plan.test.php` | El endpoint que mueve accesorios, contra una base SQLite en memoria: conserva los ids, vuelve al original, no acumula, no toca lo entrenado y rechaza entradas raras. |
-   | `cloudflare/tests/contrato.mjs` | Compara las respuestas del Worker + D1 de Cloudflare contra la API PHP + MySQL (344 comprobaciones de contrato). |
+   | `cloudflare/tests/contrato.mjs` | Compara las respuestas del Worker + D1 de Cloudflare contra la API PHP + MySQL (344 comprobaciones de contrato), y prueba aparte lo que solo existe en Cloudflare. |
    | `app/tests/sesion-hoy.test.ts` | Lo que se ajusta en el teléfono: sesión de 30 o 45 min con una semana real del motor, día suave, back-off contra 7 casos de `entrenador.py`, tramos extra, días movidos y elecciones del menú rehecho. |
 
 2. **Build y verificación unificada:** `desplegar.yml` compila ambas apps (`ng build` y `ng build nutri`), corre las pruebas de TypeScript y PHP y verifica `servidor/armar_persona.sh`.
@@ -549,14 +544,10 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
 4. **Publicación en Cloudflare:** tanto el perfil principal (marcado con `"principal": true` en `instancias/instancias.json`) como las copias adicionales se publican en **Cloudflare Workers + D1** mediante `personas.yml` (GymTracker en `/` y Nutri en `/nutri/`). El motor del perfil principal corre en `motor-nube.yml` (se excluye de `motor-personas.yml` para no duplicarse).
 5. **Migración inicial:** `Migrar principal.bat` (`python-engine/migrar_principal.py`) respalda ambas bases de InfinityFree, las importa y verifica en D1 y actualiza `MOTOR_ENV` y `.env`.
 
-A mano, si el CI no puede: `Construir app para subir.bat` deja `deploy/` listo para subirlo por FTP.
-
 Secretos de GitHub:
 
 | Secreto | Para qué |
 |---|---|
-| `FTP_USUARIO`, `FTP_PASSWORD` (y `FTP_SERVIDOR`, opcional) | Publicar la app de entreno |
-| `NUTRI_PASSWORD`, `NUTRI_TOKEN` | Publicar Nutri y armar su `config.php` |
 | `MOTOR_ENV` | El `.env` del motor en la nube |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Cuenta de Cloudflare para publicar copias de otras personas |
 | `MOTOR_ENV_<CLAVE>` | El `.env` (con su `API_TOKEN` y `API_BASE_URL`) de cada persona con su copia |
@@ -568,7 +559,7 @@ El motor en la nube es otro flujo (`motor-nube.yml`) y no publica nada. Al hacer
 - las 6 suites en verde;
 - el despliegue en verde;
 - la página en vivo carga el bundle nuevo (comparar `main-*.js` con `index.html` del servidor);
-- revisar en el navegador a 375 px la rutina, la barra de progreso, Guardar, Historial, Semana y el reloj, y Nutri;
+- revisar en el navegador a 375 px la rutina, la barra de progreso, Hoy, un entreno completo hasta guardar, Semana, Perfil y Nutri;
 - si cambió el motor: correr `auto` en Actions y ver "OK".
 
 ---

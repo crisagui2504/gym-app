@@ -238,6 +238,19 @@ await paso('conserva lo que ya habia', 'get_reloj.php', undefined, (c) => c.dias
 const config = { enfoque: 'recomposicion', cuidados: ['presion'], menu_presupuesto: 600, deporte: null, nota: 'á' };
 await paso('sube la config', 'guardar_config_motor.php', { config }, bienHecho);
 await paso('baja la misma', 'get_config_motor.php', undefined, (c) => isDeepStrictEqual(c.config, config));
+// ── solo en Cloudflare: la semana en una visita y los ajustes del telefono ──
+const pide = async (ruta, d) => { const r = await directo(`/api/${ruta}`, d ? { ...con, method: 'POST', body: JSON.stringify(d) } : con); return [r.status, await r.json()]; };
+{
+  const [, sem] = await pide(`get_semana.php?fecha=${hoy}`);
+  let iguales = sem.dias.length === 7 && sem.semana_inicio === lunes && sem.horario.ok;
+  for (let d = 1; d <= 7; d++) iguales &&= isDeepStrictEqual(sem.dias[d - 1], (await pide(dia(d)))[1].rutina);
+  check('la semana en una visita es igual a sus 7 dias', iguales);
+  const [e1] = await pide('guardar_ajustes.php', { ajustes: { menu_presupuesto: 750, menu_adultos: 2 }, rehacer_menu: true });
+  const c1 = (await pide('get_config_motor.php'))[1].config;
+  check('un ajuste cambia solo lo suyo', e1 === 200 && c1.menu_presupuesto === 750 && c1.menu_adultos === 2 && c1.enfoque === 'recomposicion' && c1.cuidados.join() === 'presion' && !!c1.rehacer_menu);
+  const malos = [{ ajustes: { menu_presupuesto: 5 } }, { ajustes: { kcal_deficit: 900 } }, { ajustes: { cuidados: [] } }, { ajustes: {} }, { ajustes: { duracion_min: 61 } }];
+  check('lo que no se puede cambiar desde el telefono se rechaza', (await Promise.all(malos.map((m) => pide('guardar_ajustes.php', m)))).every(([e]) => e === 400));
+}
 await paso('una lista no es config', 'guardar_config_motor.php', { config: [1, 2] }, falla(400));
 
 console.log(`${bien} bien, ${mal} mal${OTRA ? ` (comparada con ${OTRA})` : ''}`);

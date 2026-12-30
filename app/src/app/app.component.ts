@@ -1,17 +1,19 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin, retry } from 'rxjs';
+import { forkJoin, map, retry } from 'rxjs';
 import { EjercicioPlan, FeedbackItem, RutinaApiService, SerieHistorial, SeriePayload } from './rutina-api.service';
 import { MuscleMapComponent } from './muscle-map.component';
 import { AcentosPipe } from './acentos';
 import * as almacen from './almacen';
 import { GuiaComponent } from './guia.component';
+import { DiaInicio, InicioComponent } from './inicio.component';
+import { PerfilComponent } from './perfil.component';
+import { RitmoComponent } from './ritmo.component';
 import { precargarGuias } from './guia-ejercicio';
 import { DemoApiService, ES_DEMO, entrarDemo, salirDemo } from './demo';
 import { NutricionService } from './nutricion';
 import { UltimaImportacion, leerExportSalud, resumenCorto } from './salud';
-import { ProteinaComponent } from './proteina.component';
 import { CronometroComponent } from './cronometro.component';
 import { PlanCardio, planCardio } from './intervalos';
 import { CambioFila, FilaPlan, acomodarAccesorios, cambiosContra, estorbaLugar, planOriginal, textoAjustes } from './accesorios';
@@ -135,7 +137,7 @@ interface EjercicioVM {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, MuscleMapComponent, AcentosPipe, ProteinaComponent, CronometroComponent, GuiaComponent],
+  imports: [CommonModule, FormsModule, MuscleMapComponent, AcentosPipe, CronometroComponent, GuiaComponent, InicioComponent, PerfilComponent, RitmoComponent],
   templateUrl: './app.component.html'
 })
 export class AppComponent implements OnInit, OnDestroy {
@@ -173,7 +175,135 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly planSuave = computed(() => esSuave(this.nombreDia()));
   readonly etiquetas = MUSCLE_LABEL;
 
-  readonly tema = signal<'light' | 'dark'>('dark');
+  // ----- Secciones de la app -----
+  /** Hoy, Entreno (sin barra de secciones, para no distraer), Semana y Perfil. La comida es Nutri. */
+  readonly vista = signal<'hoy' | 'entreno' | 'semana' | 'perfil'>('hoy');
+  readonly saludo = ((h) => (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'))(new Date().getHours());
+  readonly tituloVista = computed(() => ({ hoy: this.fechaLarga, entreno: '', semana: 'Mi semana', perfil: 'Perfil' })[this.vista()]);
+  private readonly fechaLarga = ((t) => t[0].toUpperCase() + t.slice(1))(new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric' }));
+  readonly tituloDia = computed(() => this.sinSuave(this.nombreDia()));
+  readonly diasInicio = computed<DiaInicio[]>(() => this.semana().map((d) => ({
+    letra: 'LMMJVSD'[d.cal - 1], hoy: d.hoy, pasado: d.pasado,
+    tipo: d.descanso ? 'descanso' : d.deporte ? 'deporte' : /cardio/i.test(d.nombre) ? 'cardio' : 'pesas'
+  })));
+  sinSuave(nombre: string): string {
+    return nombre.replace(/\s*\(Suave\)/i, '');
+  }
+  /** Lo que dura la sesion, con la misma cuenta que el motor. */
+  readonly minutosPlan = computed(() => {
+    const es = this.ejercicios();
+    if (es[0]?.medida.cardio) return es.reduce((s, e) => s + (Number(e.series[0]?.reps) || 0), 0);
+    return Math.round((6 + es.reduce((s, e) => s + 1 + e.series.reduce((x, r) => x + 45 + (r.descanso || 0), 0) / 60, 0)) / 5) * 5;
+  });
+
+  // ----- Un ejercicio a la vez -----
+  readonly modoPaso = signal(false);
+  readonly paso = signal(-1);
+  readonly ritmo = signal<{ ej: EjercicioVM; s: SerieVM } | null>(null);
+
+  /** En modo paso a paso solo se ve el que toca (y su pareja, si es superserie). */
+  enEstePaso(ej: EjercicioVM, n: number): boolean {
+    if (!this.modoPaso() || n === this.paso()) return true;
+    const este = this.ejercicios().at(this.paso());
+    if (this.paso() < 0) return false;
+    return !!este?.pareja && (este.pareja.nombre === ej.ejercicio || ej.pareja?.nombre === este.ejercicio);
+  }
+
+  enPrimerPaso(): boolean {
+    return !this.modoPaso() || this.paso() === -1;
+  }
+
+  /** La guia de ritmo es para repeticiones con pausa: en plan suave siempre, y en los demas si van paso a paso. */
+  conRitmo(ej: EjercicioVM): boolean {
+    return ej.medida.rpe && ej.medida.cuenta?.unidad === 'reps' && (this.conCaras(ej) || this.modoPaso());
+  }
+
+  /** Cada seccion deja su huella para que el gesto de "atras" del telefono regrese a Hoy en vez de cerrar la app. */
+  irA(v: 'hoy' | 'entreno' | 'semana' | 'perfil'): void {
+    if (v === this.vista()) return this.arriba();
+    if (v === 'hoy' && history.state?.seccion) return history.back();
+    if (v !== 'hoy') history[history.state?.seccion ? 'replaceState' : 'pushState']({ seccion: v }, '');
+    this.mostrar(v);
+  }
+
+  @HostListener('window:popstate')
+  alRegresar(): void {
+    this.ritmo.set(null);
+    this.mostrar(history.state?.seccion ?? 'hoy');
+  }
+
+  private mostrar(v: 'hoy' | 'entreno' | 'semana' | 'perfil'): void {
+    this.vista.set(v);
+    this.mostrarSemana.set(v === 'semana');
+    if (v === 'semana') this.abrirSemana();
+    if (v === 'perfil') this.abrirHistorial();
+    if (v === 'entreno') this.irAlPaso(this.pasoPendiente());
+    this.arriba();
+  }
+
+  private arriba(): void {
+    setTimeout(() => this.desplazador().scrollTo({ top: 0 }));
+  }
+
+  /** -1 = antes de empezar: como te sientes y el calentamiento. */
+  private pasoPendiente(): number {
+    if (this.progreso().hechas === 0) return -1;
+    const i = this.ejercicios().findIndex((e) => !this.ejercicioHecho(e));
+    return i < 0 ? Math.max(0, this.ejercicios().length - 1) : i;
+  }
+
+  irAlPaso(i: number): void {
+    this.paso.set(Math.max(-1, Math.min(this.ejercicios().length - 1, i)));
+    this.arriba();
+  }
+
+  alternarPaso(): void {
+    this.modoPaso.update((x) => !x);
+    localStorage.setItem('modo-paso', this.modoPaso() ? '1' : '0');
+  }
+
+  /** La serie que toca en el paso que se ve (primero la de la tarjeta, luego la de su pareja). */
+  serieDelPaso(): { ej: EjercicioVM; s: SerieVM } | null {
+    if (this.paso() < 0) return null;
+    const vistos = this.ejercicios().filter((e, i) => this.enEstePaso(e, i));
+    // en superserie se alterna: va la que lleva menos series hechas
+    const ej = vistos.filter((e) => this.serieActiva(e)).sort((a, b) => a.series.filter((s) => s.hecho).length - b.series.filter((s) => s.hecho).length)[0];
+    const s = ej && this.serieActiva(ej);
+    return s ? { ej, s } : null;
+  }
+
+  siguientePendiente(): number {
+    const i = this.ejercicios().findIndex((e, k) => k > this.paso() && !this.ejercicioHecho(e));
+    return i < 0 ? this.pasoPendiente() : i;
+  }
+
+  readonly cierre = signal<{ ej: EjercicioVM; s: SerieVM } | null>(null);
+
+  /** Con caritas y paso a paso, antes de la palomita se pregunta como salio. */
+  marcar(ej: EjercicioVM, s: SerieVM): void {
+    if (!s.hecho && this.modoPaso() && this.conCaras(ej) && ej.medida.rpe) this.cierre.set({ ej, s });
+    else this.toggleSerie(ej, s);
+  }
+
+  cerrarSerie(rpe: number): void {
+    const x = this.cierre();
+    this.cierre.set(null);
+    if (!x) return;
+    this.setRpe(x.s, rpe);
+    this.toggleSerie(x.ej, x.s);
+  }
+
+  /** La guia conto las repeticiones: quedan puestas y se cierra la serie. */
+  ritmoListo(reps: number): void {
+    const r = this.ritmo();
+    this.ritmo.set(null);
+    if (!r) return;
+    if (reps > 0) r.s.reps = reps;
+    this.guardarEnCurso();
+    if (reps > 0) this.marcar(r.ej, r.s);
+  }
+
+  readonly tema = signal<'light' | 'dark'>('light');
   // Avisos push: 'on' suscrito, 'off' no, 'instalar' = iPhone sin instalar la app
   // (Safari solo da push a apps en la pantalla de inicio), 'no' = sin soporte.
   readonly avisos = signal<'on' | 'off' | 'instalar' | 'no'>('off');
@@ -258,7 +388,6 @@ export class AppComponent implements OnInit, OnDestroy {
 
   // Historial (ultimas sesiones, desde el servidor)
   readonly mostrarHistorial = signal(false);
-  readonly mostrarProteina = signal(false);
   readonly cargandoHistorial = signal(false);
   readonly historial = signal<Array<{ fecha: string; items: Array<{ ejercicio: string; mejor: string }> }>>([]);
 
@@ -535,8 +664,9 @@ export class AppComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     // instalada en inicio: el body se desplaza, no la pagina (ver repararViewport)
     if (this.instalada) document.documentElement.classList.add('app-inicio');
-    const guardado = localStorage.getItem('tema');
-    this.aplicarTema(guardado === 'light' ? 'light' : 'dark');
+    const guardado = localStorage.getItem('apariencia');
+    if (history.state?.seccion) history.replaceState(null, '');   // al recargar se empieza en Hoy
+    this.aplicarTema(guardado === 'dark' ? 'dark' : 'light');
     this.cargarRacha();
 
     this.restaurarTimer();
@@ -765,9 +895,12 @@ export class AppComponent implements OnInit, OnDestroy {
     this.nombreDia.set(rutina.length ? rutina[0].nombre_dia : 'Descanso');
     this.ejercicios.set(this.agrupar(rutina));
     this.sesionMostrada = sesion;
+    const guardado = localStorage.getItem('modo-paso');
+    this.modoPaso.set(guardado ? guardado === '1' : this.planSuave());
     if (this.planSuave()) precargarGuias(rutina.map((x) => x.ejercicio));
     void this.prepararSesion();
     this.cargando.set(false);
+    if (!this.semanaLeida.hora) this.cargarSemana();      // la tira de dias de Hoy
   }
 
   /** La copia del plan en el telefono, para abrirlo sin conexion. */
@@ -784,6 +917,9 @@ export class AppComponent implements OnInit, OnDestroy {
     this.rutinaCompleta = this.ejercicios();
     this.recalcularProgreso();
     await this.restaurarEnCurso();
+    // se cerro a media sesion: se vuelve directo a ella
+    if (this.vista() === 'hoy' && this.progreso().hechas > 0 && !this.yaGuardadoHoy()) this.irA('entreno');
+    this.paso.set(this.pasoPendiente());
     this.ajustarDiaSuave();
     this.aplicarTiempo();
   }
@@ -920,9 +1056,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   // ----- Panel "Mi semana" -----
-  toggleSemana(): void {
-    this.mostrarSemana.update((v) => !v);
-    if (!this.mostrarSemana()) return;
+  private abrirSemana(): void {
     const { semana, hora } = this.semanaLeida;
     if (semana === fechaLocal(this.mondayActual()) && Date.now() - hora < 10 * 60000) this.reconstruirSemana();
     else this.cargarSemana();
@@ -931,11 +1065,11 @@ export class AppComponent implements OnInit, OnDestroy {
   private cargarSemana(): void {
     const semana = fechaLocal(this.mondayActual());
     // el hosting falla de vez en cuando con varias a la vez: se reintenta antes de rendirse
-    this.cargandoSemana.set(true);
-    forkJoin({
-      dias: forkJoin([1, 2, 3, 4, 5, 6, 7].map((s) => this.api.getRutinaHoy(this.fechaDeSesion(s)).pipe(retry({ count: 2, delay: 800 })))),
-      horario: this.api.getHorario(semana).pipe(retry({ count: 2, delay: 800 }))
-    }).subscribe({
+    this.cargandoSemana.set(!this.semana().length);
+    this.api.getSemana(semana).pipe(
+      retry({ count: 2, delay: 800 }),
+      map((r) => ({ dias: r.dias.map((rutina) => ({ rutina })), horario: r.horario }))
+    ).subscribe({
       next: ({ dias, horario }) => {
         this.nombresSesion = dias.map((r) => (r.rutina[0]?.nombre_dia ?? '—'));
         this.bloquesSesion = dias.map((r) => (r.rutina[0]?.bloque ?? ''));
@@ -945,7 +1079,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.cargandoSemana.set(false);
       },
       error: () => {
-        this.mensaje.set('No se pudo cargar la semana.');
+        if (this.vista() === 'semana') this.mensaje.set('No se pudo cargar la semana.');
         this.cargandoSemana.set(false);
       }
     });
@@ -1268,7 +1402,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private aplicarTema(t: 'light' | 'dark'): void {
     this.tema.set(t);
     document.documentElement.classList.toggle('theme-dark', t === 'dark');
-    localStorage.setItem('tema', t);
+    localStorage.setItem('apariencia', t);
   }
 
   toggleTema(): void {
@@ -1438,6 +1572,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   cartaAbierta(ej: EjercicioVM): boolean {
+    if (this.modoPaso()) return true;
     return ej.abierto ?? this.tocaAhora().includes(ej);
   }
 
@@ -1462,6 +1597,10 @@ export class AppComponent implements OnInit, OnDestroy {
   private alSiguiente(ej: EjercicioVM): void {
     if (!this.ejercicioHecho(ej)) return;
     ej.abierto = null;
+    if (this.modoPaso()) {
+      if (this.progreso().pct < 100) setTimeout(() => this.irAlPaso(this.siguientePendiente()), 700);
+      return;
+    }
     const sig = this.tocaAhora()[0];
     if (!sig) return;
     sig.abierto = null;
@@ -1517,8 +1656,11 @@ export class AppComponent implements OnInit, OnDestroy {
     return ej.tecnicas.some(esSuave);
   }
 
-  notaDe(ej: EjercicioVM, nota: string): string {
-    return this.conCaras(ej) ? conCaritas(nota) : nota;
+  /** En un plan suave la tecnica ya esta en la guia: de la nota solo queda lo que paso la vez anterior. */
+  notasDe(ej: EjercicioVM): string[] {
+    if (!this.conCaras(ej)) return ej.notasMotor;
+    const util = /^(Anterior|La vez pasada|Primera vez|Si al terminar|Semana ligera)/;
+    return ej.notasMotor.map((n) => conCaritas(n).split(/\. (?=[A-ZÁÉÍÓÚ])/).filter((x) => util.test(x)).join('. ').replace(/^Anterior:/, 'La vez pasada:')).filter(Boolean);
   }
 
   rpeTexto(rpe: number): string {
@@ -1655,6 +1797,10 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   // ----- Encuesta: agujetas al empezar, bombeo/carga/dolor al terminar -----
+  agujetasTodo(v: number): void {
+    for (const m of this.musculosHoy()) this.setAgujetas(m, v);
+  }
+
   setAgujetas(m: MuscleId, v: number): void {
     this.agujetas.update((a) => ({ ...a, [m]: v }));
     try {
@@ -1736,19 +1882,8 @@ export class AppComponent implements OnInit, OnDestroy {
     for (const e of cola) this.enviarFeedback(e.items, e.fecha);
   }
 
-  // ----- Proteina del dia -----
-  /** Panel Comida (proteina, peso, menu) oculto mientras se termina: quiza pase a
-   *  ser una app aparte. El codigo y los datos siguen; poner true lo vuelve a mostrar. */
-  readonly comidaVisible = false;
-  /** Copias de otras personas: Nutri vive en el mismo sitio y se abre desde aqui. */
+  /** Nutri vive en el mismo sitio y se abre desde aqui. */
   readonly otraApp = environment.otraApp;
-
-  toggleProteina(): void {
-    this.mostrarProteina.update((v) => !v);
-    if (this.mostrarProteina()) {
-      setTimeout(() => document.querySelector('app-proteina')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-    }
-  }
 
   // ----- Reloj (Amazfit -> Zepp -> Salud): importar la exportacion de Salud -----
   // El .zip se lee AQUI, en el telefono (salud.ts); al servidor solo suben los
@@ -1811,9 +1946,14 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   // ----- Historial (ultimas sesiones) -----
-  toggleHistorial(): void {
-    this.mostrarHistorial.update((v) => !v);
-    if (this.mostrarHistorial() && this.historial().length === 0) {
+  fechaBonita(iso: string): string {
+    const [a, m, d] = iso.split('-').map(Number);
+    return new Date(a, m - 1, d).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'short' });
+  }
+
+  private abrirHistorial(): void {
+    this.mostrarHistorial.set(true);
+    if (this.historial().length === 0) {
       this.cargandoHistorial.set(true);
       this.api.getHistorial(30).subscribe({
         next: (res) => {
@@ -1837,7 +1977,8 @@ export class AppComponent implements OnInit, OnDestroy {
       const peso = Number(s.peso_kg) || 0;
       const reps = Number(s.repeticiones) || 0;
       const e1rm = peso > 0 ? peso * (1 + Math.min(reps, 15) / 30) : reps;
-      const label = peso > 0 ? `${peso} kg × ${reps} @RPE ${Number(s.rpe) || '—'}` : `${reps} reps @RPE ${Number(s.rpe) || '—'}`;
+      const esfuerzo = this.planSuave() ? caritaDe(Number(s.rpe)).cara : `@RPE ${Number(s.rpe) || '—'}`;
+      const label = `${peso > 0 ? `${peso} kg × ${reps}` : `${reps} reps`} ${esfuerzo}`;
       if (!porFecha.has(fecha)) porFecha.set(fecha, new Map());
       const dia = porFecha.get(fecha)!;
       const prev = dia.get(s.ejercicio);
@@ -2175,7 +2316,8 @@ export class AppComponent implements OnInit, OnDestroy {
     if (serie.hecho) serie.abierta = false; // al completarla se pliega y pasa la siguiente
     this.recalcularProgreso();
     if (serie.hecho) {
-      if (!ej.medida.cardio) this.descansar(ej, serie);   // tras correr no hay "siguiente serie"
+      if (this.progreso().pct === 100) this.cancelarTimer();           // ya no hay serie que esperar
+      else if (!ej.medida.cardio) this.descansar(ej, serie);   // tras correr no hay "siguiente serie"
       this.fijarPantalla();
       this.marcarInicioSesion();
       this.autorregular(ej, serie);
@@ -2226,8 +2368,6 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   /** Anillo de progreso de la cabecera (r = 20 -> circunferencia 2*pi*20). */
-  readonly ringC = 2 * Math.PI * 20;
-  readonly ringOffset = computed(() => this.ringC * (1 - this.progreso().pct / 100));
 
   ejercicioHecho(ej: EjercicioVM): boolean {
     return ej.series.every((s) => s.hecho);
@@ -2419,9 +2559,9 @@ export class AppComponent implements OnInit, OnDestroy {
           this.mensaje.set(`✓ Entreno actualizado: ${res.inserted} series.`);
         } else if (prs.length) {
           this.celebrar();
-          this.mensaje.set(`🎉 ¡PR en ${prs.join(', ')}! Entreno guardado: ${res.inserted} series. Racha: ${this.racha()} dias.`);
+          this.mensaje.set(`🎉 ¡PR en ${prs.join(', ')}! Entreno guardado: ${res.inserted} series. Racha: ${this.racha()} ${this.racha() === 1 ? 'día' : 'días'}.`);
         } else {
-          this.mensaje.set(`✓ Entreno guardado: ${res.inserted} series. Racha: ${this.racha()} dias.`);
+          this.mensaje.set(`✓ Entreno guardado: ${res.inserted} series. Racha: ${this.racha()} ${this.racha() === 1 ? 'día' : 'días'}.`);
         }
         this.guardando.set(false);
         this.reenviarPendientes();

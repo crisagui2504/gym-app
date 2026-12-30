@@ -250,7 +250,7 @@ def _selectores_repetidos(css: str) -> set[str]:
 
 # repeticiones que ya existian y son refinamientos a proposito (revisadas)
 _CSS_PERMITIDOS = {"button", ".stepper", ".rpe-grid button", ".readiness-opts button", ".serie-top",
-                   ".ring-track", ".ring-fill", ".logo", ".alt-use", ".enc-omitir", ".enc-enviar"}
+                   ".alt-use", ".enc-omitir", ".enc-enviar"}
 _css_app = (pathlib.Path(dsh.__file__).resolve().parent.parent / "app" / "src" / "styles.css").read_text(encoding="utf-8")
 _nuevos = _selectores_repetidos(_css_app) - _CSS_PERMITIDOS
 check("ningun selector nuevo se define dos veces en app/src/styles.css", not _nuevos, str(sorted(_nuevos)))

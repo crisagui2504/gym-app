@@ -60,12 +60,30 @@ def toca_semanal(ahora: datetime) -> bool:
     return not (ahora.weekday() == 6 and ahora.hour < 22)
 
 
+def _menu_pedido() -> int:
+    """"Otro menu" desde el telefono (Perfil): se rehace de manana en adelante; lo de hoy y lo
+    que ya comiste se queda. Con un presupuesto nuevo, el tope completo rige desde el lunes."""
+    from config_usuario import cargar_config, guardar_config
+    if not cargar_config().get("rehacer_menu"):
+        return 0
+    import menu as mnu
+    import planificar as pl
+    lunes = pl.lunes_objetivo()
+    ya = mnu.descargar_menu(lunes)
+    hoy = (datetime.now().date() - lunes).days + 1
+    fijo = {k: v for k, v in mnu.recetas_de(ya).items() if k[0] <= hoy} if ya else {}
+    mnu.generar_y_publicar(semana_inicio=lunes, semilla=int(time.time()), conservar=fijo or None, fijar=max(0, hoy))
+    guardar_config({"rehacer_menu": None})
+    return 0
+
+
 def _auto() -> int:
     """Todo lo pendiente. Un fallo no detiene lo demas: la rutina va primero."""
     import exportar_local
     import recordatorio
     import respaldo_semanal
     tareas = [("datos", lambda: exportar_local.main()), ("recordatorio", recordatorio.main)]
+    tareas.append(("menu", _menu_pedido))
     if toca_semanal(datetime.now()):
         tareas.insert(0, ("rutina", respaldo_semanal.main))
     fallas: list[str] = []

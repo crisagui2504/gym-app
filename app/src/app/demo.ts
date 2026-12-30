@@ -1,11 +1,11 @@
 import { Injectable, signal } from '@angular/core';
-import { Observable, from, of } from 'rxjs';
+import { Observable, forkJoin, from, of } from 'rxjs';
 import { delay, map } from 'rxjs/operators';
 import { environment } from '../environments/environment';
 import { fechaLocal } from './entreno-data';
 import type { CambioFila } from './accesorios';
 import type { DiaReloj, EntrenoReloj } from './salud';
-import type { CheckinResponse, EjercicioPlan, FeedbackItem, HistorialResponse, HorarioResponse, MenuSemana, NutricionResponse, Pesaje, RutinaHoyResponse, SeriePayload } from './rutina-api.service';
+import type { AjustesTelefono, CheckinResponse, EjercicioPlan, FeedbackItem, HistorialResponse, HorarioResponse, MenuSemana, NutricionResponse, Pesaje, RutinaHoyResponse, SemanaResponse, SeriePayload } from './rutina-api.service';
 
 /**
  * MODO DEMO (oculto): para ensenar la app sin tocar NADA real.
@@ -322,6 +322,22 @@ export class DemoApiService {
       ok: true, semana_inicio: semanaInicio, orden: this.horarioDemo,
       originales: this.filasDemo(e, false).filter((f) => this.cambiosDemo.some((c) => c.id === f.id))
     })));
+  }
+
+  getSemana(semanaInicio: string): Observable<SemanaResponse> {
+    const [a, m, d] = semanaInicio.split('-').map(Number);
+    return forkJoin({
+      dias: forkJoin([0, 1, 2, 3, 4, 5, 6].map((i) => this.getRutinaHoy(new Date(a, m - 1, d + i)).pipe(map((r) => r.rutina)))),
+      horario: this.getHorario(semanaInicio)
+    }).pipe(map((x) => ({ ok: true, semana_inicio: semanaInicio, ...x })));
+  }
+
+  getAjustes(): Observable<AjustesTelefono> {
+    return of({ menu_presupuesto: 700, menu_adultos: 1, duracion_min: 75 });
+  }
+
+  guardarAjustes(): Observable<{ ok: boolean }> {
+    return of({ ok: true });
   }
 
   guardarHorario(semanaInicio: string, orden: number[] | null, cambios?: CambioFila[]): Observable<HorarioResponse> {

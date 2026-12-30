@@ -1,25 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <radialGradient id="lima" cx="1" cy="0" r="1">
-      <stop offset="0" stop-color="#aaff00"/>
-      <stop offset="0.45" stop-color="#aaff00" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="violeta" cx="0" cy="1" r="1.1">
-      <stop offset="0" stop-color="#5920ff"/>
-      <stop offset="0.6" stop-color="#5920ff" stop-opacity="0"/>
-    </radialGradient>
-    <clipPath id="borde"><rect width="512" height="512" rx="112"/></clipPath>
-  </defs>
-  <g clip-path="url(#borde)">
-    <rect width="512" height="512" fill="#0c0c10"/>
-    <rect width="512" height="512" fill="url(#violeta)"/>
-    <rect width="512" height="512" fill="url(#lima)"/>
-  </g>
-  <g transform="rotate(-35 256 256)">
-    <rect x="96" y="234" width="320" height="44" rx="22" fill="#ffffff"/>
-    <rect x="118" y="164" width="52" height="184" rx="26" fill="#ffffff"/>
-    <rect x="342" y="164" width="52" height="184" rx="26" fill="#ffffff"/>
-    <rect x="62" y="196" width="40" height="120" rx="20" fill="#aaff00"/>
-    <rect x="410" y="196" width="40" height="120" rx="20" fill="#aaff00"/>
+  <rect width="512" height="512" rx="112" fill="#a6d65f"/>
+  <g transform="rotate(-35 256 256)" fill="#111418">
+    <rect x="106" y="236" width="300" height="40" rx="20"/>
+    <rect x="128" y="170" width="50" height="172" rx="25"/>
+    <rect x="334" y="170" width="50" height="172" rx="25"/>
+    <rect x="76" y="200" width="38" height="112" rx="19"/>
+    <rect x="398" y="200" width="38" height="112" rx="19"/>
   </g>
 </svg>

@@ -91,6 +91,19 @@ check("sube una placa (2.5 kg) y no mas", len(nuevas) == 21 and {f["semana_inici
       sorted({(f["ejercicio"], f["peso_sugerido"]) for f in nuevas})[:6])
 r = correr("nube.py", "rehacer")
 check("rehacer la semana a peticion", r.returncode == 0 and "OK" in r.stdout, r.stdout + r.stderr[-500:])
+
+print("\n== Pide otro menu desde el telefono ==")
+menu_de = lambda: s.pide("get_menu", params={"fecha": hoy.isoformat()})[1]["menu"]  # noqa: E731
+platos = lambda m: [[c.get("receta") for c in d["comidas"]] for d in m["dias"]]  # noqa: E731
+antes = platos(menu_de())
+e, _ = s.pide("guardar_ajustes", "POST", json={"ajustes": {"menu_presupuesto": 650}, "rehacer_menu": True})
+r = correr("nube.py", "auto")
+despues, cfg, d = platos(menu_de()), s.config(), hoy.weekday() + 1
+check("lo de hoy se queda y lo de manana cambia", e == 200 and r.returncode == 0 and antes[:d] == despues[:d] and (d == 7 or antes[d:] != despues[d:]), [d, r.returncode, [(i + 1, a, b) for i, (a, b) in enumerate(zip(antes, despues)) if i < d and a != b]])
+check("el pedido se cumple una sola vez y el resto de su config sigue", not cfg.get("rehacer_menu") and cfg["menu_presupuesto"] == 650 and cfg["cuidados"] == PERSONA["cuidados"], cfg)
+r = correr("nube.py", "auto")
+check("la siguiente hora ya no lo toca", r.returncode == 0 and platos(menu_de()) == despues)
+
 r = correr("nube.py", "recordatorio")
 check("el recordatorio no truena sin avisos activados", r.returncode == 0, r.stdout + r.stderr[-500:])
 

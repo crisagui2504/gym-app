@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { CARITAS, caritaDe, conCaritas, alternativasDe, calentamientoDe, delMotor, esSuave, explicacionTecnica, rpeMaxDe, rpeObjetivoDe } from '../src/app/entreno-data';
 import { GUIAS, imagenDe } from '../src/app/guia-ejercicio';
+import { FASES, momento } from '../src/app/ritmo';
 import { claveApi, limpiarClave, pideClave } from '../src/app/acceso';
 
 const fallas: string[] = [];
@@ -46,6 +47,11 @@ check('las notas del motor salen con carita', conCaritas('Anterior: 10 kg x 15 @
 console.log('\n== Entrar con clave ==');
 check('perdona espacios, mayusculas, acentos y guiones del teclado', ['Mango-Tren-Lago-83', 'mángo-trén-lago-83', ' mango - tren - lago - 83 ', 'mango tren lago 83', 'mango–tren—lago-83'].every((x) => limpiarClave(x) === 'mango-tren-lago-83'));
 check('la app de siempre trae su clave y no la pide', !!claveApi() && !pideClave());
+
+console.log('\n== Guia de ritmo ==');
+const enFase = (t: number) => { const m = momento(t); return 'fase' in m ? `${FASES[m.fase].id} ${m.queda} ${m.reps}` : `prepara ${m.prepara}`; };
+check('cuenta 4, fuerza 2, pausa 1, regresa 3 y suma una repeticion', [0, 3.9, 4, 5.9, 6, 7, 9.9, 10].map(enFase).join() === 'prepara 4,prepara 1,fuerza 2 0,fuerza 1 0,pausa 1 0,regresa 3 0,regresa 1 0,fuerza 2 1', [0, 3.9, 4, 5.9, 6, 7, 9.9, 10].map(enFase).join());
+check('nunca pide aguantar el aire', FASES.every((f) => !/aguanta|conten/i.test(f.aire)) && /suelta/i.test(FASES[0].aire));
 
 console.log(fallas.length ? `\nRESULTADO: ${fallas.length} pruebas FALLARON: ${fallas.join('; ')}` : '\nRESULTADO: todas las pruebas pasaron.');
 process.exit(fallas.length ? 1 : 0);

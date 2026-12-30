@@ -593,6 +593,16 @@ for _aj in (150, -150):
           (_mc["kcal_prom"] - _m0["kcal_prom"]) * _aj > 0 and abs(_mc["kcal_prom"] - _mc["meta"]["kcal"]) <= 0.04 * _mc["meta"]["kcal"],
           f"{_m0['kcal_prom']} -> {_mc['kcal_prom']} (meta {_mc['meta']['kcal']})")
 
+# "Quiero otro menu" desde el telefono: lo de hoy ya esta cocinado, aunque ya no cuadre con nada
+_suave = {"enfoque": "recomposicion", "sexo": "mujer", "edad": 47, "estatura_cm": 162, "actividad": "sedentaria",
+          "peso_corporal": 88, "cuidados": ["presion"], "menu_presupuesto": 600}
+_f0 = mnu.recetas_de(mnu.generar_menu(_CB, LUN))
+_hasta3 = {k: v for k, v in _f0.items() if k[0] <= 3}
+_f1 = mnu.recetas_de(mnu.generar_menu({**_suave, "menu_excluir": ["pollo"]}, LUN, 5, conservar=_hasta3, fijar=3))
+check("al pedir otro menu, lo de hoy y lo de antes no cambia ni con otra dieta",
+      all(_f1[k] == v for k, v in _hasta3.items()), str([(k, v, _f1[k]) for k, v in _hasta3.items() if _f1[k] != v]))
+check("y lo que falta si cambia", sum(_f1.get(k) != v for k, v in _f0.items() if k[0] > 4) >= 8)
+
 print("\n== Barrido: 4 enfoques x 3 pesos x 7 dietas (x 3 enfasis en las 3 de siempre) ==")
 _salida, _ = BARRIDO.communicate(timeout=900)
 _barr = json.loads(_salida)

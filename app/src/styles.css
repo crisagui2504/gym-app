@@ -1,75 +1,63 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   GymTracker — estructura "Atleta" + lenguaje visual del tablero de referencia
-   del usuario (paleta, tipografias y degradado aurora; NO su logo ni su nombre,
-   que son marca registrada). Colores medidos en los pixeles de la imagen: la
-   segunda muestra violeta venia rotulada #7D51FE y en realidad es #5920FF.
-     Violeta #7D51FE · Violeta intenso #5920FF · Lima #AAFF00 · Verde #7AB800
-     Negro #141414 · Gris #333333 · Blanco #FFFFFF · Gris claro #F2F2F3
-   Reglas de color: LIMA = lo que hay que hacer ahora (guardar, check, serie
-   activa); VIOLETA = estructura e identidad (bloque, segmentos, anillo).
-   Tipografias: Anton (display, numeros grandes) + Encode Sans (texto).
-   Pensado para iPhone en InfinityFree: estatico, degradados CSS (baratos), sin
-   backdrop-filter ni blur, zonas tactiles >= 44 px.
+   GymTracker: mismo lenguaje que Nutri (app/nutri/styles.css), claro y redondo.
+   Reglas de color: LIMA = lo que hay que hacer ahora (empezar, palomita, guardar);
+   TINTA = barra de abajo y descanso; lo demas, tarjetas blancas sobre gris claro.
+   Letra normal (nada en mayusculas), 13 px minimo y zonas tactiles >= 44 px.
+   Estatico: sin backdrop-filter ni blur.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* ── Tokens: tema CLARO ─────────────────────────────────────────────────────── */
+/* ── Tokens: tema CLARO (por defecto) ───────────────────────────────────────── */
 :root {
-  --font-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
-  --font-body: 'Encode Sans', -apple-system, 'Segoe UI', system-ui, sans-serif;
-  --bg: #f2f2f3;            /* Gris claro */
-  --card: #ffffff;          /* Blanco */
-  --card-2: #ebebed;
-  --line: #e0e0e4;
-  --text: #141414;          /* Negro */
-  --muted: #5c5c66;
-  --accent: #aaff00;        /* Lima: solo como RELLENO sobre claro */
-  --accent-soft: #7ab800;   /* Verde */
-  --accent-ink: #5920ff;    /* sobre claro el texto de acento es el violeta intenso */
-  --accent-tint: rgba(170, 255, 0, 0.32);
-  --on-accent: #141414;
-  --violet: #7d51fe;
-  --violet-2: #5920ff;
-  --violet-ink: #5920ff;
-  --violet-tint: rgba(125, 81, 254, 0.12);
-  --danger: #e5484d;
-  --shadow: 0 1px 2px rgba(20, 20, 20, 0.06);
-  /* aurora: violeta abajo-izquierda, lima arriba-derecha, negro en medio */
-  --aurora:
-    radial-gradient(120% 130% at 105% -10%, rgba(170, 255, 0, 0.9) 0%, rgba(170, 255, 0, 0) 42%),
-    radial-gradient(110% 130% at -5% 110%, #5920ff 0%, rgba(89, 32, 255, 0) 58%),
-    radial-gradient(90% 100% at 10% -10%, rgba(125, 81, 254, 0.85) 0%, rgba(125, 81, 254, 0) 52%),
-    #0c0c10;
+  --font-body: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --bg: #f2f3f5;
+  --card: #ffffff;
+  --card-2: #f0f1f4;
+  --line: #e6e8ec;
+  --text: #111418;
+  --muted: #5f6672;
+  --accent: #a6d65f;        /* lima: solo como RELLENO */
+  --accent-soft: #7fb23a;
+  --accent-ink: #41690f;    /* el lima como TEXTO */
+  --accent-tint: #e6f5d3;
+  --on-accent: #111418;
+  --violet: #8f7be8;
+  --violet-2: #7a64dc;
+  --violet-ink: #5b45b8;
+  --violet-tint: #ece7ff;
+  --pastel-naranja: #ffe7c7;
+  --danger: #d93f45;
+  --shadow: 0 2px 10px rgba(17, 20, 24, 0.05);
+  --fuerte: #111418;        /* fondo de alto contraste, con texto blanco */
   /* mapa muscular (lo lee muscle-map.component) */
-  --map-base: #e0e0e4;
-  --map-off: #c9c9d0;
-  --map-on: #7d51fe;
-  --map-cap: #5c5c66;
+  --map-base: #e3e5ea;
+  --map-off: #cdd1d8;
+  --map-on: #7fb23a;
+  --map-cap: #5f6672;
   color-scheme: light;
 }
 
-/* ── Tokens: tema OSCURO (por defecto) ──────────────────────────────────────── */
+/* ── Tokens: tema OSCURO (se elige en Perfil) ───────────────────────────────── */
 html.theme-dark {
-  --bg: #141414;            /* Negro */
-  --card: #1e1e1e;
-  --card-2: #2a2a2a;
-  --line: #333333;          /* Gris */
-  --text: #ffffff;          /* Blanco */
-  --muted: #a3a3ab;
-  --accent: #aaff00;
-  --accent-soft: #7ab800;
-  --accent-ink: #aaff00;
-  --accent-tint: rgba(170, 255, 0, 0.12);
-  --on-accent: #141414;
-  --violet: #7d51fe;
-  --violet-2: #5920ff;
-  --violet-ink: #ad94ff;    /* el violeta como TEXTO sobre negro, aclarado para contraste */
-  --violet-tint: rgba(125, 81, 254, 0.2);
-  --danger: #ff6b6b;
+  --bg: #111418;
+  --card: #1c2026;
+  --card-2: #282d35;
+  --line: #303640;
+  --text: #f5f6f8;
+  --muted: #a4abb6;
+  --accent: #a6d65f;
+  --accent-ink: #bfe685;
+  --accent-tint: #2b3a1a;
+  --on-accent: #111418;
+  --violet-ink: #c9b8ff;
+  --violet-tint: #2c2745;
+  --pastel-naranja: #45351f;
+  --danger: #ff7b80;
   --shadow: none;
-  --map-base: #2a2a2a;
-  --map-off: #3d3d44;
-  --map-on: #aaff00;
-  --map-cap: #a3a3ab;
+  --fuerte: #2b313b;
+  --map-base: #282d35;
+  --map-off: #3c434e;
+  --map-on: #a6d65f;
+  --map-cap: #a4abb6;
   color-scheme: dark;
 }
 
@@ -108,7 +96,6 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
-  font-synthesis: none;   /* Anton tiene un solo peso: nada de negrita falsa */
   font-size: 15px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
@@ -150,7 +137,7 @@ button:disabled {
 .shell {
   width: min(640px, 100%);
   margin: 0 auto;
-  padding: 6px 14px calc(104px + env(safe-area-inset-bottom));
+  padding: 6px 14px calc(118px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -159,18 +146,16 @@ button:disabled {
 .panel,
 .panel-strong {
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  border: 0;
+  border-radius: 26px;
   padding: 16px;
   box-shadow: var(--shadow);
 }
 
 .section-label {
   margin: 14px 0 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--accent-ink);
 }
 
@@ -187,7 +172,7 @@ button:disabled {
   border-radius: 999px;
   background: var(--card-2);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -198,7 +183,7 @@ button:disabled {
   height: 15px;
   border-radius: 50%;
   border: 1px solid currentColor;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   opacity: 0.7;
 }
@@ -228,70 +213,48 @@ button:disabled {
   border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
 }
 
-/* ── Cabecera: anillo de progreso + día ─────────────────────────────────────── */
+/* ── Cabecera ───────────────────────────────────────────────────────────────── */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 10;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   margin: 0 -14px;
-  padding: 12px 14px 12px;
+  padding: 12px 14px;
   background: var(--bg);
 }
 
-.ring-wrap {
-  position: relative;
-  flex-shrink: 0;
-  width: 58px;
-  height: 58px;
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  font-size: 24px;
 }
 
-.ring {
-  width: 58px;
-  height: 58px;
-  transform: rotate(-90deg);
+.avatar.volver {
+  background: var(--card);
+  box-shadow: var(--shadow);
 }
 
-.ring-track,
-.ring-fill {
+.avatar svg {
+  width: 24px;
+  height: 24px;
   fill: none;
-  stroke-width: 5;
-}
-
-.ring-track {
-  stroke: var(--violet-tint);
-}
-
-.ring-fill {
-  stroke: url(#ringGrad);
+  stroke: currentColor;
+  stroke-width: 2.4;
   stroke-linecap: round;
-  transition: stroke-dashoffset 0.45s ease;
-}
-
-.ring-pct {
-  position: absolute;
-  inset: 0;
-  display: flex;              /* en fila: con grid el "%" caia debajo del numero */
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.ring-pct small {
-  font-size: 9px;
-  margin-left: 1px;
-}
-
-.ring-wrap.completo .ring-track {
-  stroke: var(--accent-tint);
+  stroke-linejoin: round;
 }
 
 .brand {
@@ -299,40 +262,43 @@ button:disabled {
   min-width: 0;
 }
 
-.logo {
-  display: block;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.saludo {
+  margin: 0;
+  font-size: 14px;
   color: var(--muted);
 }
 
-.logo strong {
-  color: var(--accent-ink);
+.dia {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.15;
   font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
-.dia {
-  margin: 1px 0 0;
-  font-size: 30px;
-  line-height: 1.02;
-  font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-  /* en mayusculas condensadas "TORSO C - PECHO/DORSAL" no cabe en una linea:
-     se permiten dos antes de recortar, en vez de cortar a media palabra */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.en-entreno .dia {
+  font-size: 19px;
+}
+
+.avance {
+  flex-basis: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
   overflow: hidden;
+}
+
+.avance i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s ease;
 }
 
 .sub {
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -352,8 +318,8 @@ button:disabled {
 
 /* ── Readiness ──────────────────────────────────────────────────────────────── */
 .readiness-q {
-  margin: 0 0 10px;
-  font-size: 15px;
+  margin: 0;
+  font-size: 17px;
   font-weight: 800;
 }
 
@@ -394,9 +360,6 @@ button:disabled {
 
 .week-head strong {
   font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
 }
 
 .week-reset {
@@ -404,7 +367,7 @@ button:disabled {
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -447,10 +410,8 @@ button:disabled {
 }
 
 .week-dia {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -461,9 +422,6 @@ button:disabled {
 .week-sesion {
   font-size: 14px;
   font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .rest-here-btn {
@@ -472,7 +430,7 @@ button:disabled {
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -491,7 +449,7 @@ button:disabled {
   border: 1px solid var(--line);
   background: var(--card);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   pointer-events: none;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
@@ -519,7 +477,7 @@ button:disabled {
   border: 1px solid var(--accent);
   background: var(--card);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
@@ -590,7 +548,7 @@ button:disabled {
   justify-content: flex-end;
   gap: 6px;
   flex-shrink: 0;
-  max-width: 55%;
+  max-width: 45%;
 }
 
 .week-aqui {
@@ -600,13 +558,13 @@ button:disabled {
 }
 
 .week-aviso {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--danger);
 }
 
 .week-nota {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -618,15 +576,6 @@ button:disabled {
   outline: 2px dashed var(--accent);
 }
 
-.week-rest-tag {
-  flex-shrink: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--accent-tint);
-  color: var(--accent-ink);
-  font-size: 11px;
-  font-weight: 800;
-}
 
 .hist-day + .hist-day {
   margin-top: 12px;
@@ -634,10 +583,8 @@ button:disabled {
 
 .hist-fecha {
   margin: 0 0 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--accent-ink);
 }
 
@@ -685,11 +632,8 @@ button:disabled {
   border-radius: 12px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
 }
 
 .warmup-title {
@@ -704,7 +648,7 @@ button:disabled {
 }
 
 .warmup-title small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -743,9 +687,8 @@ button:disabled {
   width: 36px;
   height: 22px;
   border-radius: 999px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.04em;
 }
 
 .dot.mov {
@@ -784,7 +727,7 @@ button:disabled {
 
 .rs-label {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -792,15 +735,12 @@ button:disabled {
   margin: 2px 0 0;
   font-size: 26px;
   font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
 
 .rs-reps {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -809,7 +749,7 @@ button:disabled {
   text-align: center;
   padding: 32px 20px;
   border: 0;
-  background: var(--aurora);
+  background: var(--fuerte);
   color: #ffffff;
 }
 
@@ -820,12 +760,8 @@ button:disabled {
 
 .rest-day h2 {
   margin: 12px 0 8px;
-  font-size: 38px;
+  font-size: 26px;
   font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
 }
 
 .rest-day p {
@@ -850,16 +786,15 @@ button:disabled {
 .exercise-card {
   scroll-margin-top: 84px;          /* al pasar al siguiente, que no quede bajo la barra de arriba */
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 22px;
+  border: 0;
+  border-radius: 26px;
   padding: 16px;
   box-shadow: var(--shadow);
 }
 
 /* la tarjeta en curso (la primera sin terminar) se marca con el borde lima */
 .exercise-card:not(.done):has(.serie.activa) {
-  border-color: var(--violet);
-  border-width: 1.5px;
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .exercise-card.done {
@@ -891,21 +826,16 @@ button:disabled {
   border-radius: 999px;
   background: var(--violet-tint);
   color: var(--violet-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .card-title h2 {
   margin: 0;
-  font-size: 26px;
-  line-height: 1.15;
+  font-size: 23px;
+  line-height: 1.2;
   font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.02em;
 }
 
 /* HERO: la siguiente serie en grande, legible a un metro */
@@ -943,7 +873,7 @@ button:disabled {
   border-radius: 999px;
   background: var(--card-2);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -991,7 +921,7 @@ button:disabled {
   border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
 }
 
@@ -1096,10 +1026,8 @@ button:disabled {
 .campo label {
   display: block;
   margin-bottom: 5px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -1136,7 +1064,6 @@ button:disabled {
   text-align: center;
   font-size: 20px;
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
   outline: none;
   -moz-appearance: textfield;
   appearance: textfield;
@@ -1154,7 +1081,7 @@ button:disabled {
   border-radius: 12px;
   border: 1px dashed var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -1173,15 +1100,14 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.06em;
   color: var(--accent-ink);
 }
 
 .rpe-target {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -1210,7 +1136,7 @@ button:disabled {
 
 .rpe-sig {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -1252,7 +1178,7 @@ button:disabled {
 }
 
 .caras button small {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -1262,71 +1188,173 @@ button:disabled {
   color: var(--on-accent);
 }
 
-/* ── Barra de acciones inferior (zona del pulgar) ───────────────────────────── */
+/* ── Barra de abajo (zona del pulgar) ───────────────────────────────────────── */
 .actionbar {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-  background: var(--bg);
-  border-top: 1px solid var(--line);
+  padding: 18px 12px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--bg) 45%);
+  pointer-events: none;
 }
 
-.ab-icon {
+.ab-pildora {
+  width: min(420px, 100%);
+  margin: 0 auto;
+  pointer-events: auto;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 999px;
+  background: var(--fuerte);
+  box-shadow: 0 12px 30px rgba(17, 20, 24, 0.25);
+}
+
+.ab-pildora button,
+.ab-pildora a {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  width: 52px;      /* 4 iconos + Guardar caben en 375 px */
-  min-height: 52px;
-  border-radius: 14px;
-  color: var(--muted);
+  gap: 2px;
+  min-height: 48px;
+  border-radius: 999px;
+  color: #aab0ba;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
-.ab-icon svg {
+.ab-pildora svg {
   width: 22px;
   height: 22px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.ab-icon small {
-  font-size: 10px;
-  font-weight: 700;
+.ab-pildora button.on {
+  color: #ffffff;
 }
 
-.ab-icon.on {
-  color: var(--accent-ink);
-  background: var(--accent-tint);
+.ab-pildora .ab-entreno {
+  justify-self: center;
+  width: 58px;
+  height: 58px;
+  margin-top: -14px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ab-entreno svg {
+  width: 28px;
+  height: 28px;
+  fill: currentColor;
+}
+
+.ab-pasos {
+  width: min(420px, 100%);
+  margin: 0 auto;
+  pointer-events: auto;
+  display: flex;
+  gap: 10px;
+}
+
+.ab-atras {
+  min-width: 104px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .ab-save {
   flex: 1;
-  min-height: 52px;
-  margin-left: 4px;
-  border-radius: 16px;
+  min-height: 58px;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
+}
+
+/* a medias se puede guardar, pero lo que toca es seguir */
+.ab-save.tenue {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 4px 16px rgba(17, 20, 24, 0.12);
 }
 
 .ab-save.done {
-  background: var(--card-2);
+  background: var(--card);
   color: var(--accent-ink);
+}
+
+/* ── Un ejercicio a la vez ──────────────────────────────────────────────────── */
+.paso-cual {
+  margin: 4px 0 -4px 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.paso-salidas {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.paso-salidas button {
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.cierre h3 {
+  margin: 0 0 10px;
+  text-align: center;
+}
+
+.cierre .stepper {
+  grid-template-columns: 64px 1fr 64px;
+  height: 68px;
+  margin-bottom: 20px;
+}
+
+.cierre .stepper input {
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.cierre .caras button {
+  min-height: 84px;
+}
+
+.cierre .caras button span {
+  font-size: 34px;
+}
+
+.ritmo-abrir {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--violet-tint);
+  color: var(--violet-ink);
+  font-size: 15px;
+  font-weight: 800;
 }
 
 /* ── Cronómetro de descanso ─────────────────────────────────────────────────── */
@@ -1335,12 +1363,12 @@ button:disabled {
   left: 50%;
   transform: translateX(-50%);
   /* flota justo encima de la barra de acciones */
-  bottom: calc(env(safe-area-inset-bottom) + 80px);
+  bottom: calc(env(safe-area-inset-bottom) + 92px);
   width: min(600px, calc(100% - 20px));
   z-index: 50;
   border-radius: 18px;
   overflow: hidden;
-  background: var(--aurora);
+  background: var(--fuerte);
   color: #ffffff;
   border: 0;
   box-shadow: 0 10px 30px rgba(20, 20, 20, 0.4);
@@ -1371,16 +1399,13 @@ button:disabled {
   font-size: 44px;
   line-height: 1;
   font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
 }
 
 .timer-name {
   margin-top: 3px;
-  font-size: 12px;
+  font-size: 13px;
   color: rgba(255, 255, 255, 0.8);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1442,9 +1467,6 @@ button:disabled {
   margin: 0;
   font-size: 20px;
   font-weight: 800;
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
 }
 
 .modal-x {
@@ -1516,15 +1538,13 @@ button:disabled {
   align-items: center;
   gap: 5px;
   margin: -2px 0 10px;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .discos-lbl {
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted);
   margin-right: 2px;
 }
@@ -1594,15 +1614,11 @@ button:disabled {
 
 .rs-discos {
   margin: 4px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--violet-ink);
 }
 
-.sub-lock {
-  color: var(--accent-ink);
-  font-weight: 700;
-}
 
 /* ── Encuesta de la sesion ──────────────────────────────────────────────────── */
 .enc-bloque {
@@ -1624,7 +1640,7 @@ button:disabled {
 }
 
 .enc-musc {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -1641,7 +1657,7 @@ button:disabled {
   padding: 4px 6px;
   border-radius: 11px;
   background: var(--card-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.15;
   touch-action: manipulation;
@@ -1666,10 +1682,8 @@ button:disabled {
 
 .enc-titulo {
   margin: 12px 0 4px;
-  font-family: var(--font-display);
-  font-size: 18px;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  font-size: 17px;
+  font-weight: 800;
 }
 
 .enc-musculo .enc-titulo {
@@ -1678,7 +1692,7 @@ button:disabled {
 
 .enc-ayuda {
   margin: 0 0 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -1734,10 +1748,8 @@ button:disabled {
 .coach-lbl {
   display: block;
   margin-bottom: 2px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--violet-ink);
 }
 
@@ -1747,7 +1759,7 @@ button:disabled {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   color: var(--text);
 }
@@ -1788,35 +1800,8 @@ button:disabled {
 }
 
 /* ── Campana de avisos push (cabecera) ──────────────────────────────────────── */
-.bell {
-  flex-shrink: 0;
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--card);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  cursor: pointer;
-  touch-action: manipulation;
-}
 
-.bell svg {
-  width: 19px;
-  height: 19px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 
-.bell.on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
 
 /* ── Mapa de recuperacion (dentro de la tarjeta de descanso / deporte) ───────── */
 .recup {
@@ -1847,7 +1832,7 @@ button:disabled {
 .rest-day .recup-lista p {
   margin: 0 0 6px;
   max-width: none;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.4;
   color: #ffffff;
 }
@@ -1868,7 +1853,7 @@ button:disabled {
 .rest-day .recup-nota {
   margin: 10px 0 0;
   max-width: none;
-  font-size: 11.5px;
+  font-size: 12px;
   color: rgba(255, 255, 255, 0.65);
 }
 
@@ -1879,7 +1864,7 @@ button:disabled {
   border-radius: 12px;
   background: var(--accent-tint);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -1905,19 +1890,19 @@ button:disabled {
   place-items: center;
   padding: 12px 6px;
   border-radius: 14px;
-  background: var(--aurora);
+  background: var(--fuerte);
   color: #ffffff;
 }
 
 .res-num {
-  font-family: var(--font-display);
-  font-size: 30px;
+  font-size: 26px;
+  font-weight: 800;
   line-height: 1;
 }
 
 .res-kpi small {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   opacity: 0.85;
 }
@@ -1932,7 +1917,7 @@ button:disabled {
 .res-nota,
 .res-leyenda {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -2101,16 +2086,14 @@ body.teclado .timer {
   border-radius: 999px;
   background: var(--violet);
   color: #ffffff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 .demo-txt {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -2120,7 +2103,7 @@ body.teclado .timer {
   border-radius: 999px;
   background: var(--card);
   border: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -2136,7 +2119,7 @@ body.teclado .timer {
   min-height: 34px;
   border-radius: 10px;
   background: var(--card);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
@@ -2157,10 +2140,8 @@ body.teclado .timer {
 }
 
 .demo-tipo span {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--muted);
 }
 
@@ -2188,7 +2169,7 @@ body.teclado .timer {
   min-height: 32px;
   border-radius: 10px;
   background: var(--card);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
@@ -2201,7 +2182,7 @@ body.teclado .timer {
 
 .demo-nota {
   margin: 6px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -2224,10 +2205,7 @@ body.teclado .timer {
 }
 
 .prot-head strong {
-  font-family: var(--font-display);
-  font-weight: 400;
   font-size: 16px;
-  text-transform: uppercase;
 }
 
 .prot-total {
@@ -2285,7 +2263,7 @@ body.teclado .timer {
   border-radius: 999px;
   background: var(--accent-tint);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   touch-action: manipulation;
 }
@@ -2340,7 +2318,7 @@ body.teclado .timer {
 
 .prot-por {
   grid-area: por;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -2353,7 +2331,7 @@ body.teclado .timer {
 
 .prot-nota {
   margin: 10px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -2405,7 +2383,7 @@ body.teclado .timer {
   border-radius: 10px;
   background: var(--card);
   border: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   touch-action: manipulation;
 }
@@ -2418,7 +2396,7 @@ body.teclado .timer {
 
 .menu-dia-tot {
   margin: 0 0 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -2429,10 +2407,8 @@ body.teclado .timer {
 }
 
 .menu-t {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--accent-ink);
 }
 
@@ -2445,19 +2421,19 @@ body.teclado .timer {
 }
 
 .menu-nom small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
 .menu-ing {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
 .menu-como {
   margin: 4px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   font-style: italic;
   color: var(--muted);
 }
@@ -2481,7 +2457,7 @@ body.teclado .timer {
   gap: 8px;
   padding: 6px 0;
   border-top: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .menu-li span:nth-child(2) {
@@ -2499,7 +2475,7 @@ body.teclado .timer {
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--card);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   touch-action: manipulation;
 }
@@ -2534,7 +2510,7 @@ body.teclado .timer {
 
 .creatina-fila small {
   grid-column: 1 / -1;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--accent-ink);
 }
 
@@ -2577,7 +2553,7 @@ body.teclado .timer {
   border: 1px dashed var(--line);
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   touch-action: manipulation;
 }
@@ -2588,7 +2564,7 @@ body.teclado .timer {
   border: 1px dashed var(--line);
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   touch-action: manipulation;
 }
@@ -2605,7 +2581,7 @@ body.teclado .timer {
 
 .menu-fav {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--danger);
 }
@@ -2618,7 +2594,7 @@ body.teclado .timer {
 
 .menu-ideas-nota {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -2639,13 +2615,13 @@ body.teclado .timer {
 }
 
 .menu-ideas small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
 .menu-sal {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--accent);
 }
 
@@ -2662,7 +2638,7 @@ body.teclado .timer {
 .menu-cocina ul {
   margin: 4px 0 0;
   padding-left: 18px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 button.menu-li {
@@ -2685,7 +2661,7 @@ button.menu-li.tengo span {
 }
 
 .lista-acciones small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--accent-ink);
 }
 
@@ -2696,7 +2672,7 @@ button.menu-li.tengo span {
 
 .menu-extra p {
   margin: 0 0 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -2708,7 +2684,7 @@ button.menu-li.tengo span {
 .menu-extra small {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ── Comida: peso de hoy (la bascula pilota las calorias del motor) ─────────── */
@@ -2760,13 +2736,13 @@ button.menu-li.tengo span {
 
 .peso-dia-msg {
   margin: 6px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--accent-ink);
 }
 
 .peso-dia-tend {
   margin: 6px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -2777,7 +2753,7 @@ button.menu-li.tengo span {
 /* ── Sesion de hoy: superserie del modo 30/45 min, aproximacion y tramos extra ── */
 .pareja {
   margin: 4px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--violet-ink);
   line-height: 1.35;
@@ -2809,14 +2785,14 @@ button.menu-li.tengo span {
 
 .tramos-lbl {
   flex-basis: 100%;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   color: var(--violet-ink);
 }
 
 .tramos small {
   flex-basis: 100%;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
 }
@@ -2903,7 +2879,7 @@ button.menu-li.tengo span {
 }
 
 .cm-txt small {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -2915,43 +2891,35 @@ button.menu-li.tengo span {
 .serie-grande {
   grid-template-columns: 1fr;       /* peso y reps uno arriba del otro: el numero grande cabe entero */
   margin: 6px -4px 4px;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--aurora);
-  color: #ffffff;
+  padding: 14px;
+  border-radius: 22px;
+  background: var(--accent-tint);
 }
 
 .serie-grande .campo label {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text);
+  font-size: 14px;
 }
 
 .serie-grande .stepper {
-  grid-template-columns: 56px 1fr 56px;
-  height: 64px;
+  grid-template-columns: 60px 1fr 60px;
+  height: 66px;
   border: 0;
-  background: rgba(20, 20, 20, 0.28);
-}
-
-.serie-grande .stepper button {
-  color: #ffffff;
+  background: var(--card);
 }
 
 .serie-grande .stepper input {
-  color: #ffffff;
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 400;
+  font-size: 30px;
+  font-weight: 800;
 }
 
-.serie-grande .repetir-btn {
-  color: #ffffff;
-}
 
 .readiness-cab {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
+  margin-bottom: 12px;
 }
 
 .readiness-listo {
@@ -3001,7 +2969,7 @@ button.menu-li.tengo span {
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -3116,14 +3084,11 @@ button.menu-li.tengo span {
 
 .crono-centro .crono-fase {
   margin-top: 14px;              /* el acento de RÁPIDO no toca la linea de arriba */
-  font-family: var(--font-display);
   font-size: clamp(40px, 13vw, 64px);
   line-height: 1.15;
-  text-transform: uppercase;
 }
 
 .crono-num {
-  font-family: var(--font-display);
   font-size: clamp(110px, 38vw, 190px);
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
@@ -3204,4 +3169,3 @@ button.menu-li.tengo span {
 }
 
 /* enlace a la otra app (copias de otras personas): igual que los botones de al lado */
-a.ab-icon { text-decoration: none; }

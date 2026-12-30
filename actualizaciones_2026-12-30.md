@@ -93,7 +93,20 @@
 - **Caritas en lugar de RPE:** 😀 5, 🙂 6, 😓 8 y 🥵 9. Con 2 o 3 repeticiones de sobra se guarda 8, así el peso no sube si hay duda.
 - **Pruebas:** cada ejercicio de la semana suave tiene guía y sus imágenes existen. Revisado a 375 y 412 px, en claro y oscuro.
 
+### [2026-12-30 16:25] Rediseño completo, más amigable (rama `rediseno`)
+- **Mismo estilo que Nutri:** claro, redondo, letra normal y un solo color para lo que toca hacer. El fondo oscuro se elige en Perfil. La barra de abajo es la misma en las dos apps.
+- **Hoy:** qué toca, la semana en íconos, la comida que sigue y la proteína.
+- **Un ejercicio a la vez:** en planes suaves viene activado; en los demás se prende en Perfil. "Ya la hice" pregunta cuántas y qué carita, y avanza solo.
+- **Guía de ritmo:** un círculo marca fuerza, pausa y regreso, con la respiración, y cuenta las repeticiones.
+- **Perfil:** apariencia, avisos, presupuesto, cuántos comen, minutos y "Quiero otro menú". El servidor solo acepta esos campos y con límites.
+- **Otro menú sin tocar lo de hoy:** las recetas de hoy y de los días pasados quedan fijas. La primera versión podía cambiar la cena de hoy: lo encontró el ensayo con una base vacía.
+- **Menos preguntas en planes suaves:** una sola de dolor muscular antes, y al final solo si algo dolió.
+- **Proteína en perfiles con cuidados:** el menú se pasa menos de la meta. Los menús de un perfil normal salen idénticos a los de antes (comparado).
+- **Arreglos:** el título largo en *Semana* ya no se corta, *Historial* vive en Perfil, el descanso no corre después de la última serie y el gesto de "atrás" regresa a Hoy.
+- **Íconos PNG** para iPhone y Android. **Respaldo semanal** de todos los perfiles en la laptop (`persona.py respaldar`, las últimas 12 copias).
+- **Documentación** al día con Cloudflare.
+
 ### Pendiente
+- Publicar el rediseño cuando se apruebe.
 - Opcional al terminar: borrar los secretos viejos `FTP_*` y `NUTRI_*` en GitHub.
-- Más adelante, revisar los dos detalles menores de UX móvil vistos en ensayo (*Semana* con título largo junto a los botones y scroll automático al abrir *Historial* con *Semana* abierta).
 - Confirmar en teléfono el cambio a la pestaña *Menú* en Nutri.

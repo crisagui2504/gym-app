@@ -514,7 +514,7 @@ def _servir(r: Receta, escala: float, precios: dict[str, float]) -> dict:
 def generar_menu(cfg: dict, semana_inicio: date, semilla: int | None = None,
                  precios: dict[str, float] | None = None, conservar: dict | None = None,
                  recientes: dict[str, list[str]] | None = None, ofrecidas: dict | None = None,
-                 despensa_previa: dict[str, float] | None = None) -> dict:
+                 despensa_previa: dict[str, float] | None = None, fijar: int = 0) -> dict:
     """El menu de la semana. Con presupuesto (menu_presupuesto, $ por semana para
     todo el hogar): si el menu normal no cabe, se cambia variedad por precio
     (primero pesa mas el costo, luego se permite repetir las baratas) hasta caber;
@@ -522,12 +522,13 @@ def generar_menu(cfg: dict, semana_inicio: date, semilla: int | None = None,
     recientes ({lunes: [recetas]}, de memoria_de): lo que ya comiste, para no repetirlo.
     conservar ({(dia, tiempo): receta}, de recetas_de): rehacer la semana con las
     mismas recetas siempre que se pueda, cambiando solo las porciones.
+    fijar: los primeros `fijar` dias de `conservar` no cambian de receta pase lo que pase.
     ofrecidas ({(dia, tiempo): [recetas]}, de opciones_de): al rehacerla, seguir
     ofreciendo en "Cambiar" lo que ya se te ofrecia.
     despensa_previa ({alimento: g}): lo que te quedo de la semana pasada (arroz, aceite,
     frijol...): viene palomeado en la lista para no comprarlo otra vez."""
     tope = cfg.get("menu_presupuesto")
-    memoria = {"recientes": recientes, "ofrecidas": ofrecidas, "despensa_previa": despensa_previa,
+    memoria = {"recientes": recientes, "ofrecidas": ofrecidas, "despensa_previa": despensa_previa, "fijar": fijar,
                "tope": float(tope) if tope and not conservar else None}
     m = _generar(cfg, semana_inicio, semilla, precios, conservar=conservar, **memoria)
     if tope:
@@ -748,7 +749,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
              variedad: float = 1.0, topes_extra: int = 0, conservar: dict | None = None,
              peso_costo: float = PESO_COSTO, recientes: dict[str, list[str]] | None = None,
              ofrecidas: dict | None = None, despensa_previa: dict[str, float] | None = None,
-             tope: float | None = None) -> dict:
+             tope: float | None = None, fijar: int = 0) -> dict:
     conservar, ofrecidas = conservar or {}, ofrecidas or {}
     meta = nutricion.metas(cfg)
     K_sem, P_min = float(meta["kcal"]), float(meta["proteina_min"])
@@ -820,7 +821,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
     libres_cfg = comidas_libres_de(cfg)
     # lo que ya tienes (refri y lo que quedo de la semana pasada) o ya esta en la lista de esta semana
     comprados: set[str] = set(refri) | {a for a, g in (despensa_previa or {}).items() if g >= 40}
-    abrir = costo_de_abrir(disp, tiendas_de(cfg))
+    abrir = costo_de_abrir(disp + [r for r in RECETAS if fijar and r.id in fijadas], tiendas_de(cfg))
     semana = {"roja": 0, "pescado": 0, "carne": 0}
     dias, avisos = [], []
     hechos: list[dict] = []              # por dia: recetas elegidas y la comida servida (para las sobras)
@@ -855,10 +856,20 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
             return (vec[r.id][3] * porcion * peso_costo + sum(abrir[a] for a, _ in r.ingredientes if a not in comprados)
                     + (platillos[r.platillo] * PENALIZA_PLATILLO + MEMORIA.get(hace.get(r.id), 0.0)) * variedad)
 
+        def fija_de(tiempo: str) -> list[Receta]:
+            """En un dia que ya no se toca (`fijar`), la receta que tenia y ninguna otra."""
+            rid = conservar.get((i + 1, tiempo)) if i < fijar else None
+            r = ids_disp.get(rid) or next((_con_dieta(x, dieta["cambios"], fuera) for x in RECETAS if x.id == rid), None)
+            if r and r.id not in vec:            # la acabas de marcar "no me gusta": hoy todavia se come
+                vec[r.id] = _vector(r, precios)
+            return [r] if r else []
+
         def escoger(lista: list[Receta], tiempo: str, cuantas: int = POR_TIEMPO_DIA) -> list[Receta]:
             """18 de las 290-600: tus ❤️ y lo que se les parece, algunas de las baratas, de las llenadoras y de las
             que mejor cumplen la dieta, y el resto al azar sin amontonar el mismo platillo. Lo que comiste en las
             ultimas semanas no entra (salvo ❤️) mientras haya de donde escoger."""
+            if fija_de(tiempo):
+                return fija_de(tiempo)
             libres = [r for r in lista if usos.get(r.id, 0) < TOPE_USOS[tiempo] + topes_extra] or list(lista)
             de_antes = [r for r in lista if r.id == conservar.get((i + 1, tiempo))]
             nuevas = [r for r in libres if hace.get(r.id, 99) > SIN_REPETIR[tiempo] * min(1.0, variedad) or r.id in favoritas]
@@ -949,7 +960,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
             N = [r_ln]
         else:
             N = escoger(grupos["cena"], "cena")
-        SN = [None] + escoger(grupos["colacion"], "colacion", POR_COLACION_DIA)
+        SN = fija_de("colacion") or [None] + escoger(grupos["colacion"], "colacion", POR_COLACION_DIA)
         VD, VC, VN = (np.array([vec[r.id] for r in L]) for L in (D, C, N))
         VS = np.array([_vector(r, precios) if r is None else vec[r.id] for r in SN])
         # la comida de sobras va con la porcion con que se cocino; una comida libre va a escala 1.0
@@ -1027,7 +1038,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
         if dieta["lacteos_min"]:
             suave = suave + np.maximum(0, dieta["lacteos_min"] - lacteos) * 10.0
         if cuidados.de(cfg):          # la proteina que hace falta, no mas (con la presion alta los rinones se cuidan)
-            suave = suave + np.maximum(0, prot - float(meta["proteina_max"])) * 0.6
+            suave = suave + np.maximum(0, prot - float(meta["proteina_max"])) * 5.0
         if dieta["pescado_min"]:
             suave = suave - VS[:, 11][None, None, None, None, :] * 1.0          # nueces de colacion
         # un poco de azar por receta: dos menus igual de baratos no salen siempre igual
@@ -1101,10 +1112,10 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
             (tol_ideal, True, 2, True, True), (0.08, True, 2, True, True), (0.08, True, 1, True, True),
             (0.08, False, 2, True, True), (0.08, False, 1, True, True), (0.08, False, 0, True, True),
             (0.08, False, 0, False, True), (0.08, False, 1, True, False), (0.10, False, 0, False, False),
-        )
+        ) + (((9.0, False, 0, False, False),) if i < fijar else ())      # lo de hoy ya esta cocinado: entra como sea
         for tol, con_enfasis, con_dieta, con_prot, con_variedad in etapas:
             P = (P_obj if con_enfasis else P_min) * (0.98 if conservar else 1.0)     # 3 g menos un dia no valen otra compra
-            bloqueo = mucho_huevo | ((tope_usos | misma_fuente | roja_tope) if con_variedad else False)
+            bloqueo = (mucho_huevo & (tol < 9)) | ((tope_usos | misma_fuente | roja_tope) if con_variedad else False)
             pre = (desvio <= K * (tol + 0.05)) & ~bloqueo
             if con_prot:
                 pre &= prot >= P * 0.95
@@ -1141,7 +1152,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
                 est_real = (min(fuertes) >= P_com - 0.5 and (not P_col or (col and col[0] >= P_col - 0.5))
                             and bool(est_ok(tot["kcal"], tot["fibra"] * 1.02, tot["grasa"], tot["verdfruta"] * 1.03)))
                 huevo_real = sum(x["g"] for c in cand for x in c["ingredientes"] if x["id"] == "huevo")
-                if (abs(tot["kcal"] - K) <= K * tol and huevo_real <= MAX_HUEVO_DIA
+                if (abs(tot["kcal"] - K) <= K * tol and (huevo_real <= MAX_HUEVO_DIA or tol == 9)
                         and (not con_prot or tot["prot"] >= P)
                         and (not (con_enfasis and C_obj) or tot["carb"] >= C_obj)
                         and (not con_dieta or bool(dieta_ok(con_dieta, tot["sodio"], tot["sat"], tot["kcal"],
@@ -1728,7 +1739,7 @@ def descargar_menu(semana_inicio: date, espera: int = 30) -> dict | None:
 
 def generar_y_publicar(cfg: dict | None = None, semana_inicio: date | None = None,
                        semilla: int | None = None, subir: bool = True, conservar: dict | None = None,
-                       ofrecidas: dict | None = None) -> dict:
+                       ofrecidas: dict | None = None, fijar: int = 0) -> dict:
     """Lo que hacen el motor semanal y el boton del dashboard."""
     from config_usuario import cargar_config
     import planificar as pl
@@ -1739,7 +1750,7 @@ def generar_y_publicar(cfg: dict | None = None, semana_inicio: date | None = Non
         descargar_favoritos()
     recientes, quedo = descargar_memoria(semana) if subir else (memoria_de([leer_local()], semana), {})
     menu = generar_menu(cfg, semana, semilla, conservar=conservar, recientes=recientes, ofrecidas=ofrecidas,
-                        despensa_previa=quedo)
+                        despensa_previa=quedo, fijar=fijar)
     guardar_local(menu)
     if subir:
         subir_menu(menu)

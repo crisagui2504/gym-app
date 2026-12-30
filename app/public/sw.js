@@ -8,7 +8,7 @@
 // cargando la version anterior de la app).
 // gymtracker-v6: no guarda la pagina del antibot de InfinityFree como si fuera la app (se quedaba
 // con una vieja y su cookie vencida bloqueaba la API: "Todavia no hay menu").
-const CACHE = 'gymtracker-v6';
+const CACHE = 'gymtracker-v7';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -79,8 +79,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(d.title || 'GymTracker', {
       body: d.body || '',
-      icon: 'icon.svg',
-      badge: 'icon.svg',
+      icon: 'icon-192.png',
+      badge: 'icon-192.png',
       tag: d.tag || 'gymtracker', // mismo tag = reemplaza al anterior, no se apilan
       data: { url: d.url || './' }
     })

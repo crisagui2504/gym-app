@@ -1,6 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../environments/environment';
 import { claveApi } from './acceso';
 import { fechaLocal } from './entreno-data';
@@ -28,6 +28,21 @@ export interface RutinaHoyResponse {
   semana_inicio: string;
   dia_semana: number;
   rutina: EjercicioPlan[];
+}
+
+/** La semana en una sola visita (cloudflare/worker.mjs, get_semana). */
+export interface SemanaResponse {
+  ok: boolean;
+  semana_inicio: string;
+  dias: EjercicioPlan[][];
+  horario: HorarioResponse;
+}
+
+/** Lo que se cambia desde el telefono, en Perfil. */
+export interface AjustesTelefono {
+  menu_presupuesto: number;
+  menu_adultos: number;
+  duracion_min: number;
 }
 
 export interface SerieHistorial {
@@ -382,6 +397,23 @@ export class RutinaApiService {
   }
 
   /** Reacomodo semanal ("Mi semana"): lee o guarda la permutacion [s1..s7] de la semana. */
+  getSemana(semanaInicio: string): Observable<SemanaResponse> {
+    return this.http.get<SemanaResponse>(`${environment.apiBaseUrl}/get_semana.php?fecha=${encodeURIComponent(semanaInicio)}`, { headers: this.headers });
+  }
+
+  getAjustes(): Observable<AjustesTelefono> {
+    return this.http.get<{ config: Partial<AjustesTelefono> | null }>(`${environment.apiBaseUrl}/get_config_motor.php`, { headers: this.headers }).pipe(
+      map(({ config: c }) => {
+        if (!c) throw new Error('sin config');
+        return { menu_presupuesto: c.menu_presupuesto || 700, menu_adultos: c.menu_adultos || 1, duracion_min: c.duracion_min || 90 };
+      })
+    );
+  }
+
+  guardarAjustes(ajustes: Partial<AjustesTelefono>, rehacerMenu: boolean): Observable<{ ok: boolean }> {
+    return this.http.post<{ ok: boolean }>(`${environment.apiBaseUrl}/guardar_ajustes.php`, { ajustes, rehacer_menu: rehacerMenu }, { headers: this.headers });
+  }
+
   getHorario(semanaInicio: string): Observable<HorarioResponse> {
     return this.http.get<HorarioResponse>(
       `${environment.apiBaseUrl}/get_horario.php?semana_inicio=${encodeURIComponent(semanaInicio)}`,

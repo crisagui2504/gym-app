@@ -79,6 +79,16 @@ async function get_rutina_hoy(db, q) {
   return { ok: true, fecha: f, semana_inicio: semana, dia_semana: dia, rutina: filas.map(filaPlan) };
 }
 
+/** Los 7 dias, el orden y los accesorios movidos en una sola visita (antes eran 8). */
+async function get_semana(db, q) {
+  const semana = lunesDe(fecha(q.get('fecha'), hoy()));
+  const filas = await todas(db, `SELECT id, ${COLUMNAS_PLAN.join(', ')} FROM plan_rutina
+    WHERE activo = 1 AND semana_inicio = (SELECT MAX(semana_inicio) FROM plan_rutina WHERE activo = 1 AND semana_inicio <= ?1)
+    ORDER BY dia_semana, orden, id`, semana);
+  const dias = [1, 2, 3, 4, 5, 6, 7].map((d) => filas.filter((f) => f.dia_semana === d).map(filaPlan));
+  return { ok: true, semana_inicio: semana, dias, horario: await get_horario(db, new URLSearchParams({ semana_inicio: semana })) };
+}
+
 /** Reemplaza la semana completa, o solo `solo_dias` (los demas conservan su id y sus series). */
 async function actualizar_plan(db, _q, d) {
   const semana = d.semana_inicio ?? lunesDe(hoy());
@@ -495,12 +505,35 @@ async function guardar_config_motor(db, _q, d) {
   return { ok: true };
 }
 
+/** Lo que se puede cambiar desde el telefono, con sus limites. Lo demas solo desde la laptop. */
+const AJUSTES = {
+  duracion_min: (v) => ([60, 75, 90, 120].includes(v) ? v : null),
+  menu_presupuesto: (v) => entero(v, 300, 5000),
+  menu_adultos: (v) => entero(v, 1, 8),
+  menu_ninos: (v) => entero(v, 0, 8)
+};
+
+/** Cambia solo esos datos de la config. `rehacer_menu`: el motor arma otro menu en su siguiente corrida (cada hora). */
+async function guardar_ajustes(db, _q, d) {
+  const cambio = {};
+  for (const [k, v] of Object.entries(d.ajustes ?? {})) {
+    const bueno = Object.hasOwn(AJUSTES, k) ? AJUSTES[k](v) : null;
+    if (bueno === null) throw new Mal(`Ajuste invalido: ${k}`);
+    cambio[k] = bueno;
+  }
+  if (d.rehacer_menu) cambio.rehacer_menu = new Date().toISOString();
+  if (!Object.keys(cambio).length) throw new Mal('Nada que cambiar');
+  const r = await db.prepare('UPDATE config_motor SET config = json_patch(config, ?1), actualizado_en = CURRENT_TIMESTAMP WHERE id = 1').bind(JSON.stringify(cambio)).run();
+  if (!r.meta.changes) throw new Mal('Todavia no hay config', 409);
+  return { ok: true };
+}
+
 // ── entrada ──────────────────────────────────────────────────────────────────
-const LEER = { get_rutina_hoy, get_horario, get_historial, get_notas, exportar_csv, get_feedback, get_preferencias, get_suscripciones, get_nutricion,
+const LEER = { get_rutina_hoy, get_semana, get_horario, get_historial, get_notas, exportar_csv, get_feedback, get_preferencias, get_suscripciones, get_nutricion,
   get_menu, get_no_me_gusta, get_favoritos, get_peso, get_checkin, get_reloj, get_config_motor };
 const GUARDAR = { actualizar_plan, guardar_horario, guardar_entreno, renombrar_ejercicio, guardar_feedback, guardar_preferencia, guardar_suscripcion,
   guardar_proteina, guardar_meta_nutricion, guardar_menu, guardar_no_me_gusta, guardar_favorito, guardar_peso, guardar_checkin, aplicar_ajuste,
-  guardar_reloj, guardar_config_motor };
+  guardar_reloj, guardar_config_motor, guardar_ajustes };
 
 /** Se comparan las huellas, y siempre completas: el tiempo que tarda no da pistas de la clave. */
 async function claveCorrecta(dada, buena) {

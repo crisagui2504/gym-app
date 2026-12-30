@@ -5,6 +5,7 @@
     python persona.py poner ana menu_presupuesto 700   cambia un dato de su config
     python persona.py motor ana                        corre su motor ahora (en GitHub)
     python persona.py motor ana rehacer                igual, y rehace la rutina de esta semana
+    python persona.py respaldar                        copia de los datos de todos los perfiles de este PC
 
 No toca nada tuyo. Trabaja en instancias/<nombre>/ (git lo ignora) y con SU sitio; de tu .env
 solo copia las lineas VAPID_* (las claves de los avisos), sin ensenarlas. Volver a correr
@@ -335,6 +336,9 @@ def conectar_cuenta(nombre: str) -> str:
 
 
 # ── su sitio ─────────────────────────────────────────────────────────────────
+RESPALDOS = 12          # las ultimas 12 copias de cada quien
+
+
 class Sitio:
     """Su API, con SU clave. Nunca usa tu .env."""
 
@@ -388,6 +392,8 @@ class Sitio:
         ruta = PERSONAS / self.nombre / "respaldos" / f"{date.today().isoformat()}.json"
         ruta.parent.mkdir(exist_ok=True)
         ruta.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
+        for vieja in sorted(ruta.parent.glob("20??-??-??.json"))[:-RESPALDOS]:
+            vieja.unlink()
         return ruta
 
 
@@ -502,9 +508,22 @@ def motor(nombre: str, tarea: str = "auto") -> None:
     print(_resumen(s.estado()))
 
 
+def respaldar() -> None:
+    """Todos los perfiles de este PC. Lo corre cada semana respaldo_semanal.bat (Programador de tareas)."""
+    fallaron = []
+    for env in sorted(PERSONAS.glob("*/motor.env")):
+        try:
+            print(f"{env.parent.name}: {Sitio(env.parent.name).respaldar().name}")
+        except Exception as e:  # noqa: BLE001 - que uno falle no deja sin respaldo a los demas
+            fallaron.append(env.parent.name)
+            print(f"{env.parent.name}: no se pudo ({e.__class__.__name__})")
+    if fallaron:
+        raise Alto(f"sin respaldo nuevo: {', '.join(fallaron)}")
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    comandos = {"nueva": (nueva, 0, 0), "ver": (ver, 1, 1), "poner": (poner, 3, 3), "motor": (motor, 1, 2)}
+    comandos = {"nueva": (nueva, 0, 0), "ver": (ver, 1, 1), "poner": (poner, 3, 3), "motor": (motor, 1, 2), "respaldar": (respaldar, 0, 0)}
     accion, lo, hi = comandos.get(argv[0] if argv else "", (None, 0, 0))
     if accion is None or not lo <= len(argv) - 1 <= hi:
         print(__doc__)
