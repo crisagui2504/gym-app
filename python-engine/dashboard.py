@@ -1848,7 +1848,8 @@ def _resumen_hogar_y_nutrientes(m: dict) -> list:
         ok = lambda v, ref: "✓" if v >= ref else "↓"  # noqa: E731
         out.append(html.P(
             f"Fibra {n['fibra']:.0f} g/día {ok(n['fibra'], n['fibra_min'])} (mín. {n['fibra_min']}, ideal ~{n['fibra_rec']}) · "
-            f"Hierro {n['hierro']:.0f} mg (ref. {n['hierro_h']} hombres, {n['hierro_m']} mujeres) · "
+            f"Hierro {n['hierro']:.0f} mg (ref. "
+            + (f"{n['hierro_ref']}" if "hierro_ref" in n else f"{n['hierro_h']} hombres, {n['hierro_m']} mujeres") + ") · "
             f"Calcio {n['calcio']:,.0f} mg {ok(n['calcio'], n['calcio_ref'] * 0.9)} (ref. {n['calcio_ref']:,})",
             style={"color": MUTED, "fontSize": "12px", "margin": "6px 0 0"}))
         out += [html.P(c, style={"color": MUTED, "fontSize": "11px", "margin": "2px 0 0"}) for c in n["consejos"]]

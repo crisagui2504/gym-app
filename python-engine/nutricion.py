@@ -25,6 +25,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+import cuidados
 from enfoques import ENFOQUES
 
 AQUI = pathlib.Path(__file__).resolve().parent
@@ -94,9 +95,18 @@ def _peso(cfg: dict) -> float:
     return p if 30 <= p <= 250 else 75.0
 
 
+def peso_proteina(cfg: dict) -> float:
+    """El peso con el que se cuenta la proteina: el tuyo, o el ajustado si el perfil trae
+    estatura, edad y sexo y el IMC pasa de 30 (cuidados.py)."""
+    return cuidados.peso_referencia(cfg, _peso(cfg))
+
+
 def kcal_base(cfg: dict) -> int:
-    """Punto de partida: los macros del enfoque (punto medio de cada rango) en kcal."""
+    """Punto de partida: los macros del enfoque (punto medio de cada rango) en kcal.
+    Con estatura, edad y sexo, tu gasto estimado (cuidados.py)."""
     enf, peso = _enfoque(cfg), _peso(cfg)
+    if cuidados.persona(cfg):
+        return cuidados.kcal_meta(cfg, peso)
     medio = lambda r: (r[0] + r[1]) / 2  # noqa: E731
     return int(round((medio(enf.prot_g_kg) * 4 + medio(enf.carb_g_kg) * 4
                       + medio(enf.grasa_g_kg) * 9) * peso / 10) * 10)
@@ -106,10 +116,14 @@ def metas(cfg: dict) -> dict:
     """Rango de proteina (g/dia) y kcal objetivo (base + ajustes aplicados)."""
     enf, peso = _enfoque(cfg), _peso(cfg)
     ajuste = int(cfg.get("kcal_ajuste") or 0)
+    p_min, p_max = cuidados.PROT_G_KG if cuidados.de(cfg) else enf.prot_g_kg
+    kcal = kcal_base(cfg) + ajuste
+    if cuidados.persona(cfg):
+        kcal = max(kcal, cuidados.kcal_piso(cfg, peso))
     return {
-        "proteina_min": int(round(enf.prot_g_kg[0] * peso)),
-        "proteina_max": int(round(enf.prot_g_kg[1] * peso)),
-        "kcal": kcal_base(cfg) + ajuste,
+        "proteina_min": int(round(p_min * peso_proteina(cfg))),
+        "proteina_max": int(round(p_max * peso_proteina(cfg))),
+        "kcal": kcal,
         "kcal_base": kcal_base(cfg),
         "kcal_ajuste": ajuste,
         "peso": round(peso, 1),
@@ -154,6 +168,8 @@ def tipos_de_dia(cfg: dict) -> dict[int, str]:
 
 def gasto_actividad(cfg: dict, tipo: str) -> float:
     """kcal NETAS de la actividad del dia (sobre estar en reposo)."""
+    if cuidados.de(cfg):          # sesiones suaves: las mismas calorias todos los dias, mas facil de seguir
+        return 0.0
     peso = _peso(cfg)
     if tipo == "pesas":
         horas = float(cfg.get("duracion_min") or 75) / 60
@@ -337,9 +353,10 @@ def evaluar(cfg: dict, dfp: pd.DataFrame, cintura_sem: float | None = None,
     y evita recortar la meta cuando el freno en realidad fue comer por encima de la meta."""
     hoy = hoy or date.today()
     enf = _enfoque(cfg)
-    lo, hi = enf.tendencia_sem
+    lo, hi = cuidados.TENDENCIA_SEM if cuidados.de(cfg) else enf.tendencia_sem
     base = {"objetivo": (lo, hi), "kcal_delta": 0, "tendencia": None, "tendencia_ewma": None,
-            "peso_ewma": None, "tdee": None, "dias_restantes": 0}
+            "peso_ewma": None, "tdee": None, "dias_restantes": 0,
+            **({"cuidado": True} if cuidados.de(cfg) else {})}
     t = tendencia_pct_sem(dfp, hoy)
     if t is None:
         return {**base, "estado": "pocos_datos"}
@@ -377,6 +394,8 @@ def evaluar(cfg: dict, dfp: pd.DataFrame, cintura_sem: float | None = None,
     delta = max(-AJUSTE_MAX, min(AJUSTE_MAX, round(delta / 50) * 50))
     if abs(delta) < 100:        # menos de 100 kcal no se nota ni se puede medir
         delta = 100 if delta > 0 else -100
+    if delta < 0 and cuidados.persona(cfg) and metas(cfg)["kcal"] <= cuidados.kcal_piso(cfg, _peso(cfg)):
+        return {**base, "estado": "en_rango"}          # ya esta en su minimo: no se baja mas
     if delta < 0 and pasos and pasos.get("cambio", 0) <= -PASOS_CAIDA_CHECKIN:
         return {**base, "estado": "pasos", "kcal_delta": 0, "pasos": pasos}
     if tdee_info:
@@ -415,6 +434,9 @@ def consejo_calorias(ev: dict) -> str:
                     f"(meta {td['meta_kcal']:,}): cumple tu meta actual antes de recortarla")
         return (f"tu gasto real es ~{td.get('tdee', 0):,} kcal/día, pero anotaste ~{td.get('ingesta_media', 0):,} kcal "
                 f"(meta {td.get('meta_kcal', 0):,}): llega primero a tu meta actual antes de subirla")
+    if ev.get("cuidado") and ev["estado"] == "subir":
+        return (f"vas bajando más de 1 % por semana: come primero la proteína y cuéntaselo a tu médico. "
+                f"Sugerencia: {ev['kcal_delta']:+d} kcal/día")
     return {"subir": f"sugerencia: {ev['kcal_delta']:+d} kcal/día (aplícalo en el check-in de Nutri)",
             "bajar": f"sugerencia: {ev['kcal_delta']:+d} kcal/día (aplícalo en el check-in de Nutri)",
             "en_rango": "calorías bien: no cambies nada",

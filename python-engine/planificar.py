@@ -29,6 +29,7 @@ import requests
 from Crypto.Cipher import AES
 from dotenv import load_dotenv
 
+import cuidados as _cuid
 from plan_template import Fila
 from generador import obtener_plan
 
@@ -644,6 +645,8 @@ def _en_casa() -> bool:
 def _se_puede(ej) -> bool:
     """Si ese ejercicio del catalogo se puede hacer donde entrenas hoy."""
     from ejercicios_db import es_de_casa, se_puede_en_casa
+    if _cuid.de(_cfg()):
+        return _cuid.permitido(ej)
     if _en_casa():
         return se_puede_en_casa(ej)
     c = _cfg()
@@ -1035,6 +1038,8 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
 
     # semana efectiva para la logica de progresion: deload (S5) usa S4 como referencia
     semana_prog = min(semana, 4)
+    # perfil con cuidados (cuidados.py): su plan ya viene medido, no se le agrega volumen ni se recorta
+    _plan_suave = any(_cuid.es_suave(f.tecnica) for f in plan)
 
     for f in plan:
         # ── Filtrar por semana especifica del ejercicio ──────────────────────
@@ -1051,6 +1056,9 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         peso = None
         nota = f.notas
         tecnica_out = f.tecnica
+        _suave = _cuid.es_suave(f.tecnica)
+        if _suave and semana == 5:
+            nota = f"Semana ligera: 1 serie. {nota or ''}".strip()
 
         # S5 Deload: cero series al fallo. Las tecnicas de intensidad se
         # sustituyen por trabajo tradicional lejos del fallo (RIR 3-4).
@@ -1090,7 +1098,7 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
                 peso = redondear(ts * 0.8) if ts else (lp[0] if lp else f.peso_base)
 
         elif _es(f.tecnica, "tradicional", "amrap", "drop", "rest-pause", "rest pause", "superserie"):
-            peso = peso_volumen(f, lp, micro)
+            peso = _cuid.siguiente_peso(lp, f, semana) if _suave else peso_volumen(f, lp, micro)
             if marca:
                 nota = f"{marca} {nota or ''}".strip()
             if peso is None:
@@ -1098,6 +1106,8 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
                 if _est:
                     peso, origen = _est
                     nota = f"Peso ESTIMADO desde {origen}: primera vez con este ejercicio. Empieza dejando 3-4 reps en reserva y ajusta. {nota or ''}".strip()
+                elif _suave:
+                    nota = _cuid.nota_primera_vez(nota)
 
         else:
             peso = f.peso_base  # cardio / descanso / farmer's carry
@@ -1131,7 +1141,7 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
                     peso, _liga_reps = _ts, None
         _tiene_lastre_prev = (_es_lastre(f.ejercicio) and modelo.estado(f.ejercicio) is not None
                               and ((lp and (lp[0] or 0) > 0) or top_del_dia.get((f.dia, _norm(f.ejercicio)))))
-        if (not _con_marca and semana != 5 and ((peso and peso > 0) or _tiene_lastre_prev) and f.tecnica and f.reps_max
+        if (not _con_marca and not _suave and semana != 5 and ((peso and peso > 0) or _tiene_lastre_prev) and f.tecnica and f.reps_max
                 and _es(f.tecnica, "top set", "back-off", "back off", "tradicional", "amrap",
                         "drop", "rest-pause", "rest pause", "superserie")):
             _ult = lp[0] if lp and lp[0] and lp[0] > 0 else None
@@ -1192,7 +1202,7 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         # faciles (es el "rep-out" de RTS / Juggernaut). Solo una vez por
         # ejercicio y semana, nunca en deload/reingreso/S4, ni en tecnicas que ya
         # van al fallo.
-        if (semana in (1, 2, 3) and not _fase and peso and peso > 0 and f.reps_max
+        if (semana in (1, 2, 3) and not _fase and not _suave and peso and peso > 0 and f.reps_max
                 and _es(f.tecnica, "top set", "back-off", "back off", "tradicional", "superserie")
                 and (f.ejercicio, ) not in calibrados and modelo.necesita_calibrar(f.ejercicio)):
             calibrados.add((f.ejercicio, ))
@@ -1211,7 +1221,10 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
                 and not _es(f.tecnica, "back-off", "back off")
                 and f.bloque not in ("Cardio", "Descanso")):
             umbral = 9 if _es(f.tecnica, "top set") else 8
-            if lp[1] >= f.reps_max and lp[2] > umbral:
+            if _suave:
+                if lp[2] > _cuid.RPE_SUBE:
+                    nota = f"La vez pasada te costo (RPE {lp[2]:.0f}): mismo peso o menos, hasta que te sobren 4. {nota or ''}".strip()
+            elif lp[1] >= f.reps_max and lp[2] > umbral:
                 nota = (f"Cerraste el rango a RPE {lp[2]:.0f}: la carga no sube "
                         f"hasta que lo cierres a RPE {umbral} o menos "
                         f"(deja 2-3 reps en reserva). {nota or ''}").strip()
@@ -1239,7 +1252,7 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
                 reps_min_out, reps_max_out = max(REPS_PISO_LIGA, _m1["reps"]), max(REPS_PISO_LIGA + 4, min(REPS_TOPE_LIGA, _m1["reps"] + 6))
                 nota = (f"PRUEBA con el tubo de la S1 ({texto_tubos(peso)}): ahi hiciste {_m1['reps']} a RPE {_m1['rpe']:.0f}. "
                         f"En la ultima serie haz todas las que puedas dejando 1-2. {nota or ''}").strip()
-        if (semana != 5 and lp and (lp[0] or 0) <= 0 and not peso and f.reps_max
+        if (semana != 5 and not _suave and lp and (lp[0] or 0) <= 0 and not peso and f.reps_max
                 and f.bloque not in ("Cardio", "Descanso")
                 and lp[1] >= f.reps_max and lp[2] <= 8):
             delta = min(lp[1] - f.reps_max + 1, max(0, 30 - f.reps_max))
@@ -1312,6 +1325,8 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
     # ni quitan series (ahi manda la seguridad), pero el aviso de dolor si va.
     _ajustes = ajustes if (semana != 5 and not _fase) else {}
     _personal = personal if (semana != 5 and not _fase) else {}
+    if _plan_suave:          # la encuesta puede quitarle series, nunca sumarle
+        _ajustes, _personal = ({m: k for m, k in (x or {}).items() if k < 0} for x in (_ajustes, _personal))
     _avisos.extend(_fb.aplicar_ajustes(filas, _ajustes or {}, dolor or {}, _personal))
 
     # Recortar volumen para que la sesion entre en la duracion objetivo
@@ -1324,6 +1339,8 @@ def generar_filas(df: pd.DataFrame, semana_inicio: str, semana: int,
         duracion_min = int(cargar_config().get("duracion_min", 90))
     if _asist:
         a_ayuda(filas, _asist, _pc)
+    if _plan_suave:
+        return filas
     # ritmo: cuanto duran tus sesiones REALES contra el estimado (reloj.py); 1.0
     # sin reloj. 1.2 = tardas 20 % mas: se recorta como si tuvieras 80/1.2 min
     filas = _recortar_duracion(filas, int(duracion_min), ritmo=ritmo, personal=_personal)

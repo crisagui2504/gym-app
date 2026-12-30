@@ -32,6 +32,7 @@ from datetime import date, timedelta
 import numpy as np
 
 import alimentos_mx as alx
+import cuidados
 import nutricion
 import platillos as plt
 import productos_mx as pmx
@@ -199,6 +200,11 @@ def dieta_de(cfg: dict) -> tuple[str, dict]:
         d["sodio_max"] = 1500
         d["sal_g"] = 0.75
         d["nombre"] = "DASH bajo en sodio (1,500 mg)"
+    if clave == "mexicana" and "presion" in cuidados.de(cfg):
+        # la de siempre para alguien con la presion alta: sin embutidos, con tope de sal y mas verdura. DASH
+        # completa (2 lacteos, 600 g de verdura y fruta, integrales) salia en $640-770 por semana con tope de $600
+        d.update(nombre="Mexicana baja en sal (presión alta)", cambios={"leche": "leche_light"}, sodio_max=2300, sal_g=2.0,
+                 sat_pct=0.09, verdfruta=(350, 450), lacteos_min=1, sin=("chorizo", "jamon", "salchicha"))
     # La mayor parte del sodio viene de la sal y de lo procesado: el limite DASH es
     # de TODO el dia, asi que a los alimentos les toca el limite menos la sal que
     # vas a usar al cocinar (2 g ~ 1/3 de cucharadita; 0.75 g en la version baja).
@@ -629,7 +635,7 @@ def _totales(comidas: list[dict], sodio_max: float | None) -> dict:
 
 
 def _abaratar(dias: list[dict], tope: float, precios: dict[str, float], hogar: float, tiendas: set[str] | None,
-              prot_min: float, favoritas: set[str], variar_carne: bool, recien: set[str]) -> None:
+              prot_min: float, favoritas: set[str], variar_carne: bool, recien: set[str], dieta: dict) -> None:
     """Hasta que quepa en `tope`: cambia, de una en una, la comida que mas baja lo que de VERDAD gastas (paquetes
     enteros menos lo que te queda) por otra de sus opciones de "Cambiar". Casi siempre gana la que aprovecha algo que
     ya compraste. No toca tus favoritos ni las comidas libres, no pone lo de la semana pasada (`recien`)
@@ -654,8 +660,14 @@ def _abaratar(dias: list[dict], tope: float, precios: dict[str, float], hogar: f
         return out
 
     def cabe(dia: dict, vieja: dict, nueva: dict) -> bool:
-        """El dia con el cambio: kcal, proteina, huevo y sin repetir proteina entre comidas."""
+        """El dia con el cambio: kcal, proteina, huevo y sin repetir proteina entre comidas (y, si la dieta las
+        tiene, su sal, su grasa saturada y su verdura)."""
         cs = [nueva if x is vieja else x for x in dia["comidas"]]
+        suma = lambda k: sum(x[k] for x in cs)  # noqa: E731
+        if ((dieta["sodio_alimentos"] and suma("sodio") > dieta["sodio_alimentos"])
+                or (dieta["sat_pct"] and suma("sat") * 9 > max(dieta["sat_pct"] * suma("kcal"), dia["sat"] * 9))
+                or suma("verdfruta") < min(dieta["verdfruta"][0], dia["verdfruta"])):
+            return False
         kcal, prot = sum(x["kcal"] for x in cs), sum(x["prot"] for x in cs)
         de = {x["tiempo"]: _fuente_servida(x) for x in cs if not x.get("libre")}
         return (abs(kcal - dia["kcal_meta"]) <= max(0.06 * dia["kcal_meta"], abs(dia["kcal"] - dia["kcal_meta"]))
@@ -710,7 +722,7 @@ def _abaratar(dias: list[dict], tope: float, precios: dict[str, float], hogar: f
             extra = {k: vieja[k] for k in ("rinde", "sobras") if k in vieja}
             puesta = {**copy.deepcopy(nueva), "alternativas": copy.deepcopy(opciones), **extra}
             dia["comidas"] = [puesta if x is vieja else x for x in dia["comidas"]]
-            dia.update(_totales(dia["comidas"], None))         # solo en la mexicana: sin limite de sodio
+            dia.update(_totales(dia["comidas"], dieta["sodio_max"]))
 
 
 def _cercanas(favoritas: set[str], grupos: dict[str, list[Receta]]) -> dict[str, tuple[float, str]]:
@@ -744,7 +756,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
     # "mas proteina": el tope del rango de tu enfoque; "mas carbohidratos": el tope
     # de su rango de carbos (g/kg x peso), para dias de mucho entreno o deporte
     P_obj = float(meta["proteina_max"]) if enfasis == "proteina" else P_min
-    enf, peso = nutricion._enfoque(cfg), nutricion._peso(cfg)
+    enf, peso = nutricion._enfoque(cfg), nutricion.peso_proteina(cfg)
     C_obj = enf.carb_g_kg[1] * peso if enfasis == "carbohidratos" else 0.0
     clave_dieta, dieta = dieta_de(cfg)
     clave_est, est = estrategia_de(cfg)
@@ -758,6 +770,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
     fuera = excluidos(cfg)
     for grupo in dieta.get("excluye", ()):
         fuera |= set(alx.GRUPOS_EXCLUIBLES[grupo])
+    fuera |= set(dieta.get("sin", ()))
     no_recetas, no_alimentos = (set(), set()) if cfg.get("menu_sin_gustos") else no_me_gusta()
     mis_favoritos = set() if cfg.get("menu_sin_gustos") else favoritos()
     disp = [_con_dieta(r, dieta["cambios"], fuera) for r in RECETAS if r.id not in no_recetas]
@@ -1013,6 +1026,8 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
             suave = suave + np.maximum(0, vf_ideal - verdfruta) * 0.06            # $6 por 100 g de verdura/fruta faltante
         if dieta["lacteos_min"]:
             suave = suave + np.maximum(0, dieta["lacteos_min"] - lacteos) * 10.0
+        if cuidados.de(cfg):          # la proteina que hace falta, no mas (con la presion alta los rinones se cuidan)
+            suave = suave + np.maximum(0, prot - float(meta["proteina_max"])) * 0.6
         if dieta["pescado_min"]:
             suave = suave - VS[:, 11][None, None, None, None, :] * 1.0          # nueces de colacion
         # un poco de azar por receta: dos menus igual de baratos no salen siempre igual
@@ -1233,7 +1248,7 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
 
     if tope and clave_dieta == "mexicana":       # las otras dietas tienen reglas del dia que un cambio puede romper
         _abaratar(dias, tope, precios, factor_hogar(cfg), tiendas_de(cfg), P_obj if enfasis == "proteina" else P_min,
-                  favoritas, variar_carne, {x for x, k in hace.items() if k == 1} - favoritas)
+                  favoritas, variar_carne, {x for x, k in hace.items() if k == 1} - favoritas, dieta)
         usos = dict(Counter(c["receta"] for d in dias for c in d["comidas"] if not c.get("sobras") and not c.get("libre")))
 
     if libres_cfg and dieta["sodio_max"]:
@@ -1286,7 +1301,8 @@ def _generar(cfg: dict, semana_inicio: date, semilla: int | None = None, precios
         "cocina": cocina_por_adelantado(dias, hogar),
         "hogar": {"adultos": max(1, int(cfg.get("menu_adultos") or 1)), "ninos": max(0, int(cfg.get("menu_ninos") or 0)),
                   "factor": hogar},
-        "nutrientes": nutrientes_semana(dias, K_sem, fuera),
+        "nutrientes": nutrientes_semana(dias, K_sem, fuera, cuidados.referencias(cfg)),
+        **({"cuidado": cuidados.nota_menu(cfg)} if cuidados.nota_menu(cfg) else {}),
         # lo que la app necesita para rehacer la lista y la cocina si cambias comidas
         "alimentos": {aid: _ficha(alx.ALIMENTOS[aid], precios[aid], ref[aid]) for aid in sorted(usados)},
         **({"refrigerador": sorted(refri),
@@ -1475,14 +1491,16 @@ HIERRO_H, HIERRO_M = 8, 18
 CALCIO_REF = 1000
 
 
-def nutrientes_semana(dias: list[dict], kcal: float, fuera: set[str] | None = None) -> dict:
+def nutrientes_semana(dias: list[dict], kcal: float, fuera: set[str] | None = None, refs: dict | None = None) -> dict:
+    """refs: hierro y calcio por sexo y edad (cuidados.referencias); sin ellas, las generales."""
+    calcio_ref = (refs or {}).get("calcio", CALCIO_REF)
     prom = {k: round(sum(d.get(k, 0) for d in dias) / 7, 1)
             for k in ("fibra", "hierro", "calcio", "sodio", "verdfruta")}
     prom["sat_pct"] = round(sum(d.get("sat", 0) * 9 for d in dias) / max(1, sum(d["kcal"] for d in dias)) * 100, 1)
     consejos = []
     if prom["fibra"] < FIBRA_MIN:
         consejos.append("Fibra baja: más frijol, lentejas, verduras y fruta con cáscara.")
-    if prom["calcio"] < CALCIO_REF * 0.9:
+    if prom["calcio"] < calcio_ref * 0.9:
         # solo sugiere lo que SI comes
         fuera = fuera or set()
         fuentes = [n for ids, n in ((("leche", "yogur", "queso_fresco", "panela"), "leche, yogur o queso"),
@@ -1492,7 +1510,8 @@ def nutrientes_semana(dias: list[dict], kcal: float, fuera: set[str] | None = No
         consejos.append("Calcio bajo: suma " + ", ".join(fuentes) + "; la tortilla nixtamalizada también aporta.")
     consejos.append("El hierro del frijol y las lentejas se absorbe mejor con vitamina C: limón, jitomate o naranja.")
     return {**prom, "fibra_min": FIBRA_MIN, "fibra_rec": round(14 * kcal / 1000), "hierro_h": HIERRO_H,
-            "hierro_m": HIERRO_M, "calcio_ref": CALCIO_REF, "consejos": consejos}
+            "hierro_m": HIERRO_M, "calcio_ref": calcio_ref, "consejos": consejos,
+            **({"hierro_ref": refs["hierro"]} if refs else {})}
 
 
 def cocina_por_adelantado(dias: list[dict], factor: float = 1.0) -> list[dict]:

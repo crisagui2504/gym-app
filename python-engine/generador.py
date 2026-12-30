@@ -834,6 +834,9 @@ def generar_plan(config: dict | None = None, ciclo: int | None = None) -> list[F
     cfg = config or cargar_config()
     if ciclo is None:
         ciclo = ciclo_mesociclo()
+    import cuidados
+    if cuidados.de(cfg):          # principiante, presion alta, espalda... (cuidados.py): su propia semana
+        return cuidados.plan_semanal(cfg, ciclo)
     enf = ENFOQUES.get(cfg["enfoque"], ENFOQUES["recomposicion"])
     split = SPLITS.get(cfg["split"], SPLITS["upper_lower"])
     prioridades = cfg.get("prioridades", [])
