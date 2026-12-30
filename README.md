@@ -4,8 +4,8 @@
 
 | | Dónde |
 |---|---|
-| 📱 App de entreno (se instala en el iPhone) | https://aguilarmunoz.infinityfree.me |
-| 🥗 App de nutrición (Nutri) | https://crisrodrigo.infinityfree.io |
+| 📱 App de entreno (se instala en el iPhone) | https://gym-rodrigo.mis-rutinas.workers.dev ([demo](https://gym-rodrigo.mis-rutinas.workers.dev/?demo=1)) |
+| 🥗 App de nutrición (Nutri) | https://gym-rodrigo.mis-rutinas.workers.dev/nutri/ |
 | 📊 Dashboard | En la laptop: doble clic en `GymTracker.bat` |
 
 ---
@@ -15,7 +15,7 @@
 ```mermaid
 flowchart LR
     TEL["📱 Tu teléfono<br/>GymTracker y Nutri"]
-    API[("InfinityFree<br/>API PHP + MySQL")]
+    API[("Cloudflare<br/>Worker + D1")]
     DESP["⏰ Despertador<br/>Google Apps Script, cada hora"]
     NUBE["🧠 Motor en la nube<br/>GitHub Actions"]
     PC["💻 Tu laptop<br/>dashboard y respaldo"]
@@ -82,7 +82,7 @@ Explicado sin código, con ejemplos: [**Cómo funcionan los motores (PDF)**](doc
 |---|---|---|
 | **App de entreno** | Angular 20 (PWA). Rutina del día, registro de series, cronómetro, encuesta, historial, mover días, reloj y avisos | [`app/src/`](app/README.md) |
 | **Nutri** | App hermana solo de comida: calorías, proteína, menú, lista del súper, peso y check-in semanal. Tiene su propia base de datos | [`app/nutri/`](app/README.md#nutri) |
-| **API** | PHP 8 + MySQL en InfinityFree (hosting gratis) | [`infinityfree/`](infinityfree/README.md) |
+| **API** | Cloudflare Workers + D1 (gratis) | [`cloudflare/`](cloudflare/worker.mjs) |
 | **Motor** | Python. Entreno, nutrición, menú y avisos | [`python-engine/`](python-engine/README.md) |
 | **Dashboard** | Dash/Plotly: 11 pestañas con tu progreso y la configuración | [`python-engine/dashboard.py`](python-engine/README.md#dashboard) |
 | **Servidor** | El despertador de Google, los scripts de despliegue y los de la VM de Azure (en pausa) | `servidor/` |
@@ -91,7 +91,7 @@ Explicado sin código, con ejemplos: [**Cómo funcionan los motores (PDF)**](doc
 
 | Lugar | Qué corre | Cuándo |
 |---|---|---|
-| **InfinityFree** | Las dos apps, la API y las bases de datos | Siempre |
+| **Cloudflare** | Las dos apps, la API y la base de datos | Siempre |
 | **GitHub Actions**, flujo `motor-nube.yml` | El motor: rutina, datos y recordatorio ([guía](docs/MOTOR_EN_LA_NUBE.md)) | Cada hora |
 | **Google Apps Script**, proyecto "Reloj GymTracker" | El despertador: pide la corrida del motor a GitHub | Cada hora |
 | **GitHub Actions**, flujo `desplegar.yml` | Corre las pruebas y, si pasan, publica las dos apps y la API | En cada push a `main` |

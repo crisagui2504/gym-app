@@ -76,8 +76,14 @@
 - **Respaldo recién bajado:** se descarga otra vez justo antes de importar, para no perder lo registrado entre medias. Si el perfil ya está en Cloudflare, el migrador se detiene en lugar de pisar lo nuevo con lo viejo.
 - **La cuenta correcta:** el asistente dice en qué cuenta de Cloudflare va a publicar y pide confirmarla. La publicación espera hasta 5 minutos a que una dirección nueva tenga su certificado.
 
+### [2026-12-30 15:14] Perfil principal migrado a Cloudflare
+- **La llave se toma de lo copiado:** pegarla en una ventana que no la muestra fallaba sin que se notara (`persona.py`).
+- **Primera publicación real en Cloudflare:** en verde a la primera. La API contesta y sin clave da 401.
+- **Comparación aparte, solo leyendo:** 407 series idénticas en todas sus columnas, 993 filas del plan sin diferencias, 8 menús, encuesta, preferencias, horarios, meta de nutrición y configuración iguales.
+- **Motor en la nube:** primera corrida `auto` contra Cloudflare, OK. El `.env` de la laptop ya apunta ahí.
+- **InfinityFree queda congelado como respaldo:** no se actualiza ni se debe registrar nada ahí. Las notas viejas de cada serie siguen solo en él; a Cloudflare pasó la última de cada ejercicio.
+
 ### Pendiente
-- Ejecutar `Migrar principal.bat` para conectar la cuenta gratuita de Cloudflare y migrar el perfil principal (sitio, historial D1 y `MOTOR_ENV`).
 - Enseguida ejecutar `Nuevo usuario.bat` para dar de alta la segunda copia en Cloudflare (reutilizando la misma llave).
 - Opcional al terminar: borrar los secretos viejos `FTP_*` y `NUTRI_*` en GitHub.
 - Más adelante, revisar los dos detalles menores de UX móvil vistos en ensayo (*Semana* con título largo junto a los botones y scroll automático al abrir *Historial* con *Semana* abierta).
