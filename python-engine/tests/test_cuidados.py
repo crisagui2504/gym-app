@@ -242,7 +242,7 @@ def carpeta(nombre: str) -> pathlib.Path:
 
 # la primera persona, con la cuenta de Cloudflare recien creada
 raiz = carpeta("primera")
-d = Doble(["Aná", "ana", "m", "47", "162", "88", "1", "s", "s", "n", "s", "s", "600", "", "llave mal", "llave-de-cloudflare", "x", "ocupado", "mis-apps"],
+d = Doble(["Aná", "ana", "m", "47", "162", "88", "1", "s", "s", "n", "s", "s", "600", "", "llave mal", "llave-de-cloudflare", "s", "x", "ocupado", "mis-apps"],
           [pe.Alto("Cloudflare dice: Invalid API Token"), [{"id": "cuenta1", "name": "Yo"}], pe.Alto("no hay"), pe.Alto("Cloudflare dice: ya existe."), {"subdomain": "mis-apps"}])
 d.respuestas[14:16] = ["llave-mala", "llave-de-cloudflare"]
 with ensayo(d, raiz) as salida:
@@ -260,6 +260,13 @@ check("la lista no lleva su clave ni sus datos", suya["API_TOKEN"] not in public
 check("su config va a su base: cuidados, sin deficit y con su semana 1", d.config["cuidados"] == ["principiante", "presion", "apetito"] and d.config["kcal_deficit"] == 0 and d.config["mes_inicio"] == pe.primer_lunes(date.today()).isoformat() and d.config["split"] == "full_body", d.config)
 check("avisa que primero el medico", "médico" in texto)
 check("deja listo el mensaje para mandarle", suya["API_TOKEN"] in (raiz / "instancias/ana/para_compartir.txt").read_text(encoding="utf-8"))
+
+otra = Doble(["ana", "", "llave-ajena", "n"], [[{"id": "c2", "name": "Otra"}]])
+with ensayo(otra, carpeta_con := carpeta("ajena")) as salida:
+    (carpeta_con / "instancias/ana").mkdir()
+    (carpeta_con / "instancias/ana/config_usuario.json").write_text("{}", encoding="utf-8")
+    codigo = pe.main(["nueva"])
+check("si la llave es de otra cuenta, no guarda ni publica nada", codigo == 1 and not otra.secretos and not any(a[:2] == ["git", "push"] for a in otra.comandos), salida.getvalue()[-300:])
 
 # otra vez con el mismo nombre: retoma sin pedir nada mas
 d2 = Doble(["ana"], secretos=[pe.LLAVE, pe.CUENTA])

@@ -54,6 +54,16 @@ def _ent(v: object) -> int | None:
     return int(round(n)) if n is not None else None
 
 
+def _objetivo(r: dict) -> tuple:
+    """Lo que distingue dos filas del mismo ejercicio en un dia (Top Set y Back-off)."""
+    return (_num(r.get("series_objetivo")), _num(r.get("reps_min")), _num(r.get("reps_max")), _num(r.get("peso_sugerido")), (r.get("bloque") or "").strip())
+
+
+def _comparable(r: dict) -> tuple:
+    """Una serie del CSV con todos sus datos menos el id, que cambia al importar."""
+    return tuple(str(n if (n := _num(v)) is not None else (v or "").strip()) for k, v in sorted(r.items()) if k not in ("id", "notas"))
+
+
 def _leer_env_completo(ruta: pathlib.Path) -> dict[str, str]:
     out: dict[str, str] = {}
     if not ruta.exists():
@@ -156,14 +166,14 @@ def respaldo() -> dict:
             horarios[sem] = [int(x) for x in orden]
 
     # Reconstruir filas históricas de plan_rutina para series viejas cuyo plan ya no está en el servidor
-    existentes: dict[str, set[tuple[int, str]]] = {}
+    existentes: dict[str, set[tuple]] = {}
     max_orden: dict[tuple[str, int], int] = defaultdict(int)
     for sem, filas in semanas_plan.items():
         existentes[sem] = set()
         for f in filas:
             ds = int(f["dia_semana"])
             ej = str(f["ejercicio"]).strip()
-            existentes[sem].add((ds, ej))
+            existentes[sem].add((ds, ej, _objetivo(f)))
             max_orden[(sem, ds)] = max(max_orden[(sem, ds)], int(f.get("orden") or 0))
     for r in series:
         sem = (r.get("semana_inicio") or "").strip()
@@ -172,7 +182,7 @@ def respaldo() -> dict:
         if not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", sem) and ds_raw and 1 <= ds_raw <= 7 and ej):
             continue
         existentes.setdefault(sem, set())
-        if (ds_raw, ej) in existentes[sem]:
+        if (ds_raw, ej, _objetivo(r)) in existentes[sem]:
             continue
         max_orden[(sem, ds_raw)] += 1
         semanas_plan.setdefault(sem, []).append({
@@ -190,7 +200,7 @@ def respaldo() -> dict:
             "peso_sugerido": _num(r.get("peso_sugerido")),
             "notas": None,
         })
-        existentes[sem].add((ds_raw, ej))
+        existentes[sem].add((ds_raw, ej, _objetivo(r)))
 
     feedback = _req(s1, "GET", b1, t1, "get_feedback", params={"dias": 730}).json().get("feedback") or []
     preferencias = _req(s1, "GET", b1, t1, "get_preferencias").json().get("preferencias") or []
@@ -298,20 +308,20 @@ def importar_y_verificar(base_api: str, clave: str, datos: dict) -> None:
         if isinstance(orden, list) and len(orden) == 7:
             _req(s, "POST", base, clave, "guardar_horario", json={"semana_inicio": sem, "orden": orden})
 
-    # 3. Mapa (semana_inicio, dia_semana, ejercicio) -> nuevo plan_id
+    # 3. Mapa (semana, dia, ejercicio, objetivo) -> nuevo plan_id
     pares_sem_dia: set[tuple[str, int]] = set()
     for r in datos["series"]:
         sem = (r.get("semana_inicio") or "").strip()
         ds = _ent(r.get("dia_semana"))
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", sem) and ds and 1 <= ds <= 7:
             pares_sem_dia.add((sem, ds))
-    mapa_id: dict[tuple[str, int, str], int] = {}
+    mapa_id: dict[tuple, int] = {}
     for sem, ds in sorted(pares_sem_dia):
         fecha_dia = (date.fromisoformat(sem) + timedelta(days=ds - 1)).isoformat()
         rut = _req(s, "GET", base, clave, "get_rutina_hoy", params={"fecha": fecha_dia}).json().get("rutina") or []
         for f in rut:
             if (f.get("semana_inicio") or "") == sem:
-                mapa_id[(sem, int(f["dia_semana"]), str(f["ejercicio"]).strip())] = int(f["id"])
+                mapa_id[(sem, int(f["dia_semana"]), str(f["ejercicio"]).strip(), _objetivo(f))] = int(f["id"])
 
     # 4. Series agrupadas por fecha_entreno
     por_fecha: dict[str, list[dict]] = defaultdict(list)
@@ -320,7 +330,7 @@ def importar_y_verificar(base_api: str, clave: str, datos: dict) -> None:
         sem = (r.get("semana_inicio") or "").strip()
         ds = _ent(r.get("dia_semana"))
         ej = str(r.get("ejercicio") or "").strip()
-        pid = mapa_id.get((sem, ds, ej), 0) if (sem and ds) else 0
+        pid = mapa_id.get((sem, ds, ej, _objetivo(r)), 0) if (sem and ds) else 0
         por_fecha[fe].append({
             "plan_id": pid,
             "ejercicio": ej,
@@ -418,6 +428,10 @@ def importar_y_verificar(base_api: str, clave: str, datos: dict) -> None:
     if abs(ton_antes - ton_despues) >= 0.1:
         raise pe.Alto(f"Tonelaje total no coincide: origen={ton_antes:.2f}, destino={ton_despues:.2f}")
 
+    distintas = len(set(map(_comparable, datos["series"])) ^ set(map(_comparable, filas_despues)))
+    if distintas:
+        raise pe.Alto(f"{distintas} series no quedaron idénticas en el destino")
+
     fb_despues = _req(s, "GET", base, clave, "get_feedback", params={"dias": 730}).json().get("feedback") or []
     if len(fb_despues) != len(datos["feedback"]):
         raise pe.Alto(f"Feedback no coincide: origen={len(datos['feedback'])}, destino={len(fb_despues)}")
@@ -497,12 +511,9 @@ def _armar_motor_env(sitio: str, clave: str, env_bak: str) -> str:
 def migrar() -> None:
     pe.titulo(f"Migrar perfil principal ({NOMBRE}) a Cloudflare")
     pe.revisar_equipo()
-    if not RUTA_RESPALDO.exists():
-        print("\nDescargando respaldo completo desde InfinityFree...")
-        datos = respaldo()
-    else:
-        datos = json.loads(RUTA_RESPALDO.read_text(encoding="utf-8"))
-        print(f"   Usando respaldo existente: {RUTA_RESPALDO} ({len(datos['series'])} series, {len(datos['menus'])} menús)")
+    if ".workers.dev/" in _leer_env_completo(RUTA_ENV_ACTUAL).get("API_BASE_URL", ""):
+        # importar otra vez pisaria lo nuevo con lo viejo de InfinityFree
+        raise pe.Alto("tu perfil ya está en Cloudflare. Tu enlace y tu clave están en instancias/rodrigo/para_compartir.txt")
 
     pe.titulo("1/4  Tu cuenta de Cloudflare")
     sub = pe.conectar_cuenta(NOMBRE)
@@ -519,16 +530,13 @@ def migrar() -> None:
         raise pe.Alto(f"Algo falló al publicar: {corrida['url']}\nInfinityFree sigue intacto.")
 
     pe.titulo("3/4  Importar y verificar todo tu historial en D1")
+    datos = respaldo()                       # recien bajado: nada de lo que hayas registrado hoy se queda atras
     importar_y_verificar(f"{sitio}/api", clave, datos)
 
     pe.titulo("4/4  Activar motor en la nube sobre Cloudflare")
     nuevo_env = RUTA_ENV.read_text(encoding="utf-8")
     pe.guardar_secreto("MOTOR_ENV", nuevo_env)
     RUTA_ENV_ACTUAL.write_text(nuevo_env, encoding="utf-8")
-    corrida_m = pe.correr_en_github("motor-nube.yml", "-f", "tarea=auto")
-    if corrida_m["conclusion"] != "success":
-        raise pe.Alto(f"El motor no terminó en verde: {corrida_m['url']}")
-
     mensaje = (
         f"Tu app principal (GymTracker + Nutri): {sitio}\n"
         f"Tu clave: {clave}\n\n"
@@ -536,9 +544,12 @@ def migrar() -> None:
         "2. Compartir (en Android, los tres puntos) -> Agregar a inicio.\n"
         "3. Abre la app desde ese icono. Si te pide la clave otra vez, pégala: es la última.\n"
         "Tu comida está abajo, en el botón Comida.\n"
-        "Nota: tus sitios viejos de InfinityFree quedaron sin cambios como respaldo.\n"
+        "Nota: tus sitios viejos de InfinityFree quedaron sin cambios como respaldo. No registres nada ahí: ya no se copia.\n"
     )
     (CARPETA / "para_compartir.txt").write_text(mensaje, encoding="utf-8")
+    corrida_m = pe.correr_en_github("motor-nube.yml", "-f", "tarea=auto")
+    if corrida_m["conclusion"] != "success":
+        raise pe.Alto(f"Tus datos ya están en Cloudflare, pero el motor no terminó en verde: {corrida_m['url']}")
     pe.titulo("LISTO. Perfil principal (rodrigo) migrado y verificado en Cloudflare")
     print(mensaje)
     print("Siguiente paso: para dar de alta otra copia, abre 'Nuevo usuario.bat' (ya no te pedirá la llave de Cloudflare).")

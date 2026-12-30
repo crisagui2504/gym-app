@@ -71,6 +71,11 @@
   - Respaldo real importado y verificado contra el simulador local de Cloudflare Worker + D1: **407 series** (276 con `semana_inicio`, tonelaje `92881.75`), **22 semanas de plan** (987 filas), **2 horarios**, **35 encuestas**, **4 preferencias**, **3 días de nutrición**, **check-in**, **8 menús semanales** y configuración idéntica → `PRUEBA LOCAL EN CLOUDFLARE D1: OK`.
   - GitHub Actions (`7c4d7a5`): `Probar y desplegar` (`52835578780`: `pruebas` 4 min 53 s, `desplegar` 51 s), `Copias de otras personas` (`52835578791`) y `Motor en la nube` (`52835578948`) en verde.
 
+### [2026-12-30 14:59] Tres arreglos al migrador antes de usarlo
+- **Cada serie con su fila exacta del plan:** en los días que repiten ejercicio (Top Set y Back-off), 46 series quedaban ligadas a la otra fila. La verificación ahora compara serie por serie todas las columnas, no solo conteos y tonelaje.
+- **Respaldo recién bajado:** se descarga otra vez justo antes de importar, para no perder lo registrado entre medias. Si el perfil ya está en Cloudflare, el migrador se detiene en lugar de pisar lo nuevo con lo viejo.
+- **La cuenta correcta:** el asistente dice en qué cuenta de Cloudflare va a publicar y pide confirmarla. La publicación espera hasta 5 minutos a que una dirección nueva tenga su certificado.
+
 ### Pendiente
 - Ejecutar `Migrar principal.bat` para conectar la cuenta gratuita de Cloudflare y migrar el perfil principal (sitio, historial D1 y `MOTOR_ENV`).
 - Enseguida ejecutar `Nuevo usuario.bat` para dar de alta la segunda copia en Cloudflare (reutilizando la misma llave).

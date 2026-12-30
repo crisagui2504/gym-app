@@ -133,7 +133,8 @@ jobs:
       - name: Contesta
         run: |
           # sin clave tiene que decir 401: la API esta viva y cerrada
-          for _ in $(seq 20); do
+          # (una direccion workers.dev recien creada tarda unos minutos en tener su certificado)
+          for _ in $(seq 100); do
             [ "$(curl -s -o /dev/null -w '%{http_code}' -A gymtracker "$API/get_menu.php")" = 401 ] && exit 0
             sleep 3
           done

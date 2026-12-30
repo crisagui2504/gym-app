@@ -295,6 +295,8 @@ def conectar_cuenta(nombre: str) -> str:
         for i, c in enumerate(cuentas, 1):
             print(f"   {i}. {c['name']}")
         cuenta = cuentas[int(numero("¿Cuál?", 1, len(cuentas))) - 1]
+    elif not si_no(f"Se va a publicar en la cuenta de Cloudflare «{cuenta['name']}». ¿Es la correcta?"):
+        raise Alto("esa llave es de otra cuenta. Entra a la correcta en el navegador y vuelve a correr esto.")
     ruta = f"/accounts/{cuenta['id']}/workers/subdomain"
     try:
         sub = (cloudflare("GET", ruta, llave) or {}).get("subdomain")
