@@ -9,11 +9,11 @@
 | Motor, datos y recordatorio | En la nube, con GitHub Actions |
 | Dashboard en línea, abierto desde el celular | Solo en la laptop, con `GymTracker.bat` |
 | Modo demo con cualquier tipo de entreno | La app usa el ejemplo que lleva adentro. Puede tardar hasta 30 s en darse cuenta de que la VM no responde |
-| [Copias para otras personas](NUEVO_USUARIO.md) | No se pueden dar de alta: su motor corre en la VM |
+| [Copias para otras personas](NUEVO_USUARIO.md) | Ya no dependen de la VM: corren gratis en Cloudflare + GitHub Actions |
 
 ## Cuando vuelvan los créditos
 
-Primero decide si la necesitas. El motor ya corre gratis sin ella; lo que recuperas es el dashboard en línea, la demo completa y las copias para otras personas.
+Primero decide si la necesitas. El motor y las copias para otras personas ya corren gratis sin ella; lo que recuperas es el dashboard en línea y la demo completa.
 
 Si la prendes:
 
@@ -53,6 +53,6 @@ Si la prendes:
 | `desplegar.sh` | Primera instalación desde la laptop: copia el `.env` y la config por SSH | Al volver la VM |
 | `gymtracker-*.service`, `gymtracker-*.timer` | Motor, datos, recordatorio y dashboard como servicios | Al volver la VM |
 | `Caddyfile` | HTTPS del dashboard, con un dominio gratis de sslip.io | Al volver la VM |
-| `nuevo_usuario.ps1`, `nueva_instancia.sh`, `quitar_instancia.sh` | Copias para otras personas | Al volver la VM |
+| `armar_persona.sh`, `publicar_persona.sh` | Compilan y publican las copias de otras personas en Cloudflare | Sí |
 
 **Datos de la VM:** Ubuntu 24.04, 1 GB de RAM y 1 GB de swap. El dashboard queda en `https://20-150-209-104.sslip.io`. Se entra por SSH con llave (`~/.ssh/id_gymvm`), nunca con contraseña.

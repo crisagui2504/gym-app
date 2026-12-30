@@ -3,6 +3,7 @@ node_modules/
 dist/
 deploy/
 deploy-nutri/
+deploy-persona/
 .angular/
 npm-debug.log*
 yarn-debug.log*

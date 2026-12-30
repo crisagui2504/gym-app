@@ -157,7 +157,8 @@ python tests/test_motor.py             # y así con las demás
 | Módulos, API, tablas, instalación y decisiones | [Documentación técnica](DOCUMENTACION.md) |
 | Por qué existe cada regla, con sus estudios | [Historial de cambios y evidencia](docs/CAMBIOS_EVIDENCIA.md) |
 | Qué cambió el 14 de diciembre de 2026, paso a paso | [Actualizaciones](actualizaciones_2026-12-14.md) |
+| Qué cambió el 30 de diciembre de 2026, paso a paso | [Actualizaciones](actualizaciones_2026-12-30.md) |
 | Cómo volver a usar la VM de Azure | [La VM de Azure](docs/VM_AZURE.md) |
-| Cómo darle su propia copia a otra persona | [Nuevo usuario](docs/NUEVO_USUARIO.md) (necesita la VM) |
+| Cómo darle su propia copia a otra persona | [Nuevo usuario](docs/NUEVO_USUARIO.md) (en Cloudflare, sin la VM) |
 
 Documentos de una sola vez, que no se actualizan: [informe científico](docs/Informe_Cientifico_GymTracker.pdf) y [tesis](docs/Tesis_GymTracker.pdf) (julio de 2026), y los [resultados de QA](docs/RESULTADOS_PRUEBAS_QA.json) de esa fecha.

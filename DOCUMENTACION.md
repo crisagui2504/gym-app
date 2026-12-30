@@ -267,19 +267,22 @@ gym/
 │   ├── public/sw.js               service worker
 │   └── tests/                     pruebas en TypeScript
 ├── infinityfree/                  API PHP (sección 8), .htaccess y schema.sql (sección 9)
+├── cloudflare/                    API equivalente para copias en Cloudflare Workers + D1 (`worker.mjs`, `esquema.sql` y `tests/contrato.mjs`)
 ├── python-engine/                 motor, nutrición, menú y dashboard (sección 7)
-│   └── tests/                     6 suites (sección 10)
+│   └── tests/                     7 suites (sección 10)
 ├── servidor/                      despertador, scripts de despliegue y los de la VM
 ├── instancias/                    copias para otras personas (hoy, ninguna)
 ├── docs/                          guías, evidencia y PDF
 │   └── fuente/                    el programa que genera el PDF de los motores
 ├── .github/workflows/
 │   ├── motor-nube.yml             corre el motor
-│   └── desplegar.yml              prueba y publica
+│   ├── desplegar.yml              prueba y publica
+│   ├── personas.yml               ensaya y publica copias en Cloudflare
+│   └── motor-personas.yml         corre el motor de las copias en Cloudflare
 ├── GymTracker.bat                 abre el dashboard (el .vbs, sin ventana negra)
 ├── Crear acceso directo en escritorio.bat
 ├── Construir app para subir.bat   despliegue a mano, si falla el CI
-└── Nuevo usuario.bat              copia para otra persona (necesita la VM)
+└── Nuevo usuario.bat              copia para otra persona (Cloudflare, sin la VM)
 ```
 
 `npm run pack`, en la raíz, junta el repo en un solo archivo con repomix.
@@ -288,7 +291,7 @@ No se versionan:
 
 - **Secretos:** `.env`, `infinityfree/api/config.php`, `NUTRI_TOKEN.txt` e `instancias/*/`.
 - **Tus datos:** `config_usuario.json`, `.config_sincronizada`, los `.csv` de `python-engine/`, `menu_semana.json`, `precios_alimentos.json`, `no_me_gusta.json` y `backups/`.
-- **Lo que se genera:** `deploy/`, `deploy-nutri/`, `node_modules/`, `.venv/` y los `.log`.
+- **Lo que se genera:** `deploy/`, `deploy-nutri/`, `deploy-persona/`, `node_modules/`, `.venv/` y los `.log`.
 
 ---
 
@@ -307,6 +310,7 @@ No se versionan:
 | `nutricion.ts` | `NutricionService`. Proteína del día por porciones (17 de casa y 20 de "Comí fuera"), meta del motor, creatina con racha, "Lo comí" del menú, menú de la semana, elección de comidas y "ya tengo en casa", peso de hoy (y cintura) con su tendencia. Guardado offline con reenvío. |
 | `semana-plan.ts` | Funciones puras del acomodo de la semana: carga por músculo de cada sesión (series; el básquet = gemelos, cuádriceps y glúteos; los sprints = isquios y el resto de la pierna), choque de recuperación (72 h músculos grandes, 48 h los demás, doble si es al día siguiente), y `acomodar`, que prueba todos los órdenes de los días de gym libres y se queda con el que menos choca, sin poner una sesión de gym en un día de casa. `avisosDelDia`: en rojo solo un músculo grande sin 48 h; uno chico, en gris. Pruebas en `app/tests/semana-plan.test.ts`. |
 | `accesorios.ts` | Funciones puras: al mover un día, pasa aislamientos de una sesión a otra para que un músculo no se repita sin descansar (sin quitar series ni tocar básicos, cardio, superseries o lo ya entrenado), recupera el plan original y dice qué filas cambiar en el servidor. Pruebas en `app/tests/accesorios.test.ts`. |
+| `acceso.ts`, `acceso.component.ts` | Pantalla de entrada por clave cuando el bundle no lleva `environment.apiToken` (copias para otras personas). Normaliza mayúsculas, acentos y espacios, la guarda en el teléfono y la vuelve a pedir si el servidor responde `401`. |
 | `sesion-hoy.ts` | Funciones puras de lo que se ajusta hoy sin tocar el plan: sesión de 30 o 45 min (`sesionCorta`), día suave, tramos extra de Rest-Pause y Drop Set, y ejercicios con lastre. |
 | `intervalos.ts` / `cronometro.component.ts` | Cronómetro de cardio: arma las fases desde la nota del motor ("Rondas 5 x 60/120 s", la escribe `cardio.py`) y las muestra a pantalla completa. |
 | `horario.ts` | Días movidos: valida el orden `[s1..s7]` y dice qué toca y cuántas kcal van cada día (`diaReal`). |
@@ -518,7 +522,7 @@ Todas están también en `infinityfree/schema.sql`.
 
 Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instancias/instancias.json` sigue estos pasos:
 
-1. **Pruebas (6 suites).** Si una falla, no se sube nada.
+1. **Pruebas (7 suites de Python + pruebas de app, PHP y contrato Cloudflare).** Si una falla, no se sube nada.
 
    | Suite | Qué comprueba |
    |---|---|
@@ -528,18 +532,21 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | `test_plan_qa.py` | 35 criterios de calidad del plan. |
    | `test_barrido.py` | 23 040 semanas sin violar topes (4 procesos, ~2 min). |
    | `test_simulacion.py` | 9 atletas virtuales progresan con cargas realistas, y el motor descubre si uno necesita pocas o muchas series. |
+   | `test_cuidados.py` | Perfiles con cuidados (`principiante`, `presion`, `espalda`, `apetito`): calorías Mifflin-St Jeor con piso, proteína sobre peso ajustado sin escalones, progresión de una placa, sin barra/peso muerto/fallo, menú mexicano bajo en sal y alertas de pérdida rápida. |
    | `app/tests/salud.test.ts` | Lector de la exportación de Salud con un `.zip` sintético: etapas de sueño sin contar doble, reloj contra teléfono, percentil del pulso, pasos sin sumar fuentes, libras a kg, entrenos, `export_cda.xml` ignorado y errores claros. |
    | `app/tests/semana-plan.test.ts` | Acomodo de la semana con la semana real del 19 oct 2026: nunca torso ni pierna dos días seguidos, no toca días pasados ni el deporte, no mueve nada si el plan ya estaba bien. Corre con esbuild + Node después de compilar. |
    | `app/tests/accesorios.test.ts` | Accesorios que siguen al día movido: el caso real del 22 dic 2026 y las 112 formas de mover un día en dos semanas (mismas series, nunca queda peor, equipo correcto y siempre reversible). |
    | `app/tests/recetario.test.ts` | El recetario que baja la app: buscar sin acentos, filtros, orden, cantidades legibles y favoritos marcados sin internet. |
+   | `app/tests/cuidados.test.ts` | Entrada por clave (`acceso.ts`), calentamiento y reemplazos seguros en perfiles con cuidados, ausencia de series de aproximación en plan suave y recorte por tiempo sin superseries. |
    | `infinityfree/tests/favoritos.test.php` | Los endpoints de favoritos y "no me gusta" contra una base SQLite temporal: no duplica, un ❤️ quita el 👎 y al revés, rechaza ids raros. |
    | `infinityfree/tests/ajustes_plan.test.php` | El endpoint que mueve accesorios, contra una base SQLite en memoria: conserva los ids, vuelve al original, no acumula, no toca lo entrenado y rechaza entradas raras. |
+   | `cloudflare/tests/contrato.mjs` | Compara las respuestas del Worker + D1 de Cloudflare contra la API PHP + MySQL (344 comprobaciones de contrato). |
    | `app/tests/sesion-hoy.test.ts` | Lo que se ajusta en el teléfono: sesión de 30 o 45 min con una semana real del motor, día suave, back-off contra 7 casos de `entrenador.py`, tramos extra, días movidos y elecciones del menú rehecho. |
 
 2. **Build y armado:** `ng build` y `servidor/armar_deploy.sh`, que arma `deploy/` sin `config.php`.
 3. **Subida por FTPS** a `htdocs/` de InfinityFree (`servidor/subir_ftp.sh`). El servidor a veces corta la conexión, así que va archivo por archivo, con hasta 6 intentos cada uno y comprobando su tamaño. `index.html` va al final y luego se borran los `.js` y `.css` de versiones viejas. Si no se puede, la app en vivo sigue completa en la versión anterior. Si agota los intentos: Actions → la corrida → **Re-run failed jobs**.
 4. **Nutri:** lo mismo, a su propio sitio (`servidor/armar_deploy_nutri.sh`). Su `config.php` lo arma el CI con los secretos.
-5. **Copias de otras personas:** para cada entrada de `instancias/instancias.json`, la misma app con su API y su token. Hoy no hay ninguna.
+5. **Copias de otras personas:** corren en flujos separados (`personas.yml` y `motor-personas.yml`) hacia **Cloudflare Workers + D1**, para cada entrada de `instancias/instancias.json`, sin afectar tu despliegue en InfinityFree. Hoy no hay ninguna.
 
 A mano, si el CI no puede: `Construir app para subir.bat` deja `deploy/` listo para subirlo por FTP.
 
@@ -550,7 +557,8 @@ Secretos de GitHub:
 | `FTP_USUARIO`, `FTP_PASSWORD` (y `FTP_SERVIDOR`, opcional) | Publicar la app de entreno |
 | `NUTRI_PASSWORD`, `NUTRI_TOKEN` | Publicar Nutri y armar su `config.php` |
 | `MOTOR_ENV` | El `.env` del motor en la nube |
-| `TOKEN_<CLAVE>`, `FTP_USUARIO_<CLAVE>`, `FTP_PASSWORD_<CLAVE>` | Por cada persona con su copia |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Cuenta de Cloudflare para publicar copias de otras personas |
+| `MOTOR_ENV_<CLAVE>` | El `.env` (con su `API_TOKEN` y `API_BASE_URL`) de cada persona con su copia |
 
 El motor en la nube es otro flujo (`motor-nube.yml`) y no publica nada. Al hacer push de `nube.py`, `config_nube.py` o el propio flujo, corre la tarea `prueba`.
 
