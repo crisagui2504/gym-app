@@ -1,9 +1,67 @@
 # Actualizaciones 2026-12-30
 
-### [2026-12-30] Perfiles con cuidados y copias independientes en Cloudflare
+### [2026-12-30] Investigación previa y por qué hizo falta un modo nuevo
+- **Las fórmulas de siempre no servían para todos los perfiles:** al ensayar con datos de una persona con IMC alto y necesidades especiales, el motor multiplicaba `g/kg × peso total` y sobreestimaba las calorías por más de 1,000 kcal y la proteína por arriba de 200 g al día.
+- **Revisión de guías clínicas y evidencia** (documentada con fuentes en `docs/CAMBIOS_EVIDENCIA.md`, sección DF): ACSM, AHA y *Rev Port Cardiol* (2024) para hipertensión; consenso nutricional con GLP-1 (2025) para poco apetito y preservación muscular; NICE NG59 para lumbalgia/ciática; dieta DASH (NHLBI) para sodio; NIH para referencias de calcio y hierro por sexo y edad; Mifflin-St Jeor en obesidad; y guías de evaluación previa al ejercicio.
+- **Comparativa de hostings gratuitos sin tarjeta para copias de otras personas:**
+  - **InfinityFree:** se armó y ensayó primero una versión completa, pero se descartó porque sus propias condiciones indican que no es para APIs ni tareas automatizadas y su verificación antibot no se puede desactivar.
+  - **ByetHost:** usa la misma red que InfinityFree.
+  - **alwaysdata:** pide validar tarjeta al registrarse.
+  - **Supabase:** pausa los proyectos tras una semana con poco uso.
+  - **Cloudflare Workers + D1 (elegido):** gratis sin tarjeta, 100,000 peticiones al día, 10 bases D1 de hasta 500 MB y recuperación de datos de los últimos 7 días.
 
-- **Motor (`python-engine/cuidados.py`):** nuevo modo opcional activado por configuración (`cuidados`, `sexo`, `edad`, `estatura_cm`, `actividad`, `kcal_deficit`). Calcula calorías con Mifflin-St Jeor y piso seguro, proteína sobre peso ajustado sin escalones, progresión máxima de +2.5 kg/semana, 3 días de máquinas con respaldo + 2 días de cardio suave, menú mexicano bajo en sal sin embutidos y alertas en check-in ante pérdida acelerada. Detalle y fuentes en `docs/CAMBIOS_EVIDENCIA.md` (sección DF).
-- **Apps (`app/src/app/acceso.ts`, `acceso.component.ts`):** pantalla de entrada por clave para copias sin token embebido (vuelve a pedirla ante `401`), calentamiento y reemplazos seguros para planes suaves sin series de aproximación, recorte por tiempo sin superseries, Nutri con sodio diario y consejos sin sugerir creatina, y limpieza de service worker aislada por app.
-- **Servidor en Cloudflare (`cloudflare/`):** reescritura de las 33 funciones y 17 tablas en Cloudflare Workers + D1, verificada con 344 comprobaciones idénticas frente a PHP + MySQL (`cloudflare/tests/contrato.mjs`). El motor principal envía la clave en cabecera `X-API-Token` en lugar de la URL.
-- **Asistente y flujos (`Nuevo usuario.bat`, `python-engine/persona.py`, `personas.yml`, `motor-personas.yml`):** se eliminan los scripts viejos de VM/InfinityFree (`nuevo_usuario.ps1`, `nueva_instancia.sh`, `quitar_instancia.sh`). El alta ahora conecta Cloudflare una sola vez, publica ambas apps en un único sitio y corre su motor por separado en GitHub Actions.
-- **Pruebas y regresión:** todas las suites locales en verde (`test_cuidados`, `test_motor`, `test_menu`, `test_barrido`, `test_funcional`, `test_plan_qa`, `test_simulacion`, 8 pruebas TS, 2 PHP, `contrato.mjs` y compilación de ambas apps), ensayo en GitHub Actions en verde (`run 52829784932`), revisión visual móvil (390×844) y regresión del perfil principal con **32 resultados idénticos** (hash `23ac9f8b71b3c660`).
+### [2026-12-30] Motor: perfiles con cuidados (`python-engine/cuidados.py`)
+- **Modo 100 % opcional:** se activa solo cuando `config_usuario.json` incluye `cuidados` (`principiante`, `presion`, `espalda`, `apetito`) y/o datos corporales (`sexo`, `edad`, `estatura_cm`, `actividad`, `kcal_deficit`). En el perfil principal todo esto permanece apagado.
+- **Semana tipo:** 3 días de cuerpo completo en máquinas y poleas con respaldo o pecho apoyado (7 ejercicios; sin barra, peso muerto, sentadilla libre ni fallo) + 2 días de cardio suave a ritmo conversacional (bici y caminadora) + fin de semana libre o caminata.
+- **Volumen y progresión:** Semana 1 con 1 serie por ejercicio (~30 min), Semanas 2 a 4 con 2 series (`Tradicional Suave`, dejando ~4 repeticiones en reserva, ~45 min) y Semana 5 ligera. Sube como máximo una placa (+2.5 kg por semana) solo si completó el rango con RPE ≤ 7, y baja si costó demasiado.
+- **Calorías, proteína y menú:**
+  - Calorías con **Mifflin-St Jeor** y piso duro que nunca baja del gasto en reposo ni del mínimo por sexo (1,200 kcal mujeres / 1,500 hombres).
+  - Proteína (1.2–1.6 g/kg) sobre **peso ajustado** arriba de IMC 25 (`peso_IMC25 + 0.25 × excedente`).
+  - Variante de menú **"Mexicana baja en sal"**: sin chorizo, jamón ni salchicha y con sodio diario medido. La dieta DASH completa salía en $640–$770 por semana y no cabía en el tope de $600.
+  - Alerta en el check-in si se pierde más de 1 % del peso por semana (priorizar proteína y comentarlo al médico).
+  - Nueva opción para rehacer la semana actual de otra persona (`python persona.py motor <nombre> rehacer`).
+- **Dos errores propios encontrados y corregidos en pruebas:**
+  1. La primera versión subía carga durante la semana ligera y llegaba a pedir 11.25 kg (imposible con placas de 2.5 kg).
+  2. La meta de proteína tenía un escalón brusco al cruzar cierto peso; se reemplazó por una fórmula continua.
+- **Seguridad en el motor (`nube.py`, `planificar.py`, `exportar_local.py`):** la clave de la API viaja ahora en la cabecera `X-API-Token` en lugar de ir en la dirección (URL).
+
+### [2026-12-30] Las dos apps: acceso por clave, plan suave y sitio unificado
+- **Entrada con clave (`app/src/app/acceso.ts` y `acceso.component.ts`):** las copias de otras personas se compilan sin token adentro. La persona escribe su clave una sola vez (tolera mayúsculas, acentos y espacios) y, si la clave cambia en el servidor (`401`), la app vuelve a pedirla.
+- **Adaptaciones de entreno (`app.component.ts/.html`, `entreno-data.ts`, `sesion-hoy.ts`):**
+  - Meta visible de terminar cada serie con ~4 repeticiones de sobra.
+  - Calentamiento propio con aviso de presión (≥180/110 mmHg), respiración sin aguantar el aire y señales para parar y pedir ayuda, **sin** series de aproximación.
+  - *"Máquina ocupada"* limitado a máquinas y poleas que no cargan la espalda.
+  - Recorte por poco tiempo quitando ejercicios sin juntarlos en superseries sin descanso.
+- **Adaptaciones en Nutri (`nutri.component.ts`, `hoy.component.ts`, `checkin.component.ts`, `progreso.component.ts`, `proteina.component.ts`, `nutricion.ts`):** consejos para poco apetito y poca sal, sodio diario visible y sin sugerir creatina.
+- **Un solo sitio y cachés aisladas:** GymTracker vive en `/` y Nutri en `/nutri/` (con botón inferior para pasar entre ambas), y cada Service Worker (`sw.js`) limpia únicamente sus propias cachés viejas.
+
+### [2026-12-30] Servidor en Cloudflare, asistente de alta y flujos de GitHub
+- **Worker + D1 (`cloudflare/worker.mjs` y `cloudflare/esquema.sql`):** reescritura de los 33 endpoints y las 17 tablas de la API, sin guardar datos privados en caché y con cabeceras `noindex`, `DENY` y `nosniff`.
+- **Prueba de contrato (`cloudflare/tests/contrato.mjs`, `d1_local.mjs`, `servidor.mjs`):** 344 comprobaciones comparando Cloudflare Workers + D1 contra PHP + MySQL con **0 diferencias**. También se inyectaron 7 errores a propósito y la prueba detectó los 7.
+- **Asistente y scripts (`Nuevo usuario.bat`, `python-engine/persona.py`, `servidor/armar_persona.sh`, `servidor/publicar_persona.sh`):** se eliminaron los scripts viejos que dependían de la VM (`nuevo_usuario.ps1`, `nueva_instancia.sh`, `quitar_instancia.sh`). El alta conecta Cloudflare una sola vez, guarda los secretos en GitHub, publica ambas apps, sube la configuración directo a D1, prepara la primera semana y permite reanudar si se interrumpe. También añade `ver`, `poner` y `motor [rehacer]`.
+- **Flujos separados (`.github/workflows/personas.yml` y `motor-personas.yml`):** si algo falla en una copia ajena, el sitio y el motor principal no se ven afectados. En los registros públicos solo se imprime si salió bien o el tipo de error, sin datos personales. `desplegar.yml` quedó dedicado solo al sitio principal y suma las nuevas pruebas.
+
+### [2026-12-30 14:00] Guardado en git, suite completa, regresión y revisión móvil
+- **Guardado en git:** commit `93f7cc3` en la rama `perfil-cuidados` (45 archivos), verificando antes que no hubiera nombres ni datos personales.
+- **Suite completa local (315 s, todo con `salida 0`):** compilación de `gym` y `nutri`, `contrato.mjs` (344 comprobaciones), las 8 pruebas de TypeScript (incluida `cuidados.test.ts`), las 2 de PHP y las 7 suites de Python (`test_motor`, `test_menu`, `test_barrido` de 23,040 semanas, `test_funcional`, `test_plan_qa`, `test_simulacion` y `test_cuidados`), además del recorrido integral `ensayo_persona.py` (alta, 7 días de rutina, menú dentro de presupuesto, guardado de 3 entrenos y subida de solo una placa la semana siguiente).
+- **Regresión con datos reales del perfil principal:** **32 salidas idénticas** entre `main` y la rama (rutinas S1–S5 en 4 fechas, metas/check-in de nutrición y menús con distintas semillas y dietas; hash `23ac9f8b71b3c660`).
+- **Revisión visual a tamaño celular (`390×844`) contra servidor local:**
+  - Confirmado el ingreso por clave, la ausencia de series de aproximación en plan suave y que las vistas de *Semana* (con cardio y descanso), *Historial*, *Lista del súper*, *Progreso* y *Check-in* no tienen desborde horizontal.
+  - Probada la rotación de clave en vivo: tras cambiar la clave en el servidor, la recarga recibe `401` y vuelve a mostrar la pantalla `¡Hola!` para ingresar la nueva.
+  - Detalles menores de UX anotados: en *Semana*, un título largo se trunca junto a los botones de mover; al abrir *Historial* con *Semana* abierta y desplazada abajo, no hace scroll automático al panel.
+- **Primer ensayo real en GitHub Actions (`personas.yml`, run `52829784932`):** verde a la primera (`lista` 3 s, `ensayo` 54 s comparando MySQL + PHP contra Wrangler + D1 + motor).
+
+### [2026-12-30 14:13] Documentación, publicación en main, verificación en vivo y limpieza
+- **Respaldo previo y configuración local:** respaldos fechados de configuración y menú semanal en `python-engine/backups/`, y preparación del perfil nuevo en `instancias/` (carpeta ignorada por git, verificada con `git check-ignore`).
+- **Documentación actualizada (`d7bf282`):** `.gitignore` (`deploy-persona/`), `docs/NUEVO_USUARIO.md` (reescrita para Cloudflare sin VM), `docs/VM_AZURE.md`, `README.md`, `DOCUMENTACION.md` y sección `DF` en `docs/CAMBIOS_EVIDENCIA.md`. Sin datos personales en ningún archivo rastreado.
+- **Publicación en `main` (fast-forward a `d7bf282`) y flujos en verde:**
+  - `Probar y desplegar` (`52831192062`): `pruebas` 2 min 56 s, `desplegar-nutri` 3 min 33 s, `desplegar` 5 min 1 s.
+  - `Motor en la nube` (`52831192065` `prueba` y `52832612560` `auto`): OK en 6 s (`token del secreto MOTOR_ENV: valido`, `config en MySQL: si`).
+  - `Copias de otras personas` (`52831192098` y `52832590760`) y `Motor de otras personas` (`52831305223` y `52832731883`): en verde.
+- **Revisión en vivo a `390×844`:** `aguilarmunoz.infinityfree.me` (cargó *Torso Bombeo* directo) y `crisrodrigo.infinityfree.io` (cargó Nutri *Tu día* directo) funcionan sin pedir clave, con todas sus llamadas API en HTTP 200 y sin desborde horizontal.
+- **Limpieza segura:** desmontados los 2 enlaces junction de `node_modules` con `rmdir` (verificado `0` enlaces restantes), eliminado el worktree temporal, la carpeta `scratchpad`, los archivos temporales de regresión y la rama `perfil-cuidados` local y remota. Confirmado que `app/node_modules` real sigue intacto.
+
+### Pendiente
+- Crear la cuenta gratuita en Cloudflare y ejecutar `Nuevo usuario.bat` para dar de alta la primera copia real.
+- Más adelante, revisar los dos detalles menores de UX móvil vistos en ensayo (*Semana* con título largo junto a los botones y scroll automático al abrir *Historial* con *Semana* abierta).
+- Confirmar en teléfono el cambio a la pestaña *Menú* en Nutri (en el clic automatizado de la verificación en vivo no cambió de vista, aunque `get_menu.php` sí contestó HTTP 200).
