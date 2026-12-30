@@ -1,5 +1,6 @@
 {
   "instancias": [
-    {"nombre": "rodrigo", "clave": "RODRIGO", "api": "https://gym-rodrigo.mis-rutinas.workers.dev/api", "principal": true}
+    {"nombre": "rodrigo", "clave": "RODRIGO", "api": "https://gym-rodrigo.mis-rutinas.workers.dev/api", "principal": true},
+    {"nombre": "monica", "clave": "MONICA", "api": "https://gym-monica.mis-rutinas.workers.dev/api"}
   ]
 }
