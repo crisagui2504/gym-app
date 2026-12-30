@@ -61,7 +61,19 @@
 - **Revisión en vivo a `390×844`:** `aguilarmunoz.infinityfree.me` (cargó *Torso Bombeo* directo) y `crisrodrigo.infinityfree.io` (cargó Nutri *Tu día* directo) funcionan sin pedir clave, con todas sus llamadas API en HTTP 200 y sin desborde horizontal.
 - **Limpieza segura:** desmontados los 2 enlaces junction de `node_modules` con `rmdir` (verificado `0` enlaces restantes), eliminado el worktree temporal, la carpeta `scratchpad`, los archivos temporales de regresión y la rama `perfil-cuidados` local y remota. Confirmado que `app/node_modules` real sigue intacto.
 
+### [2026-12-30 14:39] Migrador del perfil principal a Cloudflare y apagado de InfinityFree
+- **InfinityFree apagado en CI (`desplegar.yml`):** se retiraron las subidas por FTPS a los dos sitios de InfinityFree (quedan sin usar como respaldo congelado) y se reemplazó el token real antiguo en `app/src/environments/environment.ts` por el marcador `GYM_TOKEN_DEL_CI`. `desplegar.yml` ahora corre todas las pruebas y verifica la compilación unificada para Cloudflare (`servidor/armar_persona.sh`).
+- **Soporte de perfil principal en Cloudflare (`persona.py`, `motor-personas.yml`, `nube.py`):** se añadió la marca opcional `"principal": true` en `instancias/instancias.json` para que `personas.yml` publique también el sitio principal en Cloudflare (GymTracker en `/` y Nutri en `/nutri/` sobre un único Worker + D1), mientras su motor sigue corriendo una sola vez por hora en `motor-nube.yml` (filtrado fuera de `motor-personas.yml` para no duplicarse).
+- **Migrador completo (`python-engine/migrar_principal.py` y `Migrar principal.bat`):**
+  - `respaldo`: descarga ambas bases de InfinityFree a un respaldo local privado (series históricas reconstruyendo filas de `plan_rutina` para no perder vínculos al exportar CSV, planes semanales, horarios, encuestas, preferencias, reloj, nutrición, check-in, los menús semanales históricos para conservar la memoria de 8 semanas, favoritos, "no me gusta", pesos y configuración).
+  - `importar_y_verificar`: importa todo de forma idempotente a Cloudflare D1 y valida conteos exactos, tonelaje total, menús y configuración antes de actualizar `MOTOR_ENV` y `.env` local (conservando el `.env` viejo como respaldo).
+- **Verificación real (`probar_local` y CI `7c4d7a5`):**
+  - Respaldo real importado y verificado contra el simulador local de Cloudflare Worker + D1: **407 series** (276 con `semana_inicio`, tonelaje `92881.75`), **22 semanas de plan** (987 filas), **2 horarios**, **35 encuestas**, **4 preferencias**, **3 días de nutrición**, **check-in**, **8 menús semanales** y configuración idéntica → `PRUEBA LOCAL EN CLOUDFLARE D1: OK`.
+  - GitHub Actions (`7c4d7a5`): `Probar y desplegar` (`52835578780`: `pruebas` 4 min 53 s, `desplegar` 51 s), `Copias de otras personas` (`52835578791`) y `Motor en la nube` (`52835578948`) en verde.
+
 ### Pendiente
-- Crear la cuenta gratuita en Cloudflare y ejecutar `Nuevo usuario.bat` para dar de alta la primera copia real.
+- Ejecutar `Migrar principal.bat` para conectar la cuenta gratuita de Cloudflare y migrar el perfil principal (sitio, historial D1 y `MOTOR_ENV`).
+- Enseguida ejecutar `Nuevo usuario.bat` para dar de alta la segunda copia en Cloudflare (reutilizando la misma llave).
+- Opcional al terminar: borrar los secretos viejos `FTP_*` y `NUTRI_*` en GitHub.
 - Más adelante, revisar los dos detalles menores de UX móvil vistos en ensayo (*Semana* con título largo junto a los botones y scroll automático al abrir *Historial* con *Semana* abierta).
-- Confirmar en teléfono el cambio a la pestaña *Menú* en Nutri (en el clic automatizado de la verificación en vivo no cambió de vista, aunque `get_menu.php` sí contestó HTTP 200).
+- Confirmar en teléfono el cambio a la pestaña *Menú* en Nutri.

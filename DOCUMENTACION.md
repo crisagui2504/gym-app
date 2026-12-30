@@ -276,12 +276,13 @@ gym/
 │   └── fuente/                    el programa que genera el PDF de los motores
 ├── .github/workflows/
 │   ├── motor-nube.yml             corre el motor
-│   ├── desplegar.yml              prueba y publica
+│   ├── desplegar.yml              prueba y verifica compilación (sin FTPS a InfinityFree)
 │   ├── personas.yml               ensaya y publica copias en Cloudflare
 │   └── motor-personas.yml         corre el motor de las copias en Cloudflare
 ├── GymTracker.bat                 abre el dashboard (el .vbs, sin ventana negra)
 ├── Crear acceso directo en escritorio.bat
 ├── Construir app para subir.bat   despliegue a mano, si falla el CI
+├── Migrar principal.bat           migra el perfil principal a Cloudflare Workers + D1
 └── Nuevo usuario.bat              copia para otra persona (Cloudflare, sin la VM)
 ```
 
@@ -543,10 +544,10 @@ Cada push a `main` que toque `app/`, `infinityfree/`, `python-engine/` o `instan
    | `cloudflare/tests/contrato.mjs` | Compara las respuestas del Worker + D1 de Cloudflare contra la API PHP + MySQL (344 comprobaciones de contrato). |
    | `app/tests/sesion-hoy.test.ts` | Lo que se ajusta en el teléfono: sesión de 30 o 45 min con una semana real del motor, día suave, back-off contra 7 casos de `entrenador.py`, tramos extra, días movidos y elecciones del menú rehecho. |
 
-2. **Build y armado:** `ng build` y `servidor/armar_deploy.sh`, que arma `deploy/` sin `config.php`.
-3. **Subida por FTPS** a `htdocs/` de InfinityFree (`servidor/subir_ftp.sh`). El servidor a veces corta la conexión, así que va archivo por archivo, con hasta 6 intentos cada uno y comprobando su tamaño. `index.html` va al final y luego se borran los `.js` y `.css` de versiones viejas. Si no se puede, la app en vivo sigue completa en la versión anterior. Si agota los intentos: Actions → la corrida → **Re-run failed jobs**.
-4. **Nutri:** lo mismo, a su propio sitio (`servidor/armar_deploy_nutri.sh`). Su `config.php` lo arma el CI con los secretos.
-5. **Copias de otras personas:** corren en flujos separados (`personas.yml` y `motor-personas.yml`) hacia **Cloudflare Workers + D1**, para cada entrada de `instancias/instancias.json`, sin afectar tu despliegue en InfinityFree. Hoy no hay ninguna.
+2. **Build y verificación unificada:** `desplegar.yml` compila ambas apps (`ng build` y `ng build nutri`), corre las pruebas de TypeScript y PHP y verifica `servidor/armar_persona.sh`.
+3. **InfinityFree (retirado):** las subidas por FTPS a InfinityFree quedaron desactivadas; los sitios anteriores quedan sin usar como respaldo congelado.
+4. **Publicación en Cloudflare:** tanto el perfil principal (marcado con `"principal": true` en `instancias/instancias.json`) como las copias adicionales se publican en **Cloudflare Workers + D1** mediante `personas.yml` (GymTracker en `/` y Nutri en `/nutri/`). El motor del perfil principal corre en `motor-nube.yml` (se excluye de `motor-personas.yml` para no duplicarse).
+5. **Migración inicial:** `Migrar principal.bat` (`python-engine/migrar_principal.py`) respalda ambas bases de InfinityFree, las importa y verifica en D1 y actualiza `MOTOR_ENV` y `.env`.
 
 A mano, si el CI no puede: `Construir app para subir.bat` deja `deploy/` listo para subirlo por FTP.
 

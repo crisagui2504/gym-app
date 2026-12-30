@@ -541,7 +541,7 @@ def migrar() -> None:
     (CARPETA / "para_compartir.txt").write_text(mensaje, encoding="utf-8")
     pe.titulo("LISTO. Perfil principal (rodrigo) migrado y verificado en Cloudflare")
     print(mensaje)
-    print("Siguiente paso: abre 'Nuevo usuario.bat' y escribe 'monica' (ya no te pedirá la llave de Cloudflare).")
+    print("Siguiente paso: para dar de alta otra copia, abre 'Nuevo usuario.bat' (ya no te pedirá la llave de Cloudflare).")
 
 
 def main(argv: list[str] | None = None) -> int:
