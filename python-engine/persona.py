@@ -94,12 +94,30 @@ def numero(pregunta: str, lo: float, hi: float) -> float:
     return pedir(pregunta, arregla=limpia, aviso=f"Un número entre {lo} y {hi}.")
 
 
-def pedir_secreto(pregunta: str) -> str:
+def portapapeles(borrar: bool = False) -> str:
+    """Lo ultimo que se copio en Windows (o lo borra). Sin portapapeles, vacio."""
+    orden = "Set-Clipboard -Value ' '" if borrar else "Get-Clipboard -Raw"
+    try:
+        return subprocess.run(["powershell", "-NoProfile", "-Command", orden], capture_output=True, text=True, timeout=20).stdout or ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def busca_llave(texto: str) -> str | None:
+    """La llave de Cloudflare en lo copiado, aunque sea el comando de ejemplo de su pagina."""
+    m = re.search(r"Bearer\s+([\w-]{40,200})", texto) or re.fullmatch(r"\s*[\"']?([\w-]{40,200})[\"']?\s*", texto)
+    return m.group(1) if m else None
+
+
+def pedir_llave() -> str:
+    """Toma la llave del portapapeles: pegarla en una ventana que no la muestra fallaba sin que se notara."""
     while True:
-        t = getpass.getpass(f"{pregunta} (no se ve al escribir; para pegar, clic derecho): ").strip()
-        if t and not re.search(r"[\x00-\x20]", t):
-            return t
-        print("   Llegó vacío o cortado. Pégalo con clic derecho, no con Ctrl+V.")
+        escrito = getpass.getpass("Copia la llave con el botón Copy y presiona Enter aquí, sin pegar nada: ")
+        copiado = portapapeles()
+        llave = busca_llave(escrito) or busca_llave(copiado)
+        if llave:
+            return llave
+        print(f"   Lo que está copiado no es una llave ({len(copiado.strip())} caracteres). Presiona Copy otra vez y regresa.")
 
 
 # ── lo que se limpia y lo que se genera ──────────────────────────────────────
@@ -282,7 +300,7 @@ def conectar_cuenta(nombre: str) -> str:
     webbrowser.open(ENLACE_LLAVE)
     print(f"   (si no se abrió: {ENLACE_LLAVE})\n")
     while True:
-        llave = pedir_secreto("Pega la llave")
+        llave = pedir_llave()
         try:
             cuentas = cloudflare("GET", "/accounts", llave)
             if cuentas:
@@ -311,6 +329,7 @@ def conectar_cuenta(nombre: str) -> str:
         except Alto as e:
             print(f"   {e} Prueba con otro.")
     guardar_secreto(LLAVE, llave)
+    portapapeles(borrar=True)
     guardar_secreto(CUENTA, cuenta["id"])
     return sub
 

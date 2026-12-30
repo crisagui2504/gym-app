@@ -213,7 +213,7 @@ def ensayo(d: Doble, raiz: pathlib.Path):
         def estado(self):
             return {"dias_con_rutina": 7, "menu": True}
 
-    cambios = {"RAIZ": raiz, "PERSONAS": raiz / "instancias", "AQUI": raiz / "python-engine", "correr": d.correr, "cloudflare": d.cloudflare, "Sitio": SitioDoble}
+    cambios = {"RAIZ": raiz, "PERSONAS": raiz / "instancias", "AQUI": raiz / "python-engine", "correr": d.correr, "cloudflare": d.cloudflare, "portapapeles": lambda borrar=False: "", "Sitio": SitioDoble}
     antes = {k: getattr(pe, k) for k in cambios}
     import builtins
     entrada, oculto, abrir, espera = builtins.input, pe.getpass.getpass, pe.webbrowser.open, pe.time.sleep
@@ -240,20 +240,23 @@ def carpeta(nombre: str) -> pathlib.Path:
     return raiz
 
 
+BUENA = "Ab1_-" * 8
+check("reconoce la llave copiada, sola o dentro del comando de ejemplo", [pe.busca_llave(x) for x in (f" {BUENA}\r\n", f'curl "https://x/verify" -H "Authorization: Bearer {BUENA}"', "https://dash.cloudflare.com/profile/api-tokens", BUENA[:20], "")] == [BUENA, BUENA, None, None, None])
+
 # la primera persona, con la cuenta de Cloudflare recien creada
 raiz = carpeta("primera")
 d = Doble(["Aná", "ana", "m", "47", "162", "88", "1", "s", "s", "n", "s", "s", "600", "", "llave mal", "llave-de-cloudflare", "s", "x", "ocupado", "mis-apps"],
           [pe.Alto("Cloudflare dice: Invalid API Token"), [{"id": "cuenta1", "name": "Yo"}], pe.Alto("no hay"), pe.Alto("Cloudflare dice: ya existe."), {"subdomain": "mis-apps"}])
-d.respuestas[14:16] = ["llave-mala", "llave-de-cloudflare"]
+d.respuestas[14:16] = ["llave-mala-" + "m" * 40, BUENA]
 with ensayo(d, raiz) as salida:
     codigo = pe.main(["nueva"])
 texto = salida.getvalue()
 check("el alta completa termina bien", codigo == 0 and not d.respuestas and not d.cf, (texto[-600:], d.respuestas, d.cf))
 suya = pe.lee_env(raiz / "instancias/ana/motor.env")
 check("abre la pagina de la llave con los permisos marcados, y solo esos", any(p[0] == "abre" and "workers_scripts" in p[1] and "d1" in p[1] and "billing" not in p[1] for p in d.pedidos))
-check("tres secretos: la llave, la cuenta y el motor de ella", set(d.secretos) == {pe.LLAVE, pe.CUENTA, "MOTOR_ENV_ANA"} and d.secretos[pe.LLAVE] == "llave-de-cloudflare" and "gym-ana.mis-apps.workers.dev/api" in d.secretos["MOTOR_ENV_ANA"], list(d.secretos))
+check("tres secretos: la llave, la cuenta y el motor de ella", set(d.secretos) == {pe.LLAVE, pe.CUENTA, "MOTOR_ENV_ANA"} and d.secretos[pe.LLAVE] == BUENA and "gym-ana.mis-apps.workers.dev/api" in d.secretos["MOTOR_ENV_ANA"], list(d.secretos))
 todo = " ".join(" ".join(a) for a in d.comandos)
-check("ningun secreto va en la linea de comandos ni en la pantalla", "llave-de-cloudflare" not in todo + texto and suya["API_TOKEN"] not in todo and "mi-token-secreto" not in todo + texto + json.dumps(d.secretos))
+check("ningun secreto va en la linea de comandos ni en la pantalla", BUENA not in todo + texto and suya["API_TOKEN"] not in todo and "mi-token-secreto" not in todo + texto + json.dumps(d.secretos))
 check("a GitHub solo sube la lista", [a for a in d.comandos if a[:2] in (["git", "add"], ["git", "commit"])] == [["git", "add", "--", pe.LISTA], ["git", "commit", "-q", "-m", "instancias: agregar ana", "--", pe.LISTA]])
 publico = (raiz / pe.LISTA).read_text(encoding="utf-8")
 check("la lista no lleva su clave ni sus datos", suya["API_TOKEN"] not in publico and "presion" not in publico and "88" not in publico, publico)
@@ -261,7 +264,7 @@ check("su config va a su base: cuidados, sin deficit y con su semana 1", d.confi
 check("avisa que primero el medico", "médico" in texto)
 check("deja listo el mensaje para mandarle", suya["API_TOKEN"] in (raiz / "instancias/ana/para_compartir.txt").read_text(encoding="utf-8"))
 
-otra = Doble(["ana", "", "llave-ajena", "n"], [[{"id": "c2", "name": "Otra"}]])
+otra = Doble(["ana", "", "llave-ajena-" + "a" * 40, "n"], [[{"id": "c2", "name": "Otra"}]])
 with ensayo(otra, carpeta_con := carpeta("ajena")) as salida:
     (carpeta_con / "instancias/ana").mkdir()
     (carpeta_con / "instancias/ana/config_usuario.json").write_text("{}", encoding="utf-8")
