@@ -363,8 +363,13 @@ class Sitio:
 
     def subir_config(self, cfg: dict) -> None:
         import config_nube
-        if not config_nube.subir(self.sesion, self.base, self.clave, cfg):
-            raise Alto("su sitio no guardó la config. Intenta otra vez en unos minutos.")
+        # recien publicada, la app tarda unos segundos en llegar a toda la red de Cloudflare y puede fallar
+        for espera in (5, 10, 20, 30, 0):
+            if config_nube.subir(self.sesion, self.base, self.clave, cfg):
+                break
+            if not espera:
+                raise Alto("su sitio no guardó la config. Intenta otra vez en unos minutos.")
+            time.sleep(espera)
         (PERSONAS / self.nombre / "config_usuario.json").write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
 
     def estado(self) -> dict:
@@ -429,6 +434,11 @@ def nueva() -> None:
         raise Alto(f"algo falló al publicar: {corrida['url']}\nLo tuyo sigue igual. Cuando se corrija, vuelve a correr el asistente.")
 
     titulo("4/4  Su primera rutina y su menú")
+    terminar(nombre, sitio, clave, cfg)
+
+
+def terminar(nombre: str, sitio: str, clave: str, cfg: dict) -> None:
+    """Lo que sigue a publicar: su config, su primera semana y el mensaje para mandarle."""
     s = Sitio(nombre)
     preparar_base(s, cfg)
     corrida = correr_en_github(MOTOR, "-f", "tarea=auto")
@@ -440,7 +450,7 @@ def nueva() -> None:
                "2. Compartir (en Android, los tres puntos) -> Agregar a inicio.\n"
                "3. Abre la app desde ese icono. Si te pide la clave otra vez, pégala: es la última.\n"
                "Tu comida está abajo, en el botón Comida.\n")
-    (carpeta / "para_compartir.txt").write_text(mensaje, encoding="utf-8")
+    (PERSONAS / nombre / "para_compartir.txt").write_text(mensaje, encoding="utf-8")
     titulo(f"LISTO. Mándale esto a {nombre} (también queda en instancias/{nombre}/para_compartir.txt)")
     print(mensaje)
 

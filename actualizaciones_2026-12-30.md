@@ -83,8 +83,11 @@
 - **Motor en la nube:** primera corrida `auto` contra Cloudflare, OK. El `.env` de la laptop ya apunta ahí.
 - **InfinityFree queda congelado como respaldo:** no se actualiza ni se debe registrar nada ahí. Las notas viejas de cada serie siguen solo en él; a Cloudflare pasó la última de cada ejercicio.
 
+### [2026-12-30 15:24] Segunda copia publicada en Cloudflare
+- **Alta completa:** sitio, base propia, primera semana y menú. Las claves no se cruzan: la de una copia da 401 en la otra.
+- **Arreglo en el asistente:** guardar la config segundos después de publicar podía fallar. Ahora reintenta hasta 5 veces, y el último paso (`terminar`) se puede repetir sin volver a publicar.
+
 ### Pendiente
-- Enseguida ejecutar `Nuevo usuario.bat` para dar de alta la segunda copia en Cloudflare (reutilizando la misma llave).
 - Opcional al terminar: borrar los secretos viejos `FTP_*` y `NUTRI_*` en GitHub.
 - Más adelante, revisar los dos detalles menores de UX móvil vistos en ensayo (*Semana* con título largo junto a los botones y scroll automático al abrir *Historial* con *Semana* abierta).
 - Confirmar en teléfono el cambio a la pestaña *Menú* en Nutri.
