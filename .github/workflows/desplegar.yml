@@ -66,9 +66,6 @@ jobs:
     needs: pruebas
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      # los secretos no se pueden usar directo en un `if:` de paso: se pasan por aqui
-      HAY_FTP: ${{ secrets.FTP_PASSWORD != '' && secrets.FTP_USUARIO != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -81,6 +78,9 @@ jobs:
         run: |
           npm ci
           npx ng build
+      - name: Compilar la app de nutricion
+        working-directory: app
+        run: npx ng build nutri
       - name: Acomodo de la semana (recuperacion muscular)
         working-directory: app
         run: |
@@ -119,68 +119,5 @@ jobs:
         run: |
           npx esbuild tests/intervalos.test.ts --bundle --platform=node --log-level=warning --outfile=tests/.int.js
           node tests/.int.js
-      - name: Armar deploy/ (igual que el .bat, sin config.php)
-        run: bash servidor/armar_deploy.sh
-      - name: Subir a InfinityFree (FTPS)
-        if: ${{ env.HAY_FTP == 'true' }}
-        env:
-          FTP_SERVIDOR: ${{ secrets.FTP_SERVIDOR || 'ftpupload.net' }}
-          FTP_USUARIO: ${{ secrets.FTP_USUARIO }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: bash servidor/subir_ftp.sh deploy
-      - name: Sin credenciales FTP
-        if: ${{ env.HAY_FTP != 'true' }}
-        run: |
-          echo "::notice::Sin FTP_PASSWORD en los secretos del repo. Se probo y compilo, pero no se subio nada."
-
-  # ── App de NUTRICION (proyecto "nutri" de app/, en crisrodrigo.infinityfree.io) ──
-  # Misma logica que GymTracker (src/app/nutricion.ts) con su propio diseno y su
-  # propia API/MySQL (el antibot de InfinityFree no deja llamar a otro dominio).
-  # Secretos (una sola vez): NUTRI_PASSWORD (la del vPanel de esa cuenta: FTP y
-  # MySQL) y NUTRI_TOKEN (el de NUTRI_TOKEN.txt). Sin ellos: compila y no sube.
-  desplegar-nutri:
-    needs: pruebas
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      HAY_NUTRI: ${{ secrets.NUTRI_PASSWORD != '' && secrets.NUTRI_TOKEN != '' }}
-      NUTRI_FTP_USUARIO: if0_43338891
-      NUTRI_DB_HOST: sql103.infinityfree.com
-      NUTRI_DB_NAME: if0_43338891_nutri
-      NUTRI_DB_USER: if0_43338891
-      NUTRI_ORIGEN: https://crisrodrigo.infinityfree.io
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - name: Token de la API en la app
-        if: ${{ env.HAY_NUTRI == 'true' }}
-        env:
-          NUTRI_TOKEN: ${{ secrets.NUTRI_TOKEN }}
-        run: |
-          f=app/nutri/environment.ts
-          sed -i "s#apiToken: '[^']*'#apiToken: '$NUTRI_TOKEN'#" "$f"
-          ! grep -q "NUTRI_TOKEN_DEL_CI" "$f"
-      - name: Compilar la app de nutricion
-        working-directory: app
-        run: |
-          npm ci
-          npx ng build nutri
-      - name: Armar deploy-nutri/ (con config.php desde los secretos)
-        env:
-          NUTRI_PASSWORD: ${{ secrets.NUTRI_PASSWORD }}
-          NUTRI_TOKEN: ${{ secrets.NUTRI_TOKEN }}
-        run: bash servidor/armar_deploy_nutri.sh
-      - name: Subir a crisrodrigo.infinityfree.io (FTPS)
-        if: ${{ env.HAY_NUTRI == 'true' }}
-        env:
-          FTP_USUARIO: ${{ env.NUTRI_FTP_USUARIO }}
-          FTP_PASSWORD: ${{ secrets.NUTRI_PASSWORD }}
-        run: bash servidor/subir_ftp.sh deploy-nutri
-      - name: Sin secretos de nutricion
-        if: ${{ env.HAY_NUTRI != 'true' }}
-        run: |
-          echo "::notice::Faltan NUTRI_PASSWORD / NUTRI_TOKEN en los secretos del repo: la app de nutricion se compilo pero no se subio."
+      - name: Verificar compilacion unificada para Cloudflare
+        run: bash servidor/armar_persona.sh https://gym-ensayo.ejemplo.workers.dev/api

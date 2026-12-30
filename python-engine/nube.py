@@ -86,12 +86,15 @@ def _auto() -> int:
 
 
 def prueba() -> int:
-    """InfinityFree tiene un antibot; desde la VM de Azure se pasaba. Aqui se
-    comprueba desde GitHub: sin token la API debe contestar 401 en JSON."""
+    """Comprueba desde GitHub que el servidor responda: sin token la API debe
+    contestar 401 en JSON."""
     from dotenv import load_dotenv
     load_dotenv(AQUI / ".env", override=True)
     import planificar as pl
-    base = (os.getenv("API_BASE_URL") or API_PUBLICA).rstrip("/")
+    base = (os.getenv("API_BASE_URL") or "").strip().rstrip("/")
+    if not base:
+        aviso("notice", "Sin MOTOR_ENV configurado: nada que probar")
+        return 0
     sesion = pl.sesion_infinityfree(base)
 
     def _json(r):
@@ -101,13 +104,13 @@ def prueba() -> int:
         except ValueError:
             return None
 
-    # el antibot, con un endpoint que existe desde siempre (sin token: 401 en JSON)
+    # sin token: 401 en JSON
     r = sesion.get(f"{base}/get_rutina_hoy.php", timeout=30)
     if _json(r) is None:
         reto = "aes.js" in r.text or "__test" in r.text
-        aviso("error", "InfinityFree NO deja pasar a GitHub: " + ("su antibot no se resolvio" if reto else f"HTTP {r.status_code} en HTML"))
+        aviso("error", "El servidor NO deja pasar a GitHub: " + ("su antibot no se resolvio" if reto else f"HTTP {r.status_code} en HTML"))
         return 1
-    aviso("notice", f"InfinityFree deja pasar a GitHub (sin token: HTTP {r.status_code} en JSON)")
+    aviso("notice", f"El servidor responde a GitHub (sin token: HTTP {r.status_code} en JSON)")
     token = os.getenv("API_TOKEN")
     if not token:
         return 0
@@ -121,7 +124,7 @@ def prueba() -> int:
     if j is None:
         aviso("error", f"get_config_motor.php no responde (HTTP {r.status_code}): falta que termine el despliegue")
         return 1
-    aviso("notice", "config en MySQL: " + ("si" if j.get("config") is not None else "todavia no (subela desde la laptop)"))
+    aviso("notice", "config en el servidor: " + ("si" if j.get("config") is not None else "todavia no (subela desde la laptop)"))
     return 0
 
 

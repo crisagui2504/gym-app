@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - id: leer
-        run: echo "instancias=$(jq -c '.instancias' instancias/instancias.json)" >> "$GITHUB_OUTPUT"
+        run: echo "instancias=$(jq -c '[.instancias[] | select(.principal != true)]' instancias/instancias.json)" >> "$GITHUB_OUTPUT"
 
   motor:
     needs: lista

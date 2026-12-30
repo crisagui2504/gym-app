@@ -125,10 +125,14 @@ def lee_env(ruta: pathlib.Path) -> dict[str, str]:
     return dict(re.findall(r"^([A-Z_]+)=(.*?)\s*$", ruta.read_text(encoding="utf-8"), re.M)) if ruta.exists() else {}
 
 
-def con_persona(lista: dict, nombre: str, sitio: str) -> str:
+def con_persona(lista: dict, nombre: str, sitio: str, principal: bool = False) -> str:
     """instancias.json con esta persona agregada (o al dia), un renglon por persona."""
+    prev = next((p for p in lista.get("instancias", []) if p.get("nombre") == nombre), {})
     filas = [p for p in lista.get("instancias", []) if p.get("nombre") != nombre]
-    filas.append({"nombre": nombre, "clave": nombre.upper(), "api": f"{sitio}/api"})
+    nueva = {"nombre": nombre, "clave": nombre.upper(), "api": f"{sitio}/api"}
+    if principal or prev.get("principal"):
+        nueva["principal"] = True
+    filas.append(nueva)
     return '{\n  "instancias": [\n' + ",\n".join("    " + json.dumps(f, ensure_ascii=False) for f in filas) + "\n  ]\n}\n"
 
 
@@ -196,11 +200,11 @@ def guardar_secreto(nombre: str, valor: str) -> None:
     print(f"   Secreto guardado en GitHub: {nombre}")
 
 
-def publicar(nombre: str, sitio: str) -> str | None:
+def publicar(nombre: str, sitio: str, principal: bool = False) -> str | None:
     """Agrega a la persona a la lista y la sube. Devuelve el commit, o None si ya estaba en GitHub."""
     ruta = RAIZ / LISTA
     antes = ruta.read_text(encoding="utf-8")
-    texto = con_persona(json.loads(antes), nombre, sitio)
+    texto = con_persona(json.loads(antes), nombre, sitio, principal=principal)
     if texto != antes:
         ruta.write_text(texto, encoding="utf-8", newline="\n")
     pasos = []
